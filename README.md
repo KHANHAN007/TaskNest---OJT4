@@ -3,7 +3,10 @@
 Bộ khung monorepo cho hệ thống quản lý công việc và dự án. Yêu cầu nghiệp vụ ở [RULE.md](local/RULE.md) và [SRS.md](local/SRS.md).
 
 Links Rule: https://docs.google.com/document/d/1azQKmuLXqE6lXGEXaKgxwhXW6OxJQUrP2KANB4sMLSE/edit?usp=sharing
+
 Links SRS: https://docs.google.com/document/d/1Smu0DL9cbJ9SqSmOb1lBA4oGAldz5OcU_XegqKhhpIM/edit?usp=sharing
+
+Links Jira: https://khanhanke.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=none
 ## Cấu trúc
 
 ```text
