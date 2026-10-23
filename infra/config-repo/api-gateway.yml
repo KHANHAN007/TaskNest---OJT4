@@ -1,0 +1,28 @@
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 5s
+          routes:
+            - id: identity-api
+              uri: lb://identity-service
+              predicates:
+                - Path=/api/identity/**
+            - id: work-api
+              uri: lb://work-service
+              predicates:
+                - Path=/api/work/**
+            - id: notification-api
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications/**
+            - id: notification-websocket
+              uri: lb:ws://notification-service
+              predicates:
+                - Path=/ws,/ws/**

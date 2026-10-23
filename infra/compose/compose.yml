@@ -1,0 +1,165 @@
+name: ${COMPOSE_PROJECT_NAME:-tasknest}
+x-java: &java
+  restart: unless-stopped
+  networks: [backend]
+  mem_limit: 512m
+x-client-env: &client-env
+  CONFIG_SERVER_URL: http://config-server:8888
+  CONFIG_USERNAME: ${CONFIG_USERNAME:?Run setup-local.py}
+  CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Run setup-local.py}
+  EUREKA_URL: http://${DISCOVERY_USERNAME:?Run setup-local.py}:${DISCOVERY_PASSWORD:?Run setup-local.py}@discovery-server:8761/eureka/
+  SCAFFOLD_SECURITY_PASSWORD: ${SCAFFOLD_SECURITY_PASSWORD:?Run setup-local.py}
+  JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+x-business-env: &business-env
+  <<: *client-env
+  DB_HOST: mysql
+  DB_PORT: 3306
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?Run setup-local.py}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Run setup-local.py}
+x-business-deps: &business-deps
+  config-server: {condition: service_healthy}
+  discovery-server: {condition: service_healthy}
+  mysql: {condition: service_healthy}
+  rabbitmq: {condition: service_healthy}
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run setup-local.py}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Run setup-local.py}
+      WORK_DB_PASSWORD: ${WORK_DB_PASSWORD:?Run setup-local.py}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Run setup-local.py}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot --silent --execute="SELECT 1" > /dev/null']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  rabbitmq:
+    image: rabbitmq:4.2-management-alpine
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?Run setup-local.py}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Run setup-local.py}
+      RABBITMQ_DEFAULT_VHOST: /tasknest
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+  config-server:
+    <<: *java
+    build: {context: ../.., dockerfile: platform/config-server/Dockerfile}
+    environment:
+      CONFIG_USERNAME: ${CONFIG_USERNAME:?Run setup-local.py}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Run setup-local.py}
+      CONFIG_SEARCH_LOCATIONS: file:/config-repo
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+    volumes: [../config-repo:/config-repo:ro]
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9888/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+  discovery-server:
+    <<: *java
+    build: {context: ../.., dockerfile: platform/discovery-server/Dockerfile}
+    environment:
+      <<: *client-env
+      DISCOVERY_USERNAME: ${DISCOVERY_USERNAME:?Run setup-local.py}
+      DISCOVERY_PASSWORD: ${DISCOVERY_PASSWORD:?Run setup-local.py}
+      MANAGEMENT_PORT: 9761
+    depends_on: {config-server: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9761/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+  identity-service:
+    <<: *java
+    build: {context: ../.., dockerfile: services/identity-service/Dockerfile}
+    environment:
+      <<: *business-env
+      MANAGEMENT_PORT: 9081
+      DB_NAME: tasknest_identity
+      DB_USERNAME: tasknest_identity
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Run setup-local.py}
+    depends_on: *business-deps
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9081/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 40s
+  work-service:
+    <<: *java
+    build: {context: ../.., dockerfile: services/work-service/Dockerfile}
+    environment:
+      <<: *business-env
+      MANAGEMENT_PORT: 9082
+      DB_NAME: tasknest_work
+      DB_USERNAME: tasknest_work
+      DB_PASSWORD: ${WORK_DB_PASSWORD:?Run setup-local.py}
+    depends_on: *business-deps
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9082/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 40s
+  notification-service:
+    <<: *java
+    build: {context: ../.., dockerfile: services/notification-service/Dockerfile}
+    environment:
+      <<: *business-env
+      MANAGEMENT_PORT: 9083
+      DB_NAME: tasknest_notification
+      DB_USERNAME: tasknest_notification
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Run setup-local.py}
+    depends_on: *business-deps
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9083/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 40s
+  api-gateway:
+    <<: *java
+    build: {context: ../.., dockerfile: platform/api-gateway/Dockerfile}
+    environment:
+      <<: *client-env
+      MANAGEMENT_PORT: 9080
+    depends_on:
+      config-server: {condition: service_healthy}
+      discovery-server: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+      work-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9080/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+  frontend:
+    build: {context: ../.., dockerfile: frontend/Dockerfile}
+    restart: unless-stopped
+    networks: [backend]
+    ports: ['127.0.0.1:${FRONTEND_PORT:-3000}:80']
+    depends_on: {api-gateway: {condition: service_healthy}}
+networks:
+  backend:
+volumes:
+  mysql-data:
+  rabbitmq-data:
