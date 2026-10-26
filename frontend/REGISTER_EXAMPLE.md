@@ -1,5 +1,7 @@
 # Mẫu triển khai giao diện đăng ký
 
+Quy tắc áp dụng khi phát triển các màn hình mới: [FRONTEND_RULES.md](FRONTEND_RULES.md).
+
 Trang `/` là giới thiệu với bố cục hai bên; bên phải có nút **Bắt đầu ngay** dẫn tới `/login`, không chứa form. Cả `/login` và `/register` dùng một thẻ form ở giữa qua AuthCardLayout, có liên kết chuyển qua lại và về trang giới thiệu. Các màn hình hiện là ví dụ UI, không tạo tài khoản, gửi email hoặc xác thực phiên. Màn hình kiểm tra kết nối cũ được giữ tại `/dev/services`. App chưa tích hợp thư viện router; phân nhánh URL hiện chỉ phục vụ bản mẫu, dùng liên kết điều hướng thông thường và theo dõi popstate/pageshow để đồng bộ URL khi quay lại/tiến tới.
 
 ## Chạy và thử
@@ -21,7 +23,7 @@ Mở `http://localhost:5173/register`. Thử gửi form trống, email sai, mậ
 | `src/features/auth/components/ForgotPasswordForm.tsx` | Nhập/kiểm tra email, thông báo trung lập và kết quả kiểm tra mẫu; chưa gọi API/gửi email |
 | `src/features/auth/components/AuthIntroPanel.tsx` | Phần giới thiệu bên trái chỉ xuất hiện ở trang chào mừng |
 | `src/features/auth/components/AuthCardLayout.tsx` | Bố cục xác thực dạng thẻ ở giữa, header và theme |
-| `src/features/auth/pages/RegisterPage.tsx` | Bố cục trang và theme |
+| `src/features/auth/pages/RegisterPage.tsx` | Ghép AuthCardLayout và form đăng ký |
 | `src/features/auth/components/RegisterForm.tsx` | Render form, gắn lỗi, gửi thao tác tới hook và focus trường lỗi |
 | `src/features/auth/hooks/useRegisterForm.ts` | Quản lý giá trị/lỗi/pending/kết quả, chống gửi lặp, bỏ qua phản hồi sau unmount |
 | `src/features/auth/model/register.validation.ts` | Hàm kiểm tra/chuẩn hóa dữ liệu độc lập React, có test |

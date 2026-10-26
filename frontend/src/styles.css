@@ -20,6 +20,8 @@
   --danger-soft: #fff1f2;
   --success: #047857;
   --success-soft: #e4f7ee;
+  --auth-card-shadow: 0 18px 48px rgb(31 41 61 / 0.09), 0 0 64px rgb(81 79 196 / 0.06);
+  --auth-action-shadow: 0 6px 18px rgb(81 79 196 / 0.18);
 }
 :root.dark {
   color-scheme: dark;
@@ -38,6 +40,8 @@
   --danger-soft: #351e2a;
   --success: #6ee7b7;
   --success-soft: #193a35;
+  --auth-card-shadow: 0 22px 64px rgb(0 0 0 / 0.18), 0 0 80px rgb(163 173 255 / 0.12);
+  --auth-action-shadow: 0 6px 22px rgb(163 173 255 / 0.2);
 }
 
 /* Use semantic utilities in components; the theme changes their values here. */
@@ -57,6 +61,13 @@
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --shadow-auth-card: var(--auth-card-shadow);
+}
+
+@layer components {
+  .auth-card button[type="submit"] {
+    box-shadow: var(--auth-action-shadow);
+  }
 }
 body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); }
 button, select, a { outline-offset: 4px; }
