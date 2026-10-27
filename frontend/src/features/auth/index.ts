@@ -9,3 +9,6 @@ export { SessionPage } from './pages/SessionPage';
 export { useSession } from './hooks/useSession';
 export { checkSession, forgetSession } from './api/auth.api';
 export { LogoutButton } from './components/LogoutButton';
+
+export { authenticatedAccessToken, updateSessionUser } from './api/auth.api';
+export type { SessionUser } from './model/session.store';

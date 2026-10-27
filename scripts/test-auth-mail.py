@@ -143,9 +143,12 @@ def main():
         auth.expect_status(auth.request('/api/identity/auth/session',access_token='forged'),401)
         session=auth.expect_status(auth.request('/api/identity/auth/session',access_token=access),200)
         assert session[1]['data']['id']==account_id
+        from profile_integration_checks import check_profile
+        check_profile(auth, access)
         auth.expect_status(auth.request('/api/identity/auth/refresh-token',{}),200)
         auth.expect_status(auth.request('/api/identity/auth/logout',{}),200)
         auth.expect_status(auth.request('/api/identity/auth/session',access_token=access),401)
+        auth.expect_status(auth.request('/api/identity/profile/avatar',access_token=access),401)
         auth.expect_status(auth.request('/api/identity/auth/refresh-token',{}),401)
         auth.expect_status(register(auth.email),409)
         assert schema.sql("SELECT sensitive_data IS NULL AND encryption_key_id IS NULL FROM email_jobs LIMIT 1;",'notification')=='1'

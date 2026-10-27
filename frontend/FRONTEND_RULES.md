@@ -272,3 +272,11 @@ PR ghi rõ phần UI, mock hay API thật; phạm vi file, kết quả kiểm tr
 - `returnTo` chỉ chấp nhận trang nội bộ được nhận diện; dùng history replace khi chuyển sang đăng nhập hoặc quay lại trang đích để tránh vòng lặp Quay lại và open redirect.
 - Đăng xuất phải gọi backend thành công, xóa trạng thái cục bộ và thông báo các tab cùng origin qua BroadcastChannel. Phản hồi kiểm tra phiên cũ không được khôi phục quyền sau đăng xuất.
 - Kiểm tra lại phiên khi đổi trang, quay lại tab, khôi phục trang từ cache, định kỳ 60 giây và trước hạn Access Token. Router guard bảo vệ giao diện; backend vẫn phải kiểm tra JWT/quyền ở mỗi API nghiệp vụ.
+
+## Trang hồ sơ cá nhân
+
+- `features/profile/pages/ProfilePage.tsx` ghép form hồ sơ; route `/profile` đi qua `ProtectedRoute`. Họ tên/email/trạng thái xác minh/chức danh/giới thiệu lấy từ phiên được backend xác nhận.
+- `components/ProfileForm.tsx` quản lý hiển thị, `hooks/useProfileForm.ts` giữ dữ liệu đang sửa và thao tác lưu, `model/profile.validation.ts` kiểm tra dữ liệu, `api/profile.api.ts` gọi API qua Gateway. Không đưa chọn giao diện vào nội dung hồ sơ; Navbar sử dụng `shared/theme`.
+- Nút Lưu hồ sơ gọi `PUT /api/identity/profile` với Access Token, CSRF và phiên bản hồ sơ. Chỉ báo thành công sau phản hồi server; cập nhật snapshot tài khoản để Navbar hiển thị tên mới. Khi lỗi giữ nội dung nhập; HTTP 409 yêu cầu tải lại để tránh ghi đè thay đổi từ nơi khác.
+- Ảnh được kiểm tra tại frontend và backend. Backend giải mã PNG/JPG, giới hạn 5 MB, chiều tối đa 4096 pixel và 16 triệu pixel; mã hóa lại PNG để bỏ metadata/nội dung đính kèm. Dữ liệu ảnh lưu trong bảng `user_avatars`; lấy qua GET được xác thực, không nhúng JWT vào URL ảnh. Object URL phía trình duyệt được giải phóng khi thay ảnh/rời trang.
+- Client chỉ gửi fullName, jobTitle, bio, version và avatarBase64 (nếu chọn ảnh mới). Server xác định người dùng từ JWT, không cho đổi email, quyền hoặc tư cách xác minh bằng payload.

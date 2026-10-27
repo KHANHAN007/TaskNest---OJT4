@@ -1,4 +1,4 @@
-export type SessionUser = { id: string; fullName: string; email: string; emailVerified: boolean };
+export type SessionUser = { id: string; fullName: string; email: string; emailVerified: boolean; jobTitle?: string; bio?: string; version?: number; hasAvatar?: boolean };
 export type SessionSnapshot =
   | { status: 'checking' | 'guest' }
   | { status: 'authenticated'; user: SessionUser; expiresAt: number; refreshAt: number }

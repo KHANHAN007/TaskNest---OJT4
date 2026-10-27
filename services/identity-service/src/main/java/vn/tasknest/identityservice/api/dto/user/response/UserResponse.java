@@ -15,6 +15,10 @@ public class UserResponse {
 
     private String id;
     private String fullName;
+    private String jobTitle;
+    private String bio;
+    private Long version;
+    private boolean hasAvatar;
     private String email;
     private boolean emailVerified;
     private Instant createdAt;
@@ -24,6 +28,8 @@ public class UserResponse {
         return UserResponse.builder()
             .id(user.getId())
             .fullName(user.getFullName())
+            .jobTitle(user.getJobTitle()).bio(user.getBio()).version(user.getVersion())
+            .hasAvatar(user.getAvatarStorageKey() != null)
             .email(user.getEmail())
             .emailVerified(user.isEmailVerified())
             .createdAt(user.getCreatedAt())

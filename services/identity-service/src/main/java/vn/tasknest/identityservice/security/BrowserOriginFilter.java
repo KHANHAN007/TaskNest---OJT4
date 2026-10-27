@@ -15,6 +15,7 @@ import vn.tasknest.identityservice.config.IdentityProperties;
 /** Origin policy complements CSRF; it is not a replacement for a valid CSRF token. */
 public class BrowserOriginFilter extends OncePerRequestFilter {
     private static final List<RequestMatcher> REQUESTS = List.of(
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT, "/api/identity/profile"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/identity/auth/login"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/identity/auth/refresh-token"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/identity/auth/logout"));

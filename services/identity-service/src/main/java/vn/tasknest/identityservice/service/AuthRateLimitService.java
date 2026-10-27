@@ -53,6 +53,11 @@ public class AuthRateLimitService {
         return consume("MAIL", "GLOBAL", "verification", limits.getMailWindowSeconds(), limits.getMailGlobalAttempts());
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public long consumeProfile(String userId) {
+        return consume("PROFILE", "ACCOUNT", userId, 60, 10);
+    }
+
     private long consume(String action, String scope, String subject, int windowSeconds, int maximum) {
         Instant now = clock.instant();
         long startSeconds = Math.floorDiv(now.getEpochSecond(), windowSeconds) * windowSeconds;

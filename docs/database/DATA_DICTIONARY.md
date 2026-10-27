@@ -556,3 +556,11 @@ Migration: [V2__create_domain_schema.sql](../../services/notification-service/sr
 | `event_id` | `CHAR(36)` | Không | — |
 | `event_type` | `VARCHAR(120)` | Không | — |
 | `processed_at` | `DATETIME(6)` | Không | CURRENT_TIMESTAMP(6) |
+
+## Hồ sơ cá nhân (Identity V5)
+
+- `users.job_title`: VARCHAR(100), mặc định chuỗi rỗng; chức danh tùy chọn.
+- `users.bio`: VARCHAR(500), mặc định chuỗi rỗng; giới thiệu tùy chọn.
+- `users.version`: khóa phiên bản hiện có, được kiểm tra khi cập nhật hồ sơ.
+- `user_avatars`: khóa chính/khóa ngoại `user_id` trỏ `users.id`; `image_data` MEDIUMBLOB chứa PNG đã chuẩn hóa, giới hạn 5 MB. Thông tin khóa ảnh, MIME và dung lượng tiếp tục nằm ở users.
+- Lưu ảnh trong MySQL giúp bản triển khai sinh viên dùng chung transaction/sao lưu, không cần dịch vụ lưu trữ mới. Cần tính dung lượng ảnh vào kế hoạch backup. API chỉ trả ảnh của người dùng hiện tại.
