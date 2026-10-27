@@ -2,7 +2,7 @@ import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage } from '../fea
 import { previewRegistration } from '../features/auth/mocks/previewRegistration';
 import { DashboardPage } from '../features/dashboard';
 import { dashboardPreview } from '../features/dashboard/mocks/dashboardPreview';
-import { PersonalInvitationsView } from '../features/projects';
+import { MyProjectsPage, PersonalInvitationsView } from '../features/projects';
 import { MyTasksPage, ProjectTasksPage } from '../features/tasks';
 import { AppLayout } from './layouts/AppLayout';
 import ServiceStatusPage from './pages/ServiceStatusPage';
@@ -22,6 +22,9 @@ export default function App() {
   }
   if (pathname === '/my-tasks') {
     return <MyTasksPage />;
+  }
+  if (pathname === '/my-projects' || pathname === '/projects') {
+    return <MyProjectsPage />;
   }
   if (pathname === '/projects/website-tasknest' || pathname === '/tasks') {
     return <ProjectTasksPage />;
