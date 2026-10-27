@@ -4,6 +4,7 @@ export { MyInvitationsPage } from './pages/MyInvitationsPage';
 export { MyProjectsView } from './components/MyProjectsView';
 export { MyProjectsPage } from './pages/MyProjectsPage';
 export { ProjectCard } from './components/ProjectCard';
+export { ProjectOverviewView } from './components/overview/ProjectOverviewView';
 export type {
   DirectInvitation,
   InvitationStatus,
@@ -14,6 +15,8 @@ export type {
 export type {
   CreateProjectInput,
   MyProjectItem,
+  ProjectFormData,
   ProjectRole,
   ProjectStatus,
+  ProjectValidationResult,
 } from './model/project.types';

@@ -26,7 +26,7 @@ export default function App() {
   if (pathname === '/my-projects' || pathname === '/projects') {
     return <MyProjectsPage />;
   }
-  if (pathname === '/projects/website-tasknest' || pathname === '/tasks') {
+  if (pathname.startsWith('/projects/') || pathname === '/tasks') {
     return <ProjectTasksPage />;
   }
   if (pathname === '/register') return <RegisterPage register={previewRegistration} />;

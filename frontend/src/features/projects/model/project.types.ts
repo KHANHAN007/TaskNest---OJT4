@@ -9,6 +9,8 @@ export interface MyProjectItem {
   description: string;
   role: ProjectRole;
   dateRange: string;
+  startDate?: string;
+  endDate?: string;
   progress: number;
   status: ProjectStatus;
   updatedAt: string;
@@ -20,4 +22,16 @@ export interface CreateProjectInput {
   description: string;
   startDate?: string;
   endDate?: string;
+}
+
+export interface ProjectFormData {
+  name: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface ProjectValidationResult {
+  isValid: boolean;
+  errors: Partial<Record<keyof ProjectFormData, string>>;
 }
