@@ -1,5 +1,5 @@
 package vn.tasknest.identityservice;
-import vn.tasknest.identityservice.api.StatusController;
+import vn.tasknest.identityservice.api.controller.StatusController;
 import vn.tasknest.identityservice.config.SecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
