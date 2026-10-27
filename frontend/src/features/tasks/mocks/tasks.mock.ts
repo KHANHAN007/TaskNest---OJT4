@@ -1,4 +1,4 @@
-import type { Task, TaskAssignee } from '../model/task.types';
+import type { MyTaskItem, Task, TaskAssignee } from '../model/task.types';
 
 export const MOCK_PROJECT_MEMBERS: TaskAssignee[] = [
   {
@@ -31,6 +31,86 @@ export const MOCK_PROJECT_MEMBERS: TaskAssignee[] = [
     name: 'Nguyễn Duy Mạnh',
     avatarText: 'DM',
     role: 'Member',
+  },
+];
+
+export const MY_TASKS_MOCK_DATA: MyTaskItem[] = [
+  {
+    id: 'my-tsk-1',
+    code: 'MAC-128',
+    title: 'Hoàn thiện luồng đăng ký tài khoản',
+    projectName: 'Website TaskNest',
+    projectCode: 'WE',
+    projectTone: 'bg-blue-500/20 text-blue-400',
+    status: 'IN_PROGRESS',
+    priority: 'HIGH',
+    deadline: 'Hôm nay, 17:00',
+  },
+  {
+    id: 'my-tsk-2',
+    code: 'BR-42',
+    title: 'Chuẩn hóa thư viện logo đối tác',
+    projectName: 'Brand refresh',
+    projectCode: 'BR',
+    projectTone: 'bg-purple-500/20 text-purple-400',
+    status: 'REVIEW',
+    priority: 'MEDIUM',
+    deadline: '21 thg 6',
+  },
+  {
+    id: 'my-tsk-3',
+    code: 'G3-18',
+    title: 'Prototype luồng giới thiệu tính năng',
+    projectName: 'Growth Q3',
+    projectCode: 'GR',
+    projectTone: 'bg-blue-500/20 text-blue-400',
+    status: 'TODO',
+    priority: 'HIGH',
+    deadline: '22 thg 6',
+  },
+  {
+    id: 'my-tsk-4',
+    code: 'MAC-134',
+    title: 'Thiết kế trạng thái trống cho dự án',
+    projectName: 'Website TaskNest',
+    projectCode: 'WE',
+    projectTone: 'bg-blue-500/20 text-blue-400',
+    status: 'TODO',
+    priority: 'LOW',
+    deadline: '24 thg 6',
+  },
+  {
+    id: 'my-tsk-5',
+    code: 'BR-39',
+    title: 'Rà soát guideline typography',
+    projectName: 'Brand refresh',
+    projectCode: 'BR',
+    projectTone: 'bg-purple-500/20 text-purple-400',
+    status: 'IN_PROGRESS',
+    priority: 'MEDIUM',
+    deadline: '25 thg 6',
+  },
+  {
+    id: 'my-tsk-6',
+    code: 'G3-12',
+    title: 'Tổng hợp kết quả thử nghiệm tuần 3',
+    projectName: 'Growth Q3',
+    projectCode: 'GR',
+    projectTone: 'bg-blue-500/20 text-blue-400',
+    status: 'DONE',
+    priority: 'HIGH',
+    deadline: 'Đúng hạn · 18 thg 6',
+  },
+  {
+    id: 'my-tsk-7',
+    code: 'MAC-121',
+    title: 'Khảo sát hành vi người dùng mới',
+    projectName: 'Website TaskNest',
+    projectCode: 'WE',
+    projectTone: 'bg-blue-500/20 text-blue-400',
+    status: 'DONE',
+    priority: 'HIGH',
+    deadline: 'Đúng hạn · 14 thg 6',
   },
 ];
 

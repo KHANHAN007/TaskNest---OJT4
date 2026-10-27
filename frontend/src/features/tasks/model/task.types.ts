@@ -25,6 +25,18 @@ export interface Task {
   createdAt: string;
 }
 
+export interface MyTaskItem {
+  id: string;
+  code: string;
+  title: string;
+  projectName: string;
+  projectCode: string;
+  projectTone: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  deadline: string;
+}
+
 export interface CreateTaskInput {
   title: string;
   description: string;
