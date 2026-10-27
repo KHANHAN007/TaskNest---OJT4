@@ -29,8 +29,15 @@
   --auth-action-shadow: 0 6px 18px rgb(81 79 196 / 0.18);
 }
 
-:root.dark {
+:root.dark,
+.dark {
   color-scheme: dark;
+  --canvas: #0b0f19;
+  --surface: #151a25;
+  --field: #1c2333;
+  --panel: #151a25;
+  --line: #394258;
+  --ink: #e7eaf5;
   --muted: #aab5ca;
   --accent: #a3adff;
   --accent-hover: #b6bfff;
@@ -76,4 +83,19 @@
   .auth-card button[type="submit"] {
     box-shadow: var(--auth-action-shadow);
   }
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background-color: var(--canvas);
+  color: var(--ink);
+}
+
+button, select, a {
+  outline-offset: 4px;
+}
+
+button {
+  cursor: pointer;
 }
