@@ -81,6 +81,8 @@ Mỗi module có `pom.xml`, main class, cấu hình, Dockerfile và có thể bu
 
 Service dùng các lớp `api`, `application`, `domain`, `infrastructure`, `config`. Chỉ thêm migration mới sau `V1`; không sửa migration đã chạy. Flyway quản lý schema; Hibernate dùng `validate`, không tự tạo/sửa bảng.
 
+Bộ schema toàn dự án nằm trong V2 của ba service: 32 bảng cho Identity, Work và Notification. Xem [thiết kế, ERD và hướng dẫn migration](docs/database/README.md), [từ điển dữ liệu](docs/database/DATA_DICTIONARY.md). Chạy `python3 scripts/test-schema.py` để kiểm tra DDL và ràng buộc trên MySQL 8.4 riêng; sau khi build JAR, thêm `--service-startup` để kiểm tra Flyway và khởi động lại cả ba service. Các lệnh không dùng database của stack local.
+
 Config Server dùng native backend đọc `infra/config-repo/` gắn read-only để local không phụ thuộc GitHub. Thư mục này được quản lý phiên bản trong monorepo. Client import bắt buộc, không dùng `optional:`; Config khởi động độc lập trước Eureka. Cập nhật cấu hình bằng restart/recreate service liên quan; chưa có refresh động/Bus.
 
 ## Kiểm tra và vận hành local
