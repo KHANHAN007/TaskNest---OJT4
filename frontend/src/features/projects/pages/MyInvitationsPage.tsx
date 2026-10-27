@@ -1,21 +1,10 @@
-import type { ReactNode } from 'react';
-import { WorkspaceLayout } from '../../../app/layouts/WorkspaceLayout';
+import { AppLayout } from '../../../app/layouts/AppLayout';
 import { PersonalInvitationsView } from '../components/PersonalInvitationsView';
 
-export interface MyInvitationsPageProps {
-  /** Optional teammate's Sidebar component slot */
-  sidebarSlot?: ReactNode;
-  /** Optional teammate's Navbar component slot */
-  navbarSlot?: ReactNode;
-}
-
-export function MyInvitationsPage({
-  sidebarSlot,
-  navbarSlot,
-}: MyInvitationsPageProps) {
+export function MyInvitationsPage() {
   return (
-    <WorkspaceLayout sidebarSlot={sidebarSlot} navbarSlot={navbarSlot}>
+    <AppLayout title="Không gian cá nhân">
       <PersonalInvitationsView />
-    </WorkspaceLayout>
+    </AppLayout>
   );
 }
