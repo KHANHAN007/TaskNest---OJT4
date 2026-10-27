@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
@@ -23,14 +24,9 @@
   --auth-card-shadow: 0 18px 48px rgb(31 41 61 / 0.09), 0 0 64px rgb(81 79 196 / 0.06);
   --auth-action-shadow: 0 6px 18px rgb(81 79 196 / 0.18);
 }
+
 :root.dark {
   color-scheme: dark;
-  --canvas: #151923;
-  --surface: #202737;
-  --field: #1b2231;
-  --panel: #1b2131;
-  --line: #384359;
-  --ink: #e7eaf5;
   --muted: #aab5ca;
   --accent: #a3adff;
   --accent-hover: #b6bfff;
@@ -69,6 +65,3 @@
     box-shadow: var(--auth-action-shadow);
   }
 }
-body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); }
-button, select, a { outline-offset: 4px; }
-button { cursor: pointer; }

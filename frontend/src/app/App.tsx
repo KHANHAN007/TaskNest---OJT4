@@ -1,5 +1,6 @@
 import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage } from '../features/auth';
 import { previewRegistration } from '../features/auth/mocks/previewRegistration';
+import { MyInvitationsPage } from '../features/projects';
 import ServiceStatusPage from './pages/ServiceStatusPage';
 import { usePathname } from './router/usePathname';
 
@@ -10,5 +11,6 @@ export default function App() {
   if (pathname === '/register') return <RegisterPage register={previewRegistration} />;
   if (pathname === '/login') return <LoginPage />;
   if (pathname === '/forgot-password') return <ForgotPasswordPage />;
+  if (pathname === '/invitations' || pathname === '/my-invitations') return <MyInvitationsPage />;
   return <WelcomePage />;
 }
