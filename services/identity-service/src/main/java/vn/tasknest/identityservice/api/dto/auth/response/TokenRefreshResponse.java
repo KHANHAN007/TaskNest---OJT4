@@ -14,6 +14,7 @@ import lombok.Setter;
 @Builder
 public class TokenRefreshResponse {
 
+    private java.time.Instant sessionExpiresAt;
     private String accessToken;
     @Builder.Default
     private String tokenType = "Bearer";

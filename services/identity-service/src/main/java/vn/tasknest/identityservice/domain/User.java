@@ -27,8 +27,10 @@ import lombok.Setter;
 public class User {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+    @Column(length = 36, nullable = false, updatable = false)
+    private String id;
 
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;

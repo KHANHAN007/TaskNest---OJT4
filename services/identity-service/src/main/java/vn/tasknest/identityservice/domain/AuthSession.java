@@ -27,8 +27,9 @@ public class AuthSession {
     @Column(name = "id", length = 36, nullable = false, updatable = false)
     private String id;
 
-    @Column(name = "user_id", nullable = false, updatable = false)
-    private Long userId;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+    @Column(name = "user_id", length = 36, nullable = false, updatable = false)
+    private String userId;
 
     @Column(name = "device_label", length = 255)
     private String deviceLabel;

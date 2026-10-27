@@ -2,7 +2,6 @@ package vn.tasknest.identityservice.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -77,7 +76,7 @@ class AccountServiceImplTest {
         when(passwordEncoder.encode("password123")).thenReturn("hashedPassword");
 
         User savedUser = new User("Nguyen Van A", "test@example.com", "hashedPassword");
-        savedUser.setId(10L);
+        savedUser.setId("00000000-0000-4000-8000-000000000010");
         savedUser.setEmailVerified(false);
         savedUser.setCreatedAt(fixedNow);
         when(userRepository.saveAndFlush(any(User.class))).thenReturn(savedUser);
@@ -85,7 +84,7 @@ class AccountServiceImplTest {
         UserResponse response = accountService.register(request);
 
         assertNotNull(response);
-        assertEquals(10L, response.getId());
+        assertEquals("00000000-0000-4000-8000-000000000010", response.getId());
         assertEquals("Nguyen Van A", response.getFullName());
         assertEquals("test@example.com", response.getEmail());
         assertFalse(response.isEmailVerified());
@@ -145,7 +144,7 @@ class AccountServiceImplTest {
         when(userRepository.existsByEmail("dup@example.com")).thenReturn(false);
         when(passwordEncoder.encode("12345678")).thenReturn("hashed");
         when(userRepository.saveAndFlush(any(User.class)))
-            .thenThrow(new DataIntegrityViolationException("Duplicate"));
+            .thenThrow(new DataIntegrityViolationException("Duplicate", new java.sql.SQLException("Duplicate entry for key uq_users_email", "23000", 1062)));
 
         assertThrows(DuplicateEmailException.class, () -> accountService.register(req));
     }
@@ -164,18 +163,18 @@ class AccountServiceImplTest {
     void verifyEmail_Success() {
         String token = "valid-token-123";
         User user = new User("Nguyen A", "a@example.com", "hash");
-        user.setId(1L);
+        user.setId("00000000-0000-4000-8000-000000000001");
         user.setEmailVerified(false);
 
         AccountToken accountToken = new AccountToken();
         accountToken.setId(100L);
-        accountToken.setUserId(1L);
+        accountToken.setUserId("00000000-0000-4000-8000-000000000001");
         accountToken.setCreatedAt(fixedNow.minusSeconds(3600));
         accountToken.setExpiresAt(fixedNow.plusSeconds(3600));
 
         when(accountTokenRepository.findUserIdByTokenHash(any(byte[].class), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION)))
-            .thenReturn(Optional.of(1L));
-        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+            .thenReturn(Optional.of("00000000-0000-4000-8000-000000000001"));
+        when(userRepository.findByIdForUpdate("00000000-0000-4000-8000-000000000001")).thenReturn(Optional.of(user));
         when(accountTokenRepository.findByTokenHashForUpdate(any(byte[].class), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION)))
             .thenReturn(Optional.of(accountToken));
 
@@ -203,18 +202,18 @@ class AccountServiceImplTest {
     @Test
     void verifyEmail_AlreadyUsed_ThrowsTokenExpiredException() {
         User user = new User("Nguyen A", "a@example.com", "hash");
-        user.setId(1L);
+        user.setId("00000000-0000-4000-8000-000000000001");
 
         AccountToken accountToken = new AccountToken();
         accountToken.setId(100L);
-        accountToken.setUserId(1L);
+        accountToken.setUserId("00000000-0000-4000-8000-000000000001");
         accountToken.setCreatedAt(fixedNow.minusSeconds(3600));
         accountToken.setExpiresAt(fixedNow.plusSeconds(3600));
         accountToken.setUsedAt(fixedNow.minusSeconds(1800));
 
         when(accountTokenRepository.findUserIdByTokenHash(any(byte[].class), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION)))
-            .thenReturn(Optional.of(1L));
-        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+            .thenReturn(Optional.of("00000000-0000-4000-8000-000000000001"));
+        when(userRepository.findByIdForUpdate("00000000-0000-4000-8000-000000000001")).thenReturn(Optional.of(user));
         when(accountTokenRepository.findByTokenHashForUpdate(any(byte[].class), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION)))
             .thenReturn(Optional.of(accountToken));
 
@@ -224,17 +223,17 @@ class AccountServiceImplTest {
     @Test
     void verifyEmail_Expired_ThrowsTokenExpiredException() {
         User user = new User("Nguyen A", "a@example.com", "hash");
-        user.setId(1L);
+        user.setId("00000000-0000-4000-8000-000000000001");
 
         AccountToken accountToken = new AccountToken();
         accountToken.setId(100L);
-        accountToken.setUserId(1L);
+        accountToken.setUserId("00000000-0000-4000-8000-000000000001");
         accountToken.setCreatedAt(fixedNow.minusSeconds(7200));
         accountToken.setExpiresAt(fixedNow.minusSeconds(100)); // expired
 
         when(accountTokenRepository.findUserIdByTokenHash(any(byte[].class), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION)))
-            .thenReturn(Optional.of(1L));
-        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+            .thenReturn(Optional.of("00000000-0000-4000-8000-000000000001"));
+        when(userRepository.findByIdForUpdate("00000000-0000-4000-8000-000000000001")).thenReturn(Optional.of(user));
         when(accountTokenRepository.findByTokenHashForUpdate(any(byte[].class), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION)))
             .thenReturn(Optional.of(accountToken));
 
@@ -245,21 +244,21 @@ class AccountServiceImplTest {
     void resendVerificationEmail_Success() {
         String email = "resend@example.com";
         User user = new User("Nguyen A", email, "hash");
-        user.setId(5L);
+        user.setId("00000000-0000-4000-8000-000000000005");
         user.setEmailVerified(false);
 
         when(userRepository.findByEmailForUpdate(email)).thenReturn(Optional.of(user));
         // Token cũ tạo 120s trước (> 60s cooldown)
         AccountToken oldToken = new AccountToken();
         oldToken.setCreatedAt(fixedNow.minusSeconds(120));
-        when(accountTokenRepository.findTopByUserIdAndPurposeOrderByCreatedAtDesc(5L, AccountToken.PURPOSE_EMAIL_VERIFICATION))
+        when(accountTokenRepository.findTopByUserIdAndPurposeOrderByCreatedAtDesc("00000000-0000-4000-8000-000000000005", AccountToken.PURPOSE_EMAIL_VERIFICATION))
             .thenReturn(Optional.of(oldToken));
-        when(accountTokenRepository.countByUserIdAndPurposeAndCreatedAtAfter(eq(5L), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION), any(Instant.class)))
+        when(accountTokenRepository.countByUserIdAndPurposeAndIssueSourceAndCreatedAtAfter(eq("00000000-0000-4000-8000-000000000005"), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION), eq("RESEND"), any(Instant.class)))
             .thenReturn(1L);
 
         accountService.resendVerificationEmail(email);
 
-        verify(accountTokenRepository).revokeActive(eq(5L), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION), eq(fixedNow));
+        verify(accountTokenRepository).revokeActive(eq("00000000-0000-4000-8000-000000000005"), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION), eq(fixedNow));
         verify(accountTokenRepository).saveAndFlush(any(AccountToken.class));
         verify(outboxService).enqueueEmailVerification(eq(user), any(String.class), any(Instant.class));
     }
@@ -282,14 +281,14 @@ class AccountServiceImplTest {
     @Test
     void resendVerificationEmail_CooldownViolation_ThrowsCooldownException() {
         User user = new User("A", "a@example.com", "hash");
-        user.setId(2L);
+        user.setId("00000000-0000-4000-8000-000000000002");
         user.setEmailVerified(false);
         when(userRepository.findByEmailForUpdate("a@example.com")).thenReturn(Optional.of(user));
 
         // Mới tạo 30s trước -> còn 30s
         AccountToken recent = new AccountToken();
         recent.setCreatedAt(fixedNow.minusSeconds(30));
-        when(accountTokenRepository.findTopByUserIdAndPurposeOrderByCreatedAtDesc(2L, AccountToken.PURPOSE_EMAIL_VERIFICATION))
+        when(accountTokenRepository.findTopByUserIdAndPurposeOrderByCreatedAtDesc("00000000-0000-4000-8000-000000000002", AccountToken.PURPOSE_EMAIL_VERIFICATION))
             .thenReturn(Optional.of(recent));
 
         CooldownException ex = assertThrows(CooldownException.class, () -> accountService.resendVerificationEmail("a@example.com"));
@@ -299,17 +298,32 @@ class AccountServiceImplTest {
     @Test
     void resendVerificationEmail_RateLimitExceeded_ThrowsRateLimitExceededException() {
         User user = new User("A", "a@example.com", "hash");
-        user.setId(2L);
+        user.setId("00000000-0000-4000-8000-000000000002");
         user.setEmailVerified(false);
         when(userRepository.findByEmailForUpdate("a@example.com")).thenReturn(Optional.of(user));
 
         AccountToken old = new AccountToken();
         old.setCreatedAt(fixedNow.minusSeconds(100));
-        when(accountTokenRepository.findTopByUserIdAndPurposeOrderByCreatedAtDesc(2L, AccountToken.PURPOSE_EMAIL_VERIFICATION))
+        when(accountTokenRepository.findTopByUserIdAndPurposeOrderByCreatedAtDesc("00000000-0000-4000-8000-000000000002", AccountToken.PURPOSE_EMAIL_VERIFICATION))
             .thenReturn(Optional.of(old));
-        when(accountTokenRepository.countByUserIdAndPurposeAndCreatedAtAfter(eq(2L), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION), any(Instant.class)))
+        when(accountTokenRepository.countByUserIdAndPurposeAndIssueSourceAndCreatedAtAfter(eq("00000000-0000-4000-8000-000000000002"), eq(AccountToken.PURPOSE_EMAIL_VERIFICATION), eq("RESEND"), any(Instant.class)))
             .thenReturn(5L); // đã đạt 5 lần/giờ
 
         assertThrows(RateLimitExceededException.class, () -> accountService.resendVerificationEmail("a@example.com"));
     }
+    @Test
+    void oversizedEmailIsValidationErrorBeforeDatabaseAccess() {
+        var request = new RegisterRequest("Review User", "a".repeat(250) + "@example.test", "password123", "password123");
+        assertThrows(ValidationException.class, () -> accountService.register(request));
+        verifyNoInteractions(userRepository, passwordEncoder, outboxService);
+    }
+
+    @Test
+    void unrelatedDatabaseConstraintIsNotReportedAsDuplicateEmail() {
+        var request = new RegisterRequest("Review User", "review@example.test", "password123", "password123");
+        when(passwordEncoder.encode(anyString())).thenReturn("hash");
+        when(userRepository.saveAndFlush(any(User.class))).thenThrow(new DataIntegrityViolationException("other constraint"));
+        assertThrows(DataIntegrityViolationException.class, () -> accountService.register(request));
+    }
+
 }

@@ -15,6 +15,7 @@ import vn.tasknest.identityservice.api.dto.user.response.UserResponse;
 @Builder
 public class LoginResponse {
 
+    private java.time.Instant sessionExpiresAt;
     private String accessToken;
     @Builder.Default
     private String tokenType = "Bearer";

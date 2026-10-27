@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfiguration.class)
 class StatusSecurityTest {
     @Autowired MockMvc mvc;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
     @Test void exposesOnlyScaffoldStatus() throws Exception {
         mvc.perform(get("/api/identity/status"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.service").value("identity-service"))

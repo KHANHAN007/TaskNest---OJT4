@@ -35,13 +35,15 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, IdentityProperties properties) throws Exception {
         CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
         // Cho phép đọc CSRF token từ cả request header X-XSRF-TOKEN lẫn request attribute
         requestHandler.setCsrfRequestAttributeName(null);
 
         return http
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/identity/auth/session").authenticated()
                 // Endpoint GET công khai
                 .requestMatchers(HttpMethod.GET,
                     "/api/identity/status",
@@ -62,6 +64,8 @@ public class SecurityConfiguration {
                 // Chặn toàn bộ các request không nằm trong danh sách cho phép
                 .anyRequest().denyAll()
             )
+            .addFilterBefore(new vn.tasknest.identityservice.security.BrowserOriginFilter(properties), org.springframework.security.web.csrf.CsrfFilter.class)
+            .oauth2ResourceServer(resource -> resource.jwt(org.springframework.security.config.Customizer.withDefaults()))
             .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .csrf(csrf -> csrf
                 // Lưu CSRF token vào cookie XSRF-TOKEN để phía Frontend (hoặc Postman) đọc được và gửi lại qua header X-XSRF-TOKEN

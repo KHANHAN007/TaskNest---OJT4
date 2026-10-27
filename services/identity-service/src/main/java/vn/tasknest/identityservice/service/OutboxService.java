@@ -50,8 +50,9 @@ public class OutboxService {
         event.setAggregateId(String.valueOf(user.getId()));
         event.setAggregateVersion(user.getVersion() == null ? 0L : user.getVersion());
         event.setEventType(EVENT_EMAIL_VERIFICATION_REQUESTED);
+        event.setSchemaVersion(2);
         event.setOccurredAt(now);
-        event.setPayload("{\"userId\":" + user.getId() + ",\"purpose\":\"EMAIL_VERIFICATION\",\"expiresAt\":\""
+        event.setPayload("{\"userId\":\"" + user.getId() + "\",\"purpose\":\"EMAIL_VERIFICATION\",\"expiresAt\":\""
             + expiresAt + "\"}");
         event.setSensitivePayload(cipher.encrypt(sensitive.getBytes(StandardCharsets.UTF_8)));
         event.setEncryptionKeyId(cipher.keyId());

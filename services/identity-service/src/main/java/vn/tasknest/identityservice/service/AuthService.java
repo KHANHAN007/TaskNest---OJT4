@@ -37,17 +37,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthSessionService authSessionService;
     private final TokenService tokenService;
+    private final AuthRateLimitService rateLimits;
 
     public AuthService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         AuthSessionService authSessionService,
-        TokenService tokenService
+        TokenService tokenService,
+        AuthRateLimitService rateLimits
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authSessionService = authSessionService;
         this.tokenService = tokenService;
+        this.rateLimits = rateLimits;
         this.dummyPasswordHash = passwordEncoder.encode("tasknest-dummy-password");
     }
 
@@ -59,11 +62,15 @@ public class AuthService {
      * @return {@link AuthResult} chứa Access Token, Refresh Token ngẫu nhiên (chỉ lưu bộ nhớ để đặt cookie),
      *         mốc hết hạn tuyệt đối của phiên và thông tin người dùng
      */
-    public AuthResult login(LoginRequest request, String userAgent) {
+    public AuthResult login(LoginRequest request, String userAgent, String clientAddress) {
         if (request == null || request.getEmail() == null || request.getPassword() == null) {
             throw new InvalidCredentialsException(INVALID_CREDENTIALS);
         }
         String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        rejectRateLimit(rateLimits.consumeLogin(normalizedEmail, clientAddress));
+        if (!vn.tasknest.identityservice.security.CredentialPolicy.validEmail(normalizedEmail)
+            || !vn.tasknest.identityservice.security.CredentialPolicy.validPassword(request.getPassword()))
+            throw new InvalidCredentialsException(INVALID_CREDENTIALS);
         User user = userRepository.findByEmail(normalizedEmail).orElse(null);
 
         // Luôn so khớp mật khẩu ngay cả khi user null (với dummy hash) để tránh enumeration attack theo timing
@@ -72,6 +79,8 @@ public class AuthService {
         if (user == null || !matches) {
             throw new InvalidCredentialsException(INVALID_CREDENTIALS);
         }
+
+        if (!user.isEmailVerified()) throw new vn.tasknest.identityservice.exception.EmailNotVerifiedException();
 
         // Bắt đầu phiên làm việc mới trong DB
         return toResult(authSessionService.startSession(user, userAgent));
@@ -83,10 +92,11 @@ public class AuthService {
      * @param rawRefreshToken token dạng chuỗi nhận từ HttpOnly cookie
      * @return {@link AuthResult} chứa Access Token mới và Refresh Token mới
      */
-    public AuthResult refresh(String rawRefreshToken) {
+    public AuthResult refresh(String rawRefreshToken, String clientAddress) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw new InvalidRefreshTokenException(INVALID_REFRESH);
         }
+        rejectRateLimit(rateLimits.consumeRefresh(authSessionService.findSessionIdForRateLimit(rawRefreshToken.trim()), clientAddress));
         RotationResult result = authSessionService.rotate(rawRefreshToken.trim());
         if (!result.isRotated()) {
             // Giao dịch thu hồi của rotate() đã commit thành công vào DB trước khi ném ngoại lệ ở đây
@@ -104,6 +114,20 @@ public class AuthService {
         if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
             authSessionService.revokeSessionByRefreshToken(rawRefreshToken.trim());
         }
+    }
+
+    public UserResponse currentUser(String subject) {
+        try {
+            return userRepository.findById(java.util.UUID.fromString(subject).toString()).filter(User::isEmailVerified)
+                .map(UserResponse::from).orElseThrow(() -> new InvalidCredentialsException(INVALID_REFRESH));
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidCredentialsException(INVALID_REFRESH);
+        }
+    }
+
+    private void rejectRateLimit(long retryAfter) {
+        if (retryAfter > 0) throw new vn.tasknest.identityservice.exception.RateLimitExceededException(
+            "Quá nhiều yêu cầu xác thực. Vui lòng thử lại sau.", retryAfter);
     }
 
     /**

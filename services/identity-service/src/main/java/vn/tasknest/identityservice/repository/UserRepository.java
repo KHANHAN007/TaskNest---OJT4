@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 import vn.tasknest.identityservice.domain.User;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, Long> {
+public interface UserRepository extends JpaRepository<User, String> {
 
     Optional<User> findByEmail(String email);
 
@@ -23,5 +23,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")
-    Optional<User> findByIdForUpdate(@Param("id") Long id);
+    Optional<User> findByIdForUpdate(@Param("id") String id);
 }

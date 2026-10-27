@@ -8,11 +8,12 @@ type NavbarProps = {
   user: LayoutUser;
   unreadCount: number;
   timer?: ReactNode;
+  actions?: ReactNode;
   menuOpen: boolean;
   onMenuClick: () => void;
 };
 
-export function Navbar({ title = 'Không gian cá nhân', user, unreadCount, timer, menuOpen, onMenuClick }: NavbarProps) {
+export function Navbar({ title = 'Không gian cá nhân', user, unreadCount, timer, actions, menuOpen, onMenuClick }: NavbarProps) {
   const { theme, setTheme } = useTheme();
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur sm:px-6">
@@ -22,6 +23,7 @@ export function Navbar({ title = 'Không gian cá nhân', user, unreadCount, tim
       <p className="hidden truncate text-sm text-muted sm:block">{title}</p>
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         {timer && <div className="hidden sm:block">{timer}</div>}
+        {actions}
         <ThemeSwitcher value={theme} onChange={setTheme} />
         <a href="/notifications" aria-label={`Thông báo (${unreadCount} chưa đọc)`} className="relative inline-flex size-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>

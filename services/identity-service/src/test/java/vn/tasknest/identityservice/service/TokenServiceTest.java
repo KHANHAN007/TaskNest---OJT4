@@ -30,7 +30,7 @@ class TokenServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         RsaKeyConfiguration rsaConfig = new RsaKeyConfiguration();
-        KeyPair keyPair = rsaConfig.rsaKeyPair();
+        KeyPair keyPair = rsaConfig.rsaKeyPair(vn.tasknest.identityservice.support.TestKeys.properties());
         RSAKey rsaKey = rsaConfig.rsaKey(keyPair);
         JwtEncoder jwtEncoder = rsaConfig.jwtEncoder(rsaConfig.jwkSource(rsaKey));
 
@@ -39,8 +39,8 @@ class TokenServiceTest {
         org.mockito.Mockito.when(mockSessionService.isSessionActive(anyString()))
             .thenAnswer(inv -> sessionIsActive);
 
-        jwtDecoder = rsaConfig.jwtDecoder(rsaKey, mockSessionService);
-        tokenService = new TokenService(jwtEncoder, clock);
+        jwtDecoder = rsaConfig.jwtDecoder(rsaKey, mockSessionService, clock);
+        tokenService = new TokenService(jwtEncoder, clock, rsaKey);
     }
 
     private static String anyString() {
@@ -50,7 +50,7 @@ class TokenServiceTest {
     @Test
     void generateAccessToken_createsValidRs256JwtWithSessionClaim() {
         User user = new User("Nguyen Van A", "user@example.com", "hash");
-        user.setId(10L);
+        user.setId("00000000-0000-4000-8000-000000000010");
         user.setEmailVerified(true);
 
         AuthSession session = new AuthSession();
@@ -65,11 +65,11 @@ class TokenServiceTest {
 
         Jwt decoded = jwtDecoder.decode(token.getValue());
         assertEquals("RS256", decoded.getHeaders().get("alg"));
-        assertEquals("tasknest-key-1", decoded.getHeaders().get("kid"));
+        assertTrue(decoded.getHeaders().get("kid").toString().startsWith("rsa-"));
         assertEquals("https://identity.tasknest.vn", decoded.getIssuer().toString());
         assertEquals("session-123", decoded.getClaimAsString("sid"));
         assertEquals("user@example.com", decoded.getClaimAsString("email"));
-        assertEquals("10", decoded.getSubject());
+        assertEquals("00000000-0000-4000-8000-000000000010", decoded.getSubject());
         assertTrue(decoded.getAudience().contains("tasknest-api"));
     }
 
@@ -77,7 +77,7 @@ class TokenServiceTest {
     void generateAccessToken_capsExpiryAtSessionExpiry_AUTH02() {
         // [P1] issue #8: Hạn Access Token bị chặn bởi thời điểm hết phiên 7 ngày tuyệt đối
         User user = new User("Nguyen Van A", "user@example.com", "hash");
-        user.setId(10L);
+        user.setId("00000000-0000-4000-8000-000000000010");
 
         AuthSession session = new AuthSession();
         session.setId("session-near-end");
@@ -98,7 +98,7 @@ class TokenServiceTest {
     void jwtDecoder_rejectsTokenWhenSessionIsRevoked_AUTH07() {
         // [P1] issue #9: Access Token của phiên đã bị thu hồi sẽ bị từ chối
         User user = new User("Nguyen Van A", "user@example.com", "hash");
-        user.setId(10L);
+        user.setId("00000000-0000-4000-8000-000000000010");
 
         AuthSession session = new AuthSession();
         session.setId("session-revoked");

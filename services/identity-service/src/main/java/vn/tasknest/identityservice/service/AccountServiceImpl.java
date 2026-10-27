@@ -7,7 +7,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import java.util.regex.Pattern;
+import vn.tasknest.identityservice.security.CredentialPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -52,10 +52,6 @@ public class AccountServiceImpl implements AccountService {
     private static final int COOLDOWN_SECONDS = 60;
     private static final int MAX_RESENDS_PER_HOUR = 5;
     private static final int TOKEN_EXPIRY_HOURS = 24;
-
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-        "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}$"
-    );
 
     private final UserRepository userRepository;
     private final AccountTokenRepository accountTokenRepository;
@@ -102,7 +98,7 @@ public class AccountServiceImpl implements AccountService {
             throw new ValidationException("Họ tên phải có độ dài từ 2 đến 100 ký tự");
         }
 
-        // ACC-03: Email đúng định dạng RFC 5322, trim đầu/cuối, chuyển thường, duy nhất trong hệ thống.
+        // ACC-03: Email theo định dạng được hỗ trợ, trim đầu/cuối, chuyển thường, duy nhất trong hệ thống.
         if (request.getEmail() == null) {
             throw new ValidationException("Email không được để trống");
         }
@@ -111,7 +107,8 @@ public class AccountServiceImpl implements AccountService {
             throw new ValidationException("Email không được để trống");
         }
         String normalizedEmail = trimmedEmail.toLowerCase(Locale.ROOT);
-        if (!EMAIL_PATTERN.matcher(normalizedEmail).matches()) {
+        if (normalizedEmail.length() > 255) throw new ValidationException("Email không được vượt quá 255 ký tự");
+        if (!CredentialPolicy.validEmail(normalizedEmail)) {
             throw new ValidationException("Email không đúng định dạng");
         }
         if (userRepository.existsByEmail(normalizedEmail)) {
@@ -119,8 +116,8 @@ public class AccountServiceImpl implements AccountService {
         }
 
         // ACC-04: Mật khẩu tối thiểu 8 ký tự; xác nhận mật khẩu phải khớp. Lưu dạng băm BCrypt, không trả qua API.
-        if (request.getPassword() == null || request.getPassword().length() < 8) {
-            throw new ValidationException("Mật khẩu phải có tối thiểu 8 ký tự");
+        if (!CredentialPolicy.validPassword(request.getPassword())) {
+            throw new ValidationException("Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte UTF-8");
         }
         if (request.getConfirmPassword() == null || !request.getPassword().equals(request.getConfirmPassword())) {
             throw new ValidationException("Xác nhận mật khẩu không khớp");
@@ -134,12 +131,20 @@ public class AccountServiceImpl implements AccountService {
             saved = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
             // Chốt chặn cuối cùng nếu có 2 request đăng ký cùng email đồng thời (Race condition)
-            throw new DuplicateEmailException("Email đã tồn tại trong hệ thống");
+            Throwable cause = ex;
+            while (cause != null) {
+                if (cause instanceof java.sql.SQLException sql && sql.getErrorCode() == 1062
+                    && sql.getMessage() != null && sql.getMessage().contains("uq_users_email")) {
+                    throw new DuplicateEmailException("Email đã tồn tại trong hệ thống");
+                }
+                cause = cause.getCause();
+            }
+            throw ex;
         }
 
         // VERIFY-01, VERIFY-03, VERIFY-05: Sinh token ngẫu nhiên hiệu lực 24h, chỉ lưu hash trong DB;
         // đẩy email verification event vào bảng outbox_events cùng transaction.
-        issueVerificationToken(saved);
+        issueVerificationToken(saved, "REGISTER");
 
         return UserResponse.from(saved);
     }
@@ -159,7 +164,7 @@ public class AccountServiceImpl implements AccountService {
         byte[] hash = TokenHasher.sha256(token.trim());
 
         // Thứ tự khóa luôn là người dùng -> token (cùng thứ tự với resend) để phòng tránh Deadlock
-        Long userId = accountTokenRepository
+        String userId = accountTokenRepository
             .findUserIdByTokenHash(hash, AccountToken.PURPOSE_EMAIL_VERIFICATION)
             .orElseThrow(() -> new TokenNotFoundException("Token xác thực không tồn tại hoặc không hợp lệ"));
         User user = userRepository.findByIdForUpdate(userId)
@@ -210,6 +215,8 @@ public class AccountServiceImpl implements AccountService {
         }
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
 
+        if (!CredentialPolicy.validEmail(normalizedEmail)) throw new ValidationException("Email không đúng định dạng");
+
         // Khóa bi quan hàng User (SELECT ... FOR UPDATE) để tuần tự hóa các yêu cầu gửi lại đồng thời
         User user = userRepository.findByEmailForUpdate(normalizedEmail)
             .orElseThrow(() -> new NotFoundUser("Không tìm thấy người dùng với email: " + normalizedEmail));
@@ -236,8 +243,8 @@ public class AccountServiceImpl implements AccountService {
             });
 
         // VERIFY-04: Tối đa chỉ được gửi 5 lần/giờ cho 1 tài khoản
-        long countLastHour = accountTokenRepository.countByUserIdAndPurposeAndCreatedAtAfter(
-            user.getId(), AccountToken.PURPOSE_EMAIL_VERIFICATION, now.minus(1, ChronoUnit.HOURS));
+        long countLastHour = accountTokenRepository.countByUserIdAndPurposeAndIssueSourceAndCreatedAtAfter(
+            user.getId(), AccountToken.PURPOSE_EMAIL_VERIFICATION, "RESEND", now.minus(1, ChronoUnit.HOURS));
         if (countLastHour >= MAX_RESENDS_PER_HOUR) {
             throw new RateLimitExceededException(
                 "Bạn đã vượt quá số lần gửi lại email xác thực (tối đa 5 lần/giờ). Vui lòng thử lại sau."
@@ -248,14 +255,14 @@ public class AccountServiceImpl implements AccountService {
         accountTokenRepository.revokeActive(user.getId(), AccountToken.PURPOSE_EMAIL_VERIFICATION, now);
 
         // Sinh token mới 24h và ghi sự kiện outbox
-        issueVerificationToken(user);
+        issueVerificationToken(user, "RESEND");
     }
 
     /**
      * Helper sinh token xác nhận và đưa vào bảng outbox_events.
      * Token gốc chỉ truyền vào sensitive_payload đã được mã hóa AES-256-GCM.
      */
-    private void issueVerificationToken(User user) {
+    private void issueVerificationToken(User user, String issueSource) {
         Instant now = now();
         String rawToken = TokenHasher.generateOpaqueToken();
         Instant expiresAt = now.plus(TOKEN_EXPIRY_HOURS, ChronoUnit.HOURS);
@@ -263,6 +270,7 @@ public class AccountServiceImpl implements AccountService {
         AccountToken accountToken = new AccountToken();
         accountToken.setUserId(user.getId());
         accountToken.setPurpose(AccountToken.PURPOSE_EMAIL_VERIFICATION);
+        accountToken.setIssueSource(issueSource);
         accountToken.setTokenHash(TokenHasher.sha256(rawToken));
         accountToken.setCreatedAt(now);
         accountToken.setExpiresAt(expiresAt);

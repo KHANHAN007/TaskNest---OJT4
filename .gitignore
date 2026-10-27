@@ -22,3 +22,9 @@ outputs/
 # Local documents, reports and render artifacts
 /local/
 BACKENDOUTLOOK*
+
+.env.auth-tmp
+
+# Generated Python bytecode
+__pycache__/
+*.py[cod]

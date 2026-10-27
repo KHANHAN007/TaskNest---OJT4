@@ -13,6 +13,7 @@ spring:
       name: disabled-scaffold-user
       password: ${SCAFFOLD_SECURITY_PASSWORD}
 server:
+  forward-headers-strategy: none
   port: ${SERVER_PORT:8081}
 management:
   server:

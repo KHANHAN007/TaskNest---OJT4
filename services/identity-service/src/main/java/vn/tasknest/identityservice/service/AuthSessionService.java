@@ -129,7 +129,7 @@ public class AuthSessionService {
         }
 
         User user = userRepository.findById(session.getUserId()).orElse(null);
-        if (user == null) {
+        if (user == null || !user.isEmailVerified()) {
             return result(RotationStatus.INVALID);
         }
 
@@ -160,6 +160,11 @@ public class AuthSessionService {
         session.revoke(now, REASON_LOGOUT);
         refreshTokenRepository.revokeLiveTokensOfSession(sessionId, now);
         return true;
+    }
+
+    @Transactional(readOnly = true)
+    public String findSessionIdForRateLimit(String rawToken) {
+        return refreshTokenRepository.findSessionIdByTokenHash(TokenHasher.sha256(rawToken)).orElse(null);
     }
 
     @Transactional(readOnly = true)

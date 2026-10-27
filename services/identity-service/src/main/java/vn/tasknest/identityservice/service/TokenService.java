@@ -13,7 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
-import vn.tasknest.identityservice.config.RsaKeyConfiguration;
+import com.nimbusds.jose.jwk.RSAKey;
 import vn.tasknest.identityservice.domain.AuthSession;
 import vn.tasknest.identityservice.domain.User;
 
@@ -29,10 +29,12 @@ public class TokenService {
 
     private final JwtEncoder jwtEncoder;
     private final Clock clock;
+    private final String keyId;
 
-    public TokenService(JwtEncoder jwtEncoder, Clock clock) {
+    public TokenService(JwtEncoder jwtEncoder, Clock clock, RSAKey rsaKey) {
         this.jwtEncoder = jwtEncoder;
         this.clock = clock;
+        this.keyId = rsaKey.getKeyID();
     }
 
     @Getter
@@ -58,7 +60,7 @@ public class TokenService {
         }
 
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256)
-            .keyId(RsaKeyConfiguration.KEY_ID)
+            .keyId(keyId)
             .build();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()

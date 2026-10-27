@@ -4,7 +4,7 @@ import { normalizeRegistration, validateRegistration } from '../model/register.v
 
 const emptyValues: RegisterValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
-export function useRegisterForm(register: RegisterHandler) {
+export function useRegisterForm(register: RegisterHandler, onRegistered?: (email: string) => void) {
   const [values, setValues] = useState<RegisterValues>(emptyValues);
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [pending, setPending] = useState(false);
@@ -39,9 +39,10 @@ export function useRegisterForm(register: RegisterHandler) {
       if (mounted.current) {
         setOutcome(result);
         setValues((current) => ({ ...current, password: '', confirmPassword: '' }));
+        if (result.kind === 'registered') onRegistered?.(normalizeRegistration(values).email);
       }
-    } catch {
-      if (mounted.current) setSubmitError('Chưa thể gửi đăng ký. Vui lòng thử lại sau.');
+    } catch (error) {
+      if (mounted.current) setSubmitError(error instanceof Error ? error.message : 'Chưa thể gửi đăng ký. Vui lòng thử lại sau.');
     } finally {
       busy.current = false;
       if (mounted.current) setPending(false);

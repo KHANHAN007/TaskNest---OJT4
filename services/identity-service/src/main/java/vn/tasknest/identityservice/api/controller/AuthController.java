@@ -53,16 +53,32 @@ public class AuthController {
     private final AuthService authService;
     private final IdentityProperties identityProperties;
     private final RSAKey rsaKey;
+    private final vn.tasknest.identityservice.security.ClientAddress clientAddress;
+    private final vn.tasknest.identityservice.service.AuthRateLimitService rateLimits;
 
     public AuthController(
             AccountService accountService,
             AuthService authService,
             IdentityProperties identityProperties,
-            RSAKey rsaKey) {
+            RSAKey rsaKey, vn.tasknest.identityservice.security.ClientAddress clientAddress,
+            vn.tasknest.identityservice.service.AuthRateLimitService rateLimits) {
         this.accountService = accountService;
         this.authService = authService;
         this.identityProperties = identityProperties;
         this.rsaKey = rsaKey;
+        this.clientAddress = clientAddress;
+        this.rateLimits = rateLimits;
+    }
+
+    private void rejectBudget(long retryAfter) {
+        if (retryAfter > 0) throw new vn.tasknest.identityservice.exception.RateLimitExceededException("Quá nhiều yêu cầu. Vui lòng thử lại sau.", retryAfter);
+    }
+
+    @GetMapping("/api/identity/auth/session")
+    public ResponseEntity<ApiDataResponse<UserResponse>> currentSession(
+        @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return ResponseEntity.ok(new ApiDataResponse<>(true, "Phiên đăng nhập hợp lệ",
+            authService.currentUser(jwt.getSubject()), null, HttpStatus.OK));
     }
 
     /**
@@ -72,7 +88,8 @@ public class AuthController {
      * @return {@link UserResponse} thông tin tài khoản được tạo (chưa xác thực email, không chứa mật khẩu)
      */
     @PostMapping("/api/identity/auth/register")
-    public ResponseEntity<ApiDataResponse<UserResponse>> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<ApiDataResponse<UserResponse>> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest servletRequest) {
+        rejectBudget(rateLimits.consumeMailRequest("REGISTER", clientAddress.resolve(servletRequest)));
         return new ResponseEntity<>(
                 new ApiDataResponse<>(
                         true,
@@ -109,7 +126,8 @@ public class AuthController {
      */
     @PostMapping("/api/identity/auth/resend-verification")
     public ResponseEntity<ApiDataResponse<Void>> resendVerification(
-            @Valid @RequestBody ResendVerificationEmailRequest request) {
+            @Valid @RequestBody ResendVerificationEmailRequest request, HttpServletRequest servletRequest) {
+        rejectBudget(rateLimits.consumeMailRequest("RESEND", clientAddress.resolve(servletRequest)));
         accountService.resendVerificationEmail(request.getEmail());
         return new ResponseEntity<>(
                 new ApiDataResponse<>(
@@ -139,7 +157,7 @@ public class AuthController {
             HttpServletRequest servletRequest,
             HttpServletResponse servletResponse) {
         String userAgent = servletRequest.getHeader(HttpHeaders.USER_AGENT);
-        AuthResult result = authService.login(request, userAgent);
+        AuthResult result = authService.login(request, userAgent, clientAddress.resolve(servletRequest));
 
         // Đính kèm Refresh Token vào Cookie HttpOnly bảo mật
         ResponseCookie cookie = buildRefreshCookie(result.getRefreshToken(), result.getSessionExpiresAt());
@@ -149,6 +167,7 @@ public class AuthController {
                 .accessToken(result.getAccessToken())
                 .tokenType("Bearer")
                 .expiresIn(result.getExpiresInSeconds())
+                .sessionExpiresAt(result.getSessionExpiresAt())
                 .user(result.getUser())
                 .build();
 
@@ -175,12 +194,13 @@ public class AuthController {
     @PostMapping("/api/identity/auth/refresh-token")
     public ResponseEntity<ApiDataResponse<TokenRefreshResponse>> refreshToken(
             @CookieValue(name = "${tasknest.identity.cookie.name:tasknest_refresh}", required = false) String refreshToken,
+            HttpServletRequest servletRequest,
             HttpServletResponse servletResponse) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new InvalidRefreshTokenException("Refresh token không được để trống");
         }
 
-        AuthResult result = authService.refresh(refreshToken);
+        AuthResult result = authService.refresh(refreshToken, clientAddress.resolve(servletRequest));
 
         ResponseCookie cookie = buildRefreshCookie(result.getRefreshToken(), result.getSessionExpiresAt());
         servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
@@ -189,6 +209,7 @@ public class AuthController {
                 .accessToken(result.getAccessToken())
                 .tokenType("Bearer")
                 .expiresIn(result.getExpiresInSeconds())
+                .sessionExpiresAt(result.getSessionExpiresAt())
                 .build();
 
         return ResponseEntity.ok(

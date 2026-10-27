@@ -49,8 +49,13 @@ import vn.tasknest.identityservice.service.AuthSessionService;
 @WebMvcTest(controllers = {AuthController.class, GlobalExceptionHandler.class}, properties = {
     "spring.config.import=", "spring.cloud.config.enabled=false", "spring.security.user.password=test-only-unused-password"
 })
-@Import({SecurityConfiguration.class, RsaKeyConfiguration.class})
+@Import({vn.tasknest.identityservice.security.ClientAddress.class, SecurityConfiguration.class, RsaKeyConfiguration.class, vn.tasknest.identityservice.config.TimeConfiguration.class})
 class AuthControllerTest {
+    @org.springframework.test.context.DynamicPropertySource
+    static void keys(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("tasknest.identity.jwt.private-key-base64", () -> vn.tasknest.identityservice.support.TestKeys.PRIVATE_KEY);
+    }
+
 
     @Autowired
     private MockMvc mvc;
@@ -64,10 +69,32 @@ class AuthControllerTest {
     @MockitoBean
     private AuthSessionService authSessionService;
 
+    @MockitoBean
+    private vn.tasknest.identityservice.service.AuthRateLimitService rateLimits;
+
+    @Test
+    void session_requiresValidAuthentication() throws Exception {
+        mvc.perform(get("/api/identity/auth/session")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/identity/auth/session").header("Authorization", "Bearer invalid"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void session_returnsOnlyCurrentAuthenticatedUser() throws Exception {
+        when(authService.currentUser("00000000-0000-4000-8000-000000000007")).thenReturn(UserResponse.builder().id("00000000-0000-4000-8000-000000000007").fullName("Current User")
+            .email("current@example.com").emailVerified(true).build());
+        mvc.perform(get("/api/identity/auth/session")
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(jwt -> jwt.subject("00000000-0000-4000-8000-000000000007"))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value("00000000-0000-4000-8000-000000000007"))
+            .andExpect(jsonPath("$.data.passwordHash").doesNotExist());
+        verify(authService).currentUser("00000000-0000-4000-8000-000000000007");
+    }
+
     @Test
     void register_success_returns201AndUserResponseWithoutPassword() throws Exception {
         UserResponse response = UserResponse.builder()
-            .id(1L)
+            .id("00000000-0000-4000-8000-000000000001")
             .fullName("Nguyen Van A")
             .email("user@example.com")
             .emailVerified(false)
@@ -90,7 +117,7 @@ class AuthControllerTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.message").value("Đăng ký thành công"))
-            .andExpect(jsonPath("$.data.id").value(1))
+            .andExpect(jsonPath("$.data.id").value("00000000-0000-4000-8000-000000000001"))
             .andExpect(jsonPath("$.data.fullName").value("Nguyen Van A"))
             .andExpect(jsonPath("$.data.email").value("user@example.com"))
             .andExpect(jsonPath("$.data.emailVerified").value(false))
@@ -240,14 +267,14 @@ class AuthControllerTest {
     @Test
     void login_success_setsHttpOnlyCookieAndNoRefreshTokenInBody() throws Exception {
         UserResponse userResp = UserResponse.builder()
-            .id(1L)
+            .id("00000000-0000-4000-8000-000000000001")
             .fullName("Nguyen Van A")
             .email("user@example.com")
             .emailVerified(true)
             .build();
         Instant sessionExp = Instant.now().plusSeconds(604800);
         AuthResult authResult = new AuthResult("mock.jwt.rs256", 900L, "raw-refresh-secret", sessionExp, userResp);
-        when(authService.login(any(LoginRequest.class), any())).thenReturn(authResult);
+        when(authService.login(any(LoginRequest.class), any(), any())).thenReturn(authResult);
 
         String json = """
             {
@@ -256,7 +283,7 @@ class AuthControllerTest {
             }
             """;
 
-        mvc.perform(post("/api/identity/auth/login")
+        mvc.perform(post("/api/identity/auth/login").header("Origin", "http://localhost:3000")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json))
             .andExpect(status().isOk())
@@ -273,7 +300,7 @@ class AuthControllerTest {
 
     @Test
     void login_invalidCredentials_returns401() throws Exception {
-        when(authService.login(any(LoginRequest.class), any()))
+        when(authService.login(any(LoginRequest.class), any(), any()))
             .thenThrow(new InvalidCredentialsException("Email hoặc mật khẩu không chính xác"));
 
         String json = """
@@ -283,7 +310,7 @@ class AuthControllerTest {
             }
             """;
 
-        mvc.perform(post("/api/identity/auth/login")
+        mvc.perform(post("/api/identity/auth/login").header("Origin", "http://localhost:3000")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json))
             .andExpect(status().isUnauthorized())
@@ -294,7 +321,7 @@ class AuthControllerTest {
     @Test
     void refreshToken_withoutCsrf_returns403() throws Exception {
         // CSRF bảo vệ refresh-token khi chuyển sang cookie (SEC-07)
-        mvc.perform(post("/api/identity/auth/refresh-token")
+        mvc.perform(post("/api/identity/auth/refresh-token").header("Origin", "http://localhost:3000")
                 .cookie(new Cookie("tasknest_refresh", "some-cookie-val")))
             .andExpect(status().isForbidden());
     }
@@ -303,9 +330,9 @@ class AuthControllerTest {
     void refreshToken_withCsrfAndCookie_returns200AndNewCookie() throws Exception {
         Instant sessionExp = Instant.now().plusSeconds(500000);
         AuthResult authResult = new AuthResult("new.jwt.rs256", 900L, "next-raw-refresh", sessionExp, null);
-        when(authService.refresh("my-old-refresh-token")).thenReturn(authResult);
+        when(authService.refresh(eq("my-old-refresh-token"), any())).thenReturn(authResult);
 
-        mvc.perform(post("/api/identity/auth/refresh-token")
+        mvc.perform(post("/api/identity/auth/refresh-token").header("Origin", "http://localhost:3000")
                 .with(csrf())
                 .cookie(new Cookie("tasknest_refresh", "my-old-refresh-token")))
             .andExpect(status().isOk())
@@ -318,7 +345,7 @@ class AuthControllerTest {
 
     @Test
     void refreshToken_withoutCookie_returns401() throws Exception {
-        mvc.perform(post("/api/identity/auth/refresh-token")
+        mvc.perform(post("/api/identity/auth/refresh-token").header("Origin", "http://localhost:3000")
                 .with(csrf()))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.success").value(false))
@@ -327,7 +354,7 @@ class AuthControllerTest {
 
     @Test
     void logout_withCsrfAndCookie_clearsCookieAndRevokesSession() throws Exception {
-        mvc.perform(post("/api/identity/auth/logout")
+        mvc.perform(post("/api/identity/auth/logout").header("Origin", "http://localhost:3000")
                 .with(csrf())
                 .cookie(new Cookie("tasknest_refresh", "token-to-logout")))
             .andExpect(status().isOk())
@@ -343,10 +370,22 @@ class AuthControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.keys").isArray())
             .andExpect(jsonPath("$.keys[0].kty").value("RSA"))
-            .andExpect(jsonPath("$.keys[0].kid").value("tasknest-key-1"));
+            .andExpect(jsonPath("$.keys[0].kid").value(Matchers.startsWith("rsa-")));
 
         mvc.perform(get("/api/identity/auth/.well-known/jwks.json"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.keys").isArray());
     }
+    @Test
+    void refreshRejectsUntrustedOrMissingOriginEvenWithValidCsrf() throws Exception {
+        mvc.perform(post("/api/identity/auth/refresh-token").with(csrf())
+            .header("Origin", "https://not-allowed.example.test")
+            .cookie(new Cookie("tasknest_refresh", "test-token")))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/identity/auth/refresh-token").with(csrf())
+            .cookie(new Cookie("tasknest_refresh", "test-token")))
+            .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(authService);
+    }
+
 }

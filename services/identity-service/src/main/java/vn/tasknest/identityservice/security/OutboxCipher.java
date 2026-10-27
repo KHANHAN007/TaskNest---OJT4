@@ -8,20 +8,16 @@ import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import vn.tasknest.identityservice.config.IdentityProperties;
 
 /**
  * Mã hóa AES-256-GCM cho {@code outbox_events.sensitive_payload}. Định dạng: IV(12) || ciphertext+tag.
- * Khóa lấy từ cấu hình ngoài mã nguồn; nếu thiếu thì sinh khóa tạm (dữ liệu cũ sẽ không giải mã được
- * sau khi khởi động lại) và chỉ cảnh báo, không ghi khóa ra log.
+ * Khóa bền vững lấy từ cấu hình ngoài mã nguồn; thiếu khóa thì dừng khởi động.
  */
 @Component
 public class OutboxCipher {
 
-    private static final Logger log = LoggerFactory.getLogger(OutboxCipher.class);
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
 
@@ -32,16 +28,12 @@ public class OutboxCipher {
     public OutboxCipher(IdentityProperties properties) {
         this.keyId = properties.getOutbox().getKeyId();
         String configured = properties.getOutbox().getKeyBase64();
-        byte[] keyBytes;
         if (configured == null || configured.isBlank()) {
-            log.warn("tasknest.identity.outbox.key-base64 chưa được cấu hình: dùng khóa tạm trong bộ nhớ");
-            keyBytes = new byte[32];
-            random.nextBytes(keyBytes);
-        } else {
-            keyBytes = Base64.getDecoder().decode(configured.trim());
-            if (keyBytes.length != 32) {
-                throw new IllegalStateException("Khóa outbox phải là 32 byte (AES-256) mã hóa base64");
-            }
+            throw new IllegalStateException("Missing required tasknest.identity.outbox.key-base64; configure a durable key");
+        }
+        byte[] keyBytes = Base64.getDecoder().decode(configured.trim());
+        if (keyBytes.length != 32) {
+            throw new IllegalStateException("Khóa outbox phải là 32 byte (AES-256) mã hóa base64");
         }
         this.key = new SecretKeySpec(keyBytes, "AES");
     }

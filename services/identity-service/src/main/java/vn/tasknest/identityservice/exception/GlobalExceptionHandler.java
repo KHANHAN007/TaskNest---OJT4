@@ -14,6 +14,14 @@ import vn.tasknest.identityservice.api.dto.common.response.ApiDataResponse;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+
+
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ApiDataResponse<Map<String,String>>> handleEmailNotVerified(EmailNotVerifiedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiDataResponse<>(false,
+            ex.getMessage(), Map.of("code", "EMAIL_NOT_VERIFIED"), null, HttpStatus.FORBIDDEN));
+    }
+
     @ExceptionHandler(NotFoundUser.class)
     public ResponseEntity<ApiDataResponse<Void>> handleNotFoundUser(NotFoundUser ex) {
         return new ResponseEntity<>(
@@ -58,16 +66,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ApiDataResponse<Void>> handleRateLimitExceededException(RateLimitExceededException ex) {
-        return new ResponseEntity<>(
-                new ApiDataResponse<>(
-                        false,
-                        ex.getMessage(),
-                        null,
-                        ex.getMessage(),
-                        HttpStatus.TOO_MANY_REQUESTS
-                ),
-                HttpStatus.TOO_MANY_REQUESTS
-        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+            .body(new ApiDataResponse<>(false, ex.getMessage(), null, ex.getMessage(), HttpStatus.TOO_MANY_REQUESTS));
     }
 
     @ExceptionHandler(CooldownException.class)

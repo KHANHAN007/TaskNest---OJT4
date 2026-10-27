@@ -30,11 +30,15 @@ public class AccountToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "user_id", nullable = false, updatable = false)
-    private Long userId;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+    @Column(name = "user_id", length = 36, nullable = false, updatable = false)
+    private String userId;
 
     @Column(name = "purpose", length = 24, nullable = false, updatable = false)
     private String purpose;
+
+    @Column(name = "issue_source", length = 16, nullable = false, updatable = false)
+    private String issueSource = "OTHER";
 
     @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "token_hash", length = 32, nullable = false, updatable = false)

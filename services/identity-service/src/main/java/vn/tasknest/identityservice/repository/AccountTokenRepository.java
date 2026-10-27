@@ -15,17 +15,17 @@ import vn.tasknest.identityservice.domain.AccountToken;
 public interface AccountTokenRepository extends JpaRepository<AccountToken, Long> {
 
     @Query("select t.userId from AccountToken t where t.tokenHash = :hash and t.purpose = :purpose")
-    Optional<Long> findUserIdByTokenHash(@Param("hash") byte[] hash, @Param("purpose") String purpose);
+    Optional<String> findUserIdByTokenHash(@Param("hash") byte[] hash, @Param("purpose") String purpose);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from AccountToken t where t.tokenHash = :hash and t.purpose = :purpose")
     Optional<AccountToken> findByTokenHashForUpdate(@Param("hash") byte[] hash, @Param("purpose") String purpose);
 
     /** Token phát hành gần nhất (kể cả đã thu hồi) — dùng cho cooldown 60 giây. */
-    Optional<AccountToken> findTopByUserIdAndPurposeOrderByCreatedAtDesc(Long userId, String purpose);
+    Optional<AccountToken> findTopByUserIdAndPurposeOrderByCreatedAtDesc(String userId, String purpose);
 
     /** Đếm lịch sử phát hành trong cửa sổ — giới hạn 5 lần/giờ. */
-    long countByUserIdAndPurposeAndCreatedAtAfter(Long userId, String purpose, Instant after);
+    long countByUserIdAndPurposeAndIssueSourceAndCreatedAtAfter(String userId, String purpose, String issueSource, Instant after);
 
     /**
      * Thu hồi mọi token còn "active" theo DB (chưa dùng, chưa thu hồi) — kể cả token đã quá hạn nhưng chưa
@@ -34,5 +34,5 @@ public interface AccountTokenRepository extends JpaRepository<AccountToken, Long
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update AccountToken t set t.revokedAt = :now "
         + "where t.userId = :userId and t.purpose = :purpose and t.usedAt is null and t.revokedAt is null")
-    int revokeActive(@Param("userId") Long userId, @Param("purpose") String purpose, @Param("now") Instant now);
+    int revokeActive(@Param("userId") String userId, @Param("purpose") String purpose, @Param("now") Instant now);
 }

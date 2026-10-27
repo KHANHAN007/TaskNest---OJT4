@@ -16,6 +16,7 @@ public class RegisterRequest {
     private String fullName;
 
     @NotBlank(message = "Email không được để trống")
+    @vn.tasknest.identityservice.api.validation.AccountEmail
     private String email;
 
     @NotBlank(message = "Mật khẩu không được để trống")

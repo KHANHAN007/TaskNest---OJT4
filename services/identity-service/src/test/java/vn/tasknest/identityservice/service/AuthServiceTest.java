@@ -38,19 +38,37 @@ class AuthServiceTest {
     @Mock
     private TokenService tokenService;
 
+    @Mock private vn.tasknest.identityservice.service.AuthRateLimitService rateLimits;
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         when(passwordEncoder.encode(anyString())).thenReturn("dummy-encoded");
-        authService = new AuthService(userRepository, passwordEncoder, authSessionService, tokenService);
+        authService = new AuthService(userRepository, passwordEncoder, authSessionService, tokenService, rateLimits);
+    }
+
+    @Test
+    void currentUser_resolvesUuidSubject() {
+        String id = "00000000-0000-4000-8000-000000000006";
+        User user = new User("Nguyen Van A", "user@example.com", "hash");
+        user.setId(id);
+        user.markEmailVerified(Instant.now());
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        assertEquals(id, authService.currentUser(id).getId());
+    }
+
+    @Test
+    void currentUser_rejectsLegacyNumericSubjectWithoutLookingUpAnotherAccount() {
+        assertThrows(InvalidCredentialsException.class, () -> authService.currentUser("6"));
+        verifyNoInteractions(userRepository);
     }
 
     @Test
     void login_Success() {
         LoginRequest req = new LoginRequest("user@example.com", "Password123@");
         User user = new User("Nguyen Van A", "user@example.com", "hashedPassword");
-        user.setId(1L);
+        user.setId("00000000-0000-4000-8000-000000000001");
+        user.markEmailVerified(Instant.now());
 
         AuthSession session = new AuthSession();
         session.setId("session-1");
@@ -63,13 +81,23 @@ class AuthServiceTest {
         when(tokenService.generateAccessToken(eq(user), eq(session))).thenReturn(
             new TokenService.AccessToken("jwt.token.val", Instant.now().plusSeconds(900), 900L));
 
-        AuthResult result = authService.login(req, "Mozilla/5.0");
+        AuthResult result = authService.login(req, "Mozilla/5.0", "127.0.0.1");
 
         assertNotNull(result);
         assertEquals("jwt.token.val", result.getAccessToken());
         assertEquals("raw-refresh-secret", result.getRefreshToken());
         assertEquals(900L, result.getExpiresInSeconds());
         assertEquals("user@example.com", result.getUser().getEmail());
+    }
+
+    @Test
+    void login_UnverifiedAccountDoesNotCreateSession() {
+        User user = new User("Pending User", "pending@example.com", "hash");
+        when(userRepository.findByEmail("pending@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Password123@", "hash")).thenReturn(true);
+        assertThrows(vn.tasknest.identityservice.exception.EmailNotVerifiedException.class,
+            () -> authService.login(new LoginRequest("pending@example.com", "Password123@"), "test", "127.0.0.1"));
+        verifyNoInteractions(authSessionService, tokenService);
     }
 
     @Test
@@ -80,7 +108,7 @@ class AuthServiceTest {
         when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("WrongPassword", "hashedPassword")).thenReturn(false);
 
-        assertThrows(InvalidCredentialsException.class, () -> authService.login(req, "Mozilla/5.0"));
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(req, "Mozilla/5.0", "127.0.0.1"));
     }
 
     @Test
@@ -88,14 +116,15 @@ class AuthServiceTest {
         LoginRequest req = new LoginRequest("unknown@example.com", "Password123@");
         when(userRepository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
 
-        assertThrows(InvalidCredentialsException.class, () -> authService.login(req, "Mozilla/5.0"));
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(req, "Mozilla/5.0", "127.0.0.1"));
     }
 
     @Test
     void refresh_Success() {
         String oldRawToken = "old-raw-token";
         User user = new User("Nguyen Van A", "user@example.com", "hashedPassword");
-        user.setId(1L);
+        user.setId("00000000-0000-4000-8000-000000000001");
+        user.markEmailVerified(Instant.now());
 
         AuthSession session = new AuthSession();
         session.setId("session-1");
@@ -107,7 +136,7 @@ class AuthServiceTest {
         when(tokenService.generateAccessToken(user, session)).thenReturn(
             new TokenService.AccessToken("new.jwt.val", Instant.now().plusSeconds(900), 900L));
 
-        AuthResult result = authService.refresh(oldRawToken);
+        AuthResult result = authService.refresh(oldRawToken, "127.0.0.1");
 
         assertNotNull(result);
         assertEquals("new.jwt.val", result.getAccessToken());
@@ -121,7 +150,7 @@ class AuthServiceTest {
         when(authSessionService.rotate("replayed-token")).thenReturn(
             new RotationResult(RotationStatus.REPLAY_DETECTED, null));
 
-        assertThrows(InvalidRefreshTokenException.class, () -> authService.refresh("replayed-token"));
+        assertThrows(InvalidRefreshTokenException.class, () -> authService.refresh("replayed-token", "127.0.0.1"));
     }
 
     @Test

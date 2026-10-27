@@ -17,8 +17,30 @@ public class IdentityProperties {
 
     private Cookie cookie = new Cookie();
     private Outbox outbox = new Outbox();
+    private Jwt jwt = new Jwt();
+    private RateLimit rateLimit = new RateLimit();
     /** Origin trình duyệt được phép gọi các endpoint dùng cookie (refresh/logout) — SEC-07. */
     private List<String> allowedOrigins = new ArrayList<>(List.of("http://localhost:3000"));
+
+    @Getter @Setter
+    public static class Jwt {
+        /** Required RSA PKCS#8 DER private key, encoded as base64. */
+        private String privateKeyBase64;
+    }
+
+    @Getter @Setter
+    public static class RateLimit {
+        // Operational defaults, configurable without changing business rules.
+        private int mailAddressAttempts = 10;
+        private int mailGlobalAttempts = 200;
+        private int mailWindowSeconds = 3600;
+        private int loginAccountAttempts = 10;
+        private int loginAddressAttempts = 100;
+        private int loginWindowSeconds = 900;
+        private int refreshSessionAttempts = 30;
+        private int refreshAddressAttempts = 100;
+        private int refreshWindowSeconds = 60;
+    }
 
     @Getter
     @Setter
@@ -33,7 +55,7 @@ public class IdentityProperties {
     @Getter
     @Setter
     public static class Outbox {
-        /** Khóa AES-256 mã hóa sensitive_payload, base64 của 32 byte. Để trống: sinh khóa tạm khi khởi động. */
+        /** Required durable AES-256 key, base64 encoded; never generated at application startup. */
         private String keyBase64;
         private String keyId = "outbox-key-1";
     }
