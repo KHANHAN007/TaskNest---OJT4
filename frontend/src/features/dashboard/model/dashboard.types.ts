@@ -5,15 +5,7 @@ export type TaskStat = {
   count: number;
 };
 
-export type ActiveTimer = {
-  taskCode: string;
-  taskTitle: string;
-  projectName: string;
-  elapsedSeconds: number;
-  estimateSeconds: number;
-};
-
-export type AttentionReason = 'over_estimate' | 'blocked' | 'overdue';
+export type AttentionReason = 'estimate_risk' | 'over_estimate' | 'blocked' | 'overdue';
 export type TaskPriority = 'high' | 'medium' | 'low';
 
 export type AttentionTask = {
@@ -22,11 +14,11 @@ export type AttentionTask = {
   projectName: string;
   dueLabel: string;
   priority: TaskPriority;
-  reason: AttentionReason;
+  reasons: AttentionReason[];
   assignee: { name: string; initials: string };
 };
 
-export type ProjectRole = 'manager' | 'member';
+export type ProjectRole = 'owner' | 'manager' | 'member';
 
 export type ActiveProject = {
   id: string;
@@ -35,14 +27,14 @@ export type ActiveProject = {
   memberCount: number;
   role: ProjectRole;
   completedTasks: number;
-  totalTasks: number;
+  /** All tasks except CANCELLED; denominator of current completion. */
+  eligibleTasks: number;
   tone: 'accent' | 'danger' | 'success' | 'warning' | 'review';
 };
 
 export type DashboardData = {
   userName: string;
   stats: TaskStat[];
-  activeTimer: ActiveTimer | null;
   attentionTasks: AttentionTask[];
   activeProjects: ActiveProject[];
 };

@@ -2,7 +2,8 @@ import type { AttentionReason, AttentionTask, TaskPriority } from '../model/dash
 import { DashboardPanel } from './DashboardPanel';
 
 const reasonConfig: Record<AttentionReason, { label: string; className: string }> = {
-  over_estimate: { label: 'Rủi ro vượt ước tính', className: 'bg-warning-soft text-warning' },
+  estimate_risk: { label: 'Rủi ro vượt ước tính', className: 'bg-warning-soft text-warning' },
+  over_estimate: { label: 'Vượt ước tính', className: 'bg-danger-soft text-danger' },
   blocked: { label: 'Đang bị chặn', className: 'bg-danger-soft text-danger' },
   overdue: { label: 'Quá hạn', className: 'bg-danger-soft text-danger' },
 };
@@ -28,7 +29,6 @@ export function AttentionTaskList({ tasks }: { tasks: AttentionTask[] }) {
       ) : (
         <ul className="divide-y divide-line px-5 pb-2">
           {tasks.map((task) => {
-            const reason = reasonConfig[task.reason];
             const priority = priorityBar[task.priority];
             return (
               <li key={task.id}>
@@ -40,8 +40,12 @@ export function AttentionTaskList({ tasks }: { tasks: AttentionTask[] }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{task.title}</span>
                     <span className="mt-0.5 block truncate text-xs text-muted">{task.projectName} · {task.dueLabel}</span>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {task.reasons.map((key) => (
+                        <span key={key} className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${reasonConfig[key].className}`}>{reasonConfig[key].label}</span>
+                      ))}
+                    </span>
                   </span>
-                  <span className={`hidden shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold sm:inline ${reason.className}`}>{reason.label}</span>
                   <span
                     title={task.assignee.name}
                     aria-label={`Người thực hiện: ${task.assignee.name}`}

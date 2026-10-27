@@ -9,13 +9,6 @@ export const dashboardPreview: DashboardData = {
     { key: 'overdue', count: 1 },
     { key: 'awaiting_review', count: 2 },
   ],
-  activeTimer: {
-    taskCode: 'MAC-128',
-    taskTitle: 'Hoàn thiện luồng đăng ký tài khoản',
-    projectName: 'Website TaskNest',
-    elapsedSeconds: 1 * 3600 + 42 * 60 + 18,
-    estimateSeconds: 4 * 3600,
-  },
   attentionTasks: [
     {
       id: 't1',
@@ -23,7 +16,7 @@ export const dashboardPreview: DashboardData = {
       projectName: 'Website TaskNest',
       dueLabel: 'Hôm nay, 17:00',
       priority: 'high',
-      reason: 'over_estimate',
+      reasons: ['estimate_risk'],
       assignee: { name: 'An Linh', initials: 'AL' },
     },
     {
@@ -32,7 +25,7 @@ export const dashboardPreview: DashboardData = {
       projectName: 'Website TaskNest',
       dueLabel: '21 thg 6',
       priority: 'high',
-      reason: 'blocked',
+      reasons: ['blocked'],
       assignee: { name: 'Quang Huy', initials: 'QH' },
     },
     {
@@ -41,13 +34,13 @@ export const dashboardPreview: DashboardData = {
       projectName: 'Growth Q3',
       dueLabel: 'Quá hạn 1 ngày',
       priority: 'medium',
-      reason: 'overdue',
+      reasons: ['overdue', 'over_estimate'],
       assignee: { name: 'An Linh', initials: 'AL' },
     },
   ],
   activeProjects: [
-    { id: 'p1', name: 'Website TaskNest', initials: 'WM', memberCount: 12, role: 'member', completedTasks: 12, totalTasks: 27, tone: 'accent' },
-    { id: 'p2', name: 'Brand refresh', initials: 'BR', memberCount: 8, role: 'manager', completedTasks: 8, totalTasks: 21, tone: 'danger' },
-    { id: 'p3', name: 'Growth Q3', initials: 'G3', memberCount: 6, role: 'member', completedTasks: 13, totalTasks: 17, tone: 'success' },
+    { id: 'p1', name: 'Website TaskNest', initials: 'WM', memberCount: 12, role: 'owner', completedTasks: 12, eligibleTasks: 27, tone: 'accent' },
+    { id: 'p2', name: 'Brand refresh', initials: 'BR', memberCount: 8, role: 'manager', completedTasks: 8, eligibleTasks: 21, tone: 'danger' },
+    { id: 'p3', name: 'Growth Q3', initials: 'G3', memberCount: 6, role: 'member', completedTasks: 13, eligibleTasks: 17, tone: 'success' },
   ],
 };

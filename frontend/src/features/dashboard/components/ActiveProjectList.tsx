@@ -1,4 +1,5 @@
 import type { ActiveProject, ProjectRole } from '../model/dashboard.types';
+import { getCompletionPercentage } from '../model/progress';
 import { DashboardPanel } from './DashboardPanel';
 
 const toneClasses: Record<ActiveProject['tone'], string> = {
@@ -10,6 +11,7 @@ const toneClasses: Record<ActiveProject['tone'], string> = {
 };
 
 const roleLabel: Record<ProjectRole, string> = {
+  owner: 'Owner',
   manager: 'Manager',
   member: 'Member',
 };
@@ -22,7 +24,7 @@ export function ActiveProjectList({ projects }: { projects: ActiveProject[] }) {
       ) : (
         <ul className="divide-y divide-line px-5 pb-2">
           {projects.map((project) => {
-            const percent = project.totalTasks > 0 ? Math.round((project.completedTasks / project.totalTasks) * 100) : 0;
+            const percent = getCompletionPercentage(project.completedTasks, project.eligibleTasks);
             return (
               <li key={project.id}>
                 <a
@@ -33,13 +35,13 @@ export function ActiveProjectList({ projects }: { projects: ActiveProject[] }) {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="truncate text-sm font-semibold">{project.name}</span>
-                      <span className="text-sm font-bold tabular-nums">{percent}%</span>
+                      <span className="text-sm font-bold tabular-nums">{percent === null ? 'Chưa có nhiệm vụ' : `${percent}%`}</span>
                     </span>
                     <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[11px] text-muted">
                       <span className="truncate">{project.memberCount} thành viên · Bạn là {roleLabel[project.role]}</span>
                     </span>
                     <span className="mt-1.5 flex items-center gap-3">
-                      <span
+                      {percent !== null && <span
                         role="progressbar"
                         aria-label={`Tiến độ ${project.name}`}
                         aria-valuemin={0}
@@ -48,8 +50,8 @@ export function ActiveProjectList({ projects }: { projects: ActiveProject[] }) {
                         className="h-1 flex-1 overflow-hidden rounded-full bg-field"
                       >
                         <span className="block h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
-                      </span>
-                      <span className="shrink-0 text-[11px] text-muted tabular-nums">{project.completedTasks} / {project.totalTasks} việc</span>
+                      </span>}
+                      <span className="shrink-0 text-[11px] text-muted tabular-nums">{project.completedTasks} / {project.eligibleTasks} việc</span>
                     </span>
                   </span>
                 </a>

@@ -1,22 +1,23 @@
 import { Button } from '../../../shared/ui/Button';
 import { ActiveProjectList } from '../components/ActiveProjectList';
-import { ActiveTimerCard } from '../components/ActiveTimerCard';
+import { ActiveTimerCard, type ActiveTimer } from '../../time-tracking';
 import { AttentionTaskList } from '../components/AttentionTaskList';
 import { TaskStatCards } from '../components/TaskStatCards';
 import type { DashboardData } from '../model/dashboard.types';
 
 function formatToday(date: Date) {
-  const text = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+  const text = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 type DashboardPageProps = {
   data: DashboardData;
-  onCreateTask?: () => void;
-  onStopTimer?: () => void;
+  timer: ActiveTimer | null;
+  onCreateTask: () => void;
+  onStopTimer: () => void;
 };
 
-export function DashboardPage({ data, onCreateTask, onStopTimer }: DashboardPageProps) {
+export function DashboardPage({ data, timer, onCreateTask, onStopTimer }: DashboardPageProps) {
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -33,7 +34,7 @@ export function DashboardPage({ data, onCreateTask, onStopTimer }: DashboardPage
 
       <TaskStatCards stats={data.stats} />
 
-      {data.activeTimer && <ActiveTimerCard timer={data.activeTimer} onStop={onStopTimer} />}
+      {timer && <ActiveTimerCard timer={timer} onStop={onStopTimer} />}
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <AttentionTaskList tasks={data.attentionTasks} />
