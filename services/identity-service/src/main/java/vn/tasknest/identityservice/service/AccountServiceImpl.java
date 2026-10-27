@@ -1,23 +1,24 @@
 package vn.tasknest.identityservice.service;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tasknest.identityservice.api.dto.auth.request.RegisterRequest;
 import vn.tasknest.identityservice.api.dto.auth.response.VerifyEmailResponse;
 import vn.tasknest.identityservice.api.dto.user.response.UserResponse;
+import vn.tasknest.identityservice.domain.AccountToken;
 import vn.tasknest.identityservice.domain.User;
-import vn.tasknest.identityservice.domain.VerificationToken;
 import vn.tasknest.identityservice.exception.CooldownException;
 import vn.tasknest.identityservice.exception.DuplicateEmailException;
 import vn.tasknest.identityservice.exception.EmailAlreadyVerifiedException;
@@ -26,25 +27,27 @@ import vn.tasknest.identityservice.exception.RateLimitExceededException;
 import vn.tasknest.identityservice.exception.TokenExpiredException;
 import vn.tasknest.identityservice.exception.TokenNotFoundException;
 import vn.tasknest.identityservice.exception.ValidationException;
+import vn.tasknest.identityservice.repository.AccountTokenRepository;
 import vn.tasknest.identityservice.repository.UserRepository;
-import vn.tasknest.identityservice.repository.VerificationTokenRepository;
+import vn.tasknest.identityservice.security.TokenHasher;
 
-import vn.tasknest.identityservice.api.dto.auth.request.LoginRequest;
-import vn.tasknest.identityservice.api.dto.auth.request.LogoutRequest;
-import vn.tasknest.identityservice.api.dto.auth.request.RefreshTokenRequest;
-import vn.tasknest.identityservice.api.dto.auth.response.LoginResponse;
-import vn.tasknest.identityservice.api.dto.auth.response.TokenRefreshResponse;
-import vn.tasknest.identityservice.domain.RefreshToken;
-import vn.tasknest.identityservice.exception.InvalidCredentialsException;
-import vn.tasknest.identityservice.exception.InvalidRefreshTokenException;
-import vn.tasknest.identityservice.repository.RefreshTokenRepository;
-
+/**
+ * Triển khai nghiệp vụ đăng ký và xác minh email tài khoản.
+ * 
+ * <p>Quy tắc nghiệp vụ:
+ * <ul>
+ *   <li>ACC-01 -> ACC-04: Validate chuẩn họ tên, email chuẩn hóa chữ thường, băm mật khẩu BCrypt.</li>
+ *   <li>VERIFY-01 -> VERIFY-05: Tài khoản ban đầu chưa xác thực; token ngẫu nhiên hiệu lực 24 giờ.</li>
+ *   <li>VERIFY-04: Cooldown 60 giây giữa 2 lần gửi lại; tối đa 5 lần gửi lại trong 1 giờ.</li>
+ *   <li>SEC-11: Tuyệt đối không log token thô hoặc link xác nhận chứa secret.</li>
+ *   <li>Outbox Pattern: Lỗi gửi email không rollback việc tạo tài khoản người dùng (VERIFY-05).</li>
+ * </ul>
+ */
 @Service
 public class AccountServiceImpl implements AccountService {
 
     private static final Logger log = LoggerFactory.getLogger(AccountServiceImpl.class);
 
-    public static final String TOKEN_TYPE_VERIFY_EMAIL = "VERIFY_EMAIL";
     public static final ZoneId ZONE_VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int COOLDOWN_SECONDS = 60;
     private static final int MAX_RESENDS_PER_HOUR = 5;
@@ -55,25 +58,31 @@ public class AccountServiceImpl implements AccountService {
     );
 
     private final UserRepository userRepository;
-    private final VerificationTokenRepository verificationTokenRepository;
+    private final AccountTokenRepository accountTokenRepository;
     private final PasswordEncoder passwordEncoder;
-    private final RefreshTokenRepository refreshTokenRepository;
-    private final TokenService tokenService;
+    private final OutboxService outboxService;
+    private final Clock clock;
 
     public AccountServiceImpl(
         UserRepository userRepository,
-        VerificationTokenRepository verificationTokenRepository,
+        AccountTokenRepository accountTokenRepository,
         PasswordEncoder passwordEncoder,
-        RefreshTokenRepository refreshTokenRepository,
-        TokenService tokenService
+        OutboxService outboxService,
+        Clock clock
     ) {
         this.userRepository = userRepository;
-        this.verificationTokenRepository = verificationTokenRepository;
+        this.accountTokenRepository = accountTokenRepository;
         this.passwordEncoder = passwordEncoder;
-        this.refreshTokenRepository = refreshTokenRepository;
-        this.tokenService = tokenService;
+        this.outboxService = outboxService;
+        this.clock = clock;
     }
 
+    /**
+     * Đăng ký tài khoản người dùng mới (ACC-01 -> ACC-04, VERIFY-01).
+     * 
+     * @param request dữ liệu đăng ký đầu vào
+     * @return {@link UserResponse} thông tin người dùng được lưu (chưa xác nhận email)
+     */
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -93,7 +102,7 @@ public class AccountServiceImpl implements AccountService {
             throw new ValidationException("Họ tên phải có độ dài từ 2 đến 100 ký tự");
         }
 
-        // ACC-03: Email đúng định dạng, bỏ khoảng trắng đầu/cuối, chuyển về chữ thường trước khi kiểm tra và lưu; duy nhất trong hệ thống.
+        // ACC-03: Email đúng định dạng RFC 5322, trim đầu/cuối, chuyển thường, duy nhất trong hệ thống.
         if (request.getEmail() == null) {
             throw new ValidationException("Email không được để trống");
         }
@@ -109,7 +118,7 @@ public class AccountServiceImpl implements AccountService {
             throw new DuplicateEmailException("Email đã tồn tại trong hệ thống");
         }
 
-        // ACC-04: Mật khẩu tối thiểu 8 ký tự; xác nhận mật khẩu phải khớp. Mật khẩu được lưu dưới dạng băm và không được trả về qua API.
+        // ACC-04: Mật khẩu tối thiểu 8 ký tự; xác nhận mật khẩu phải khớp. Lưu dạng băm BCrypt, không trả qua API.
         if (request.getPassword() == null || request.getPassword().length() < 8) {
             throw new ValidationException("Mật khẩu phải có tối thiểu 8 ký tự");
         }
@@ -118,74 +127,81 @@ public class AccountServiceImpl implements AccountService {
         }
 
         String passwordHash = passwordEncoder.encode(request.getPassword());
+        // VERIFY-01: Tài khoản mới tạo ở trạng thái Chưa xác nhận email (is_email_verified = false)
         User user = new User(trimmedFullName, normalizedEmail, passwordHash);
-        // VERIFY-01: Tài khoản mới đăng ký ở trạng thái Chưa xác nhận email (is_email_verified = false)
-        user.setEmailVerified(false);
-        User saved = userRepository.save(user);
+        User saved;
+        try {
+            saved = userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException ex) {
+            // Chốt chặn cuối cùng nếu có 2 request đăng ký cùng email đồng thời (Race condition)
+            throw new DuplicateEmailException("Email đã tồn tại trong hệ thống");
+        }
 
-        // VERIFY-01, VERIFY-03: Sinh token UUID ngẫu nhiên có hiệu lực 24 giờ
-        String token = UUID.randomUUID().toString();
-        Instant expiresAt = Instant.now().plus(TOKEN_EXPIRY_HOURS, ChronoUnit.HOURS);
-        VerificationToken verificationToken = VerificationToken.builder()
-            .user(saved)
-            .token(token)
-            .tokenType(TOKEN_TYPE_VERIFY_EMAIL)
-            .expiresAt(expiresAt)
-            .revoked(false)
-            .build();
-        verificationTokenRepository.save(verificationToken);
+        // VERIFY-01, VERIFY-03, VERIFY-05: Sinh token ngẫu nhiên hiệu lực 24h, chỉ lưu hash trong DB;
+        // đẩy email verification event vào bảng outbox_events cùng transaction.
+        issueVerificationToken(saved);
 
-        // VERIFY-05: Gửi email thất bại không được rollback/xóa tài khoản đã tạo
-        sendVerificationEmail(saved.getEmail(), token);
-
-        return UserResponse.builder()
-            .id(saved.getId())
-            .fullName(saved.getFullName())
-            .email(saved.getEmail())
-            .emailVerified(saved.isEmailVerified())
-            .createdAt(saved.getCreatedAt())
-            .build();
+        return UserResponse.from(saved);
     }
 
+    /**
+     * Xác nhận email của tài khoản bằng mã token xác thực (VERIFY-03).
+     * 
+     * @param token token dạng base64url nhận từ URL
+     * @return kết quả xác nhận email
+     */
     @Override
     @Transactional
     public VerifyEmailResponse verifyEmail(String token) {
         if (token == null || token.trim().isEmpty()) {
             throw new TokenNotFoundException("Token xác thực không được để trống");
         }
+        byte[] hash = TokenHasher.sha256(token.trim());
 
-        VerificationToken verificationToken = verificationTokenRepository
-            .findByTokenAndTokenType(token.trim(), TOKEN_TYPE_VERIFY_EMAIL)
+        // Thứ tự khóa luôn là người dùng -> token (cùng thứ tự với resend) để phòng tránh Deadlock
+        Long userId = accountTokenRepository
+            .findUserIdByTokenHash(hash, AccountToken.PURPOSE_EMAIL_VERIFICATION)
+            .orElseThrow(() -> new TokenNotFoundException("Token xác thực không tồn tại hoặc không hợp lệ"));
+        User user = userRepository.findByIdForUpdate(userId)
+            .orElseThrow(() -> new TokenNotFoundException("Token xác thực không tồn tại hoặc không hợp lệ"));
+        AccountToken verificationToken = accountTokenRepository
+            .findByTokenHashForUpdate(hash, AccountToken.PURPOSE_EMAIL_VERIFICATION)
             .orElseThrow(() -> new TokenNotFoundException("Token xác thực không tồn tại hoặc không hợp lệ"));
 
+        Instant now = now();
         // VERIFY-03: Token chỉ dùng thành công 1 lần duy nhất, có hiệu lực 24 giờ, chưa bị vô hiệu hóa
-        if (verificationToken.isRevoked()) {
+        if (verificationToken.getRevokedAt() != null) {
             throw new TokenExpiredException("Token xác thực đã bị vô hiệu hóa");
         }
         if (verificationToken.getUsedAt() != null) {
             throw new TokenExpiredException("Token xác thực đã được sử dụng");
         }
-        if (verificationToken.getExpiresAt().isBefore(Instant.now())) {
+        if (!verificationToken.getExpiresAt().isAfter(now)) {
             throw new TokenExpiredException("Token xác thực đã hết hạn");
         }
 
-        User user = verificationToken.getUser();
-        user.setEmailVerified(true);
+        // Cập nhật cả cờ is_email_verified và timestamp email_verified_at để thỏa mãn constraint ck_user_verified
+        user.markEmailVerified(now);
         userRepository.save(user);
+        verificationToken.setUsedAt(now);
+        accountTokenRepository.save(verificationToken);
 
-        verificationToken.setUsedAt(Instant.now());
-        verificationTokenRepository.save(verificationToken);
-
-        log.info("Email verified successfully for user [{}] with token [{}]", user.getEmail(), token);
+        // SEC-11: Chỉ ghi log định danh userId an toàn, tuyệt đối không in token hoặc email thô
+        log.info("Email verified successfully for userId={}", user.getId());
 
         return VerifyEmailResponse.builder()
             .email(user.getEmail())
             .verified(true)
             .message("Xác nhận email thành công")
-            .verifiedAt(ZonedDateTime.now(ZONE_VN))
+            .verifiedAt(ZonedDateTime.ofInstant(now, ZONE_VN))
             .build();
     }
 
+    /**
+     * Gửi lại email xác nhận tài khoản (VERIFY-04).
+     * 
+     * @param email địa chỉ email cần gửi lại
+     */
     @Override
     @Transactional
     public void resendVerificationEmail(String email) {
@@ -194,19 +210,22 @@ public class AccountServiceImpl implements AccountService {
         }
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
 
-        User user = userRepository.findByEmail(normalizedEmail)
+        // Khóa bi quan hàng User (SELECT ... FOR UPDATE) để tuần tự hóa các yêu cầu gửi lại đồng thời
+        User user = userRepository.findByEmailForUpdate(normalizedEmail)
             .orElseThrow(() -> new NotFoundUser("Không tìm thấy người dùng với email: " + normalizedEmail));
 
-        // Nếu đã xác thực rồi thì không cần gửi lại
+        // Nếu đã xác thực trước đó thì từ chối gửi lại
         if (user.isEmailVerified()) {
             throw new EmailAlreadyVerifiedException("Tài khoản đã được xác nhận email trước đó");
         }
 
+        Instant now = now();
+
         // VERIFY-04: Cooldown tối thiểu 60 giây giữa 2 lần gửi
-        verificationTokenRepository
-            .findTopByUserIdAndTokenTypeOrderByCreatedAtDesc(user.getId(), TOKEN_TYPE_VERIFY_EMAIL)
+        accountTokenRepository
+            .findTopByUserIdAndPurposeOrderByCreatedAtDesc(user.getId(), AccountToken.PURPOSE_EMAIL_VERIFICATION)
             .ifPresent(latestToken -> {
-                long secondsSinceLast = Duration.between(latestToken.getCreatedAt(), Instant.now()).getSeconds();
+                long secondsSinceLast = Duration.between(latestToken.getCreatedAt(), now).getSeconds();
                 if (secondsSinceLast < COOLDOWN_SECONDS) {
                     long remainingSeconds = COOLDOWN_SECONDS - secondsSinceLast;
                     throw new CooldownException(
@@ -217,127 +236,43 @@ public class AccountServiceImpl implements AccountService {
             });
 
         // VERIFY-04: Tối đa chỉ được gửi 5 lần/giờ cho 1 tài khoản
-        Instant oneHourAgo = Instant.now().minus(1, ChronoUnit.HOURS);
-        long countLastHour = verificationTokenRepository
-            .countByUserIdAndTokenTypeAndCreatedAtAfter(user.getId(), TOKEN_TYPE_VERIFY_EMAIL, oneHourAgo);
+        long countLastHour = accountTokenRepository.countByUserIdAndPurposeAndCreatedAtAfter(
+            user.getId(), AccountToken.PURPOSE_EMAIL_VERIFICATION, now.minus(1, ChronoUnit.HOURS));
         if (countLastHour >= MAX_RESENDS_PER_HOUR) {
             throw new RateLimitExceededException(
                 "Bạn đã vượt quá số lần gửi lại email xác thực (tối đa 5 lần/giờ). Vui lòng thử lại sau."
             );
         }
 
-        // VERIFY-03: Vô hiệu hóa toàn bộ token xác nhận cũ của tài khoản đó
-        verificationTokenRepository.revokeAllByUserIdAndTokenType(user.getId(), TOKEN_TYPE_VERIFY_EMAIL);
+        // VERIFY-03: Vô hiệu hóa toàn bộ token xác nhận cũ của tài khoản (kể cả token quá hạn chưa đánh dấu)
+        accountTokenRepository.revokeActive(user.getId(), AccountToken.PURPOSE_EMAIL_VERIFICATION, now);
 
-        // Sinh token mới 24h
-        String newToken = UUID.randomUUID().toString();
-        Instant expiresAt = Instant.now().plus(TOKEN_EXPIRY_HOURS, ChronoUnit.HOURS);
-        VerificationToken newVerificationToken = VerificationToken.builder()
-            .user(user)
-            .token(newToken)
-            .tokenType(TOKEN_TYPE_VERIFY_EMAIL)
-            .expiresAt(expiresAt)
-            .revoked(false)
-            .build();
-        verificationTokenRepository.save(newVerificationToken);
-
-        // VERIFY-05: Gửi email thất bại không được làm hỏng luồng
-        sendVerificationEmail(user.getEmail(), newToken);
+        // Sinh token mới 24h và ghi sự kiện outbox
+        issueVerificationToken(user);
     }
 
-    @Override
-    @Transactional
-    public LoginResponse login(LoginRequest request) {
-        if (request == null || request.getEmail() == null || request.getPassword() == null) {
-            throw new InvalidCredentialsException("Email hoặc mật khẩu không chính xác");
-        }
+    /**
+     * Helper sinh token xác nhận và đưa vào bảng outbox_events.
+     * Token gốc chỉ truyền vào sensitive_payload đã được mã hóa AES-256-GCM.
+     */
+    private void issueVerificationToken(User user) {
+        Instant now = now();
+        String rawToken = TokenHasher.generateOpaqueToken();
+        Instant expiresAt = now.plus(TOKEN_EXPIRY_HOURS, ChronoUnit.HOURS);
 
-        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
-        User user = userRepository.findByEmail(normalizedEmail)
-            .orElseThrow(() -> new InvalidCredentialsException("Email hoặc mật khẩu không chính xác"));
+        AccountToken accountToken = new AccountToken();
+        accountToken.setUserId(user.getId());
+        accountToken.setPurpose(AccountToken.PURPOSE_EMAIL_VERIFICATION);
+        accountToken.setTokenHash(TokenHasher.sha256(rawToken));
+        accountToken.setCreatedAt(now);
+        accountToken.setExpiresAt(expiresAt);
+        accountTokenRepository.saveAndFlush(accountToken);
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new InvalidCredentialsException("Email hoặc mật khẩu không chính xác");
-        }
-
-        String accessToken = tokenService.generateAccessToken(user);
-        RefreshToken refreshToken = tokenService.generateRefreshToken(user);
-
-        return LoginResponse.builder()
-            .accessToken(accessToken)
-            .refreshToken(refreshToken.getToken())
-            .tokenType("Bearer")
-            .expiresIn(TokenService.ACCESS_TOKEN_EXPIRY_SECONDS)
-            .user(UserResponse.builder()
-                .id(user.getId())
-                .fullName(user.getFullName())
-                .email(user.getEmail())
-                .emailVerified(user.isEmailVerified())
-                .createdAt(user.getCreatedAt())
-                .build())
-            .build();
+        // Token gốc chỉ đi vào sensitive_payload đã mã hóa; không bao giờ ghi ra log (SEC-11)
+        outboxService.enqueueEmailVerification(user, rawToken, expiresAt);
     }
 
-    @Override
-    @Transactional
-    public TokenRefreshResponse refreshToken(RefreshTokenRequest request) {
-        if (request == null || request.getRefreshToken() == null || request.getRefreshToken().trim().isEmpty()) {
-            throw new InvalidRefreshTokenException("Refresh token không được để trống");
-        }
-
-        String rawToken = request.getRefreshToken().trim();
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(rawToken)
-            .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token không tồn tại"));
-
-        if (refreshToken.isRevoked()) {
-            log.warn("Detected revoked refresh token reuse attempt for user: {}", refreshToken.getUser().getEmail());
-            refreshTokenRepository.revokeAllActiveTokensByUser(refreshToken.getUser());
-            throw new InvalidRefreshTokenException("Refresh token đã bị thu hồi hoặc tái sử dụng không hợp lệ");
-        }
-
-        if (refreshToken.getExpiresAt().isBefore(Instant.now())) {
-            throw new InvalidRefreshTokenException("Refresh token đã hết hạn");
-        }
-
-        // Vô hiệu hóa token cũ
-        refreshToken.setRevoked(true);
-
-        // Sinh refresh token mới và access token mới (Rotation)
-        RefreshToken newRefreshToken = tokenService.generateRefreshToken(refreshToken.getUser());
-        refreshToken.setReplacedByToken(newRefreshToken.getToken());
-        refreshTokenRepository.save(refreshToken);
-
-        String newAccessToken = tokenService.generateAccessToken(refreshToken.getUser());
-
-        return TokenRefreshResponse.builder()
-            .accessToken(newAccessToken)
-            .refreshToken(newRefreshToken.getToken())
-            .tokenType("Bearer")
-            .expiresIn(TokenService.ACCESS_TOKEN_EXPIRY_SECONDS)
-            .build();
-    }
-
-    @Override
-    @Transactional
-    public void logout(LogoutRequest request) {
-        if (request != null && request.getRefreshToken() != null && !request.getRefreshToken().trim().isEmpty()) {
-            refreshTokenRepository.findByToken(request.getRefreshToken().trim())
-                .ifPresent(token -> {
-                    if (!token.isRevoked()) {
-                        token.setRevoked(true);
-                        refreshTokenRepository.save(token);
-                    }
-                });
-        }
-    }
-
-    private void sendVerificationEmail(String email, String token) {
-        try {
-            // MOCK / Log verification link (có thể mở rộng sang RabbitMQ hoặc Notification Service sau này)
-            log.info("Sending verification email to [{}], verification_token: [{}], link: /api/v1/auth/verify-email?token={}",
-                email, token, token);
-        } catch (Exception ex) {
-            log.error("Failed to dispatch verification email to [{}], error: {}", email, ex.getMessage(), ex);
-        }
+    private Instant now() {
+        return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     }
 }

@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.tasknest.identityservice.domain.User;
 
 @Data
 @NoArgsConstructor
@@ -17,5 +18,15 @@ public class UserResponse {
     private String email;
     private boolean emailVerified;
     private Instant createdAt;
-}
 
+    /** Không bao giờ đưa password_hash vào phản hồi. */
+    public static UserResponse from(User user) {
+        return UserResponse.builder()
+            .id(user.getId())
+            .fullName(user.getFullName())
+            .email(user.getEmail())
+            .emailVerified(user.isEmailVerified())
+            .createdAt(user.getCreatedAt())
+            .build();
+    }
+}

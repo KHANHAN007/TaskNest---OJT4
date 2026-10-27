@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** Refresh Token mới chỉ được trả qua Set-Cookie HttpOnly, không có trong JSON (AUTH-04). */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -14,7 +15,6 @@ import lombok.Setter;
 public class TokenRefreshResponse {
 
     private String accessToken;
-    private String refreshToken;
     @Builder.Default
     private String tokenType = "Bearer";
     private Long expiresIn;

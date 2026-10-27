@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import vn.tasknest.identityservice.api.dto.user.response.UserResponse;
 
+/** Refresh Token không nằm trong JSON: chỉ được đặt qua cookie HttpOnly (AUTH-04). */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -15,7 +16,6 @@ import vn.tasknest.identityservice.api.dto.user.response.UserResponse;
 public class LoginResponse {
 
     private String accessToken;
-    private String refreshToken;
     @Builder.Default
     private String tokenType = "Bearer";
     private Long expiresIn;
