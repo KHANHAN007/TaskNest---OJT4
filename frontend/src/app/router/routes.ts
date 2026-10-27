@@ -4,12 +4,11 @@ const placeholders: Record<string, string> = {
   '/my-time': 'Giờ làm của tôi',
   '/invitations': 'Lời mời và yêu cầu',
   '/notifications': 'Thông báo',
-  '/profile': 'Hồ sơ cá nhân',
   '/tasks/new': 'Tạo nhiệm vụ',
 };
 
 type Route =
-  | { kind: 'welcome' | 'login' | 'register' | 'forgot-password' | 'verify-email' | 'services' | 'session' | 'dashboard' | 'not-found' }
+  | { kind: 'welcome' | 'login' | 'register' | 'forgot-password' | 'verify-email' | 'services' | 'session' | 'dashboard' | 'profile' | 'not-found' }
   | { kind: 'placeholder'; title: string };
 
 export function resolveRoute(pathname: string): Route {
@@ -20,6 +19,7 @@ export function resolveRoute(pathname: string): Route {
   if (pathname === '/forgot-password') return { kind: 'forgot-password' };
   if (pathname === '/dev/services') return { kind: 'services' };
   if (pathname === '/auth/session') return { kind: 'session' };
+  if (pathname === '/profile') return { kind: 'profile' };
   if (pathname === '/dashboard') return { kind: 'dashboard' };
   const title = Object.hasOwn(placeholders, pathname) ? placeholders[pathname] : undefined;
   if (title) return { kind: 'placeholder', title };

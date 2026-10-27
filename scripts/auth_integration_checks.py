@@ -15,7 +15,7 @@ class AuthChecks:
         self.password = 'Auth-regression-123'
         self.checks = 0
 
-    def request(self, path, body=None, *, csrf=True, origin='http://localhost:3000', cookies=None, access_token=None, extra_headers=None):
+    def request(self, path, body=None, *, csrf=True, origin='http://localhost:3000', cookies=None, access_token=None, extra_headers=None, method=None):
         jar = dict(self.cookies if cookies is None else cookies)
         headers = {'Content-Type': 'application/json', 'Origin': origin}
         if extra_headers: headers.update(extra_headers)
@@ -27,7 +27,7 @@ class AuthChecks:
             headers['X-XSRF-TOKEN'] = jar['XSRF-TOKEN']
         connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=20)
         try:
-            connection.request('GET' if body is None else 'POST', path,
+            connection.request(method or ('GET' if body is None else 'POST'), path,
                                body=None if body is None else json.dumps(body), headers=headers)
             response = connection.getresponse()
             raw = response.read()
@@ -36,7 +36,7 @@ class AuthChecks:
                     parsed = http.cookies.SimpleCookie()
                     parsed.load(value)
                     self.cookies.update({k: v.value for k, v in parsed.items()})
-            return response.status, json.loads(raw) if raw else {}, dict(response.getheaders())
+            return response.status, (raw if response.getheader('Content-Type','').startswith('image/') else json.loads(raw) if raw else {}), dict(response.getheaders())
         finally:
             connection.close()
 

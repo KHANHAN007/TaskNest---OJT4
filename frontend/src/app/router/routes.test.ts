@@ -9,8 +9,11 @@ describe('route resolution', () => {
     }
   });
 
+  it('resolves the protected profile page', () => {
+    expect(resolveRoute('/profile')).toEqual({ kind: 'profile' });
+  });
   it('resolves unfinished menu and detail URLs explicitly', () => {
-    for (const path of ['/my-tasks', '/my-projects', '/my-time', '/invitations', '/notifications', '/profile', '/tasks/new', '/tasks/t1', '/projects/p1']) {
+    for (const path of ['/my-tasks', '/my-projects', '/my-time', '/invitations', '/notifications', '/tasks/new', '/tasks/t1', '/projects/p1']) {
       expect(resolveRoute(path).kind).toBe('placeholder');
     }
     expect(resolveRoute('/tasks/new')).toEqual({ kind: 'placeholder', title: 'Tạo nhiệm vụ' });

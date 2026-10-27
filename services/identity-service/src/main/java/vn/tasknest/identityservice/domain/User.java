@@ -35,6 +35,12 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
+    @Column(name = "job_title", nullable = false, length = 100)
+    private String jobTitle = "";
+
+    @Column(name = "bio", nullable = false, length = 500)
+    private String bio = "";
+
     @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
 

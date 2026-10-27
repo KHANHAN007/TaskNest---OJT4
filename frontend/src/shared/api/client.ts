@@ -13,7 +13,7 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
   return response.json() as Promise<T>;
 }
 
-export async function requestJson<T>(path: string, options: { method?: 'GET' | 'POST'; body?: unknown; csrf?: boolean; accessToken?: string } = {}): Promise<T> {
+export async function requestJson<T>(path: string, options: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown; csrf?: boolean; accessToken?: string } = {}): Promise<T> {
   if (!path.startsWith('/api/') || path.includes('..')) throw new Error('Đường dẫn API không hợp lệ.');
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
@@ -31,4 +31,11 @@ export async function requestJson<T>(path: string, options: { method?: 'GET' | '
   const data = await response.json().catch(() => null) as { message?: string; data?: { code?: string } } | null;
   if (!response.ok) throw new ApiError(response.status, data?.message || `Yêu cầu thất bại (HTTP ${response.status}).`, data?.data?.code);
   return data as T;
+}
+
+export async function requestBlob(path: string, accessToken: string): Promise<Blob> {
+  if (!path.startsWith('/api/') || path.includes('..')) throw new Error('Đường dẫn API không hợp lệ.');
+  const response = await fetch(path, { credentials: 'same-origin', headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new ApiError(response.status);
+  return response.blob();
 }

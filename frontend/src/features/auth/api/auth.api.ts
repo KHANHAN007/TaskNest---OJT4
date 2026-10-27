@@ -1,5 +1,5 @@
 import { ApiError, requestJson } from '../../../shared/api/client';
-import { publishSession } from '../model/session.store';
+import { getSessionSnapshot, publishSession } from '../model/session.store';
 import type { SessionUser } from '../model/session.store';
 import type { RegisterHandler } from '../model/register.types';
 
@@ -118,3 +118,14 @@ export function verifyEmail(token: string): Promise<Envelope<VerifiedEmail>> {
 export const resendVerification = (email: string) => requestJson('/api/identity/auth/resend-verification', {
   method: 'POST', body: { email: email.trim().toLowerCase() },
 });
+
+export async function authenticatedAccessToken(expectedUserId?: string): Promise<string> {
+  await checkSession();
+  const session = getSessionSnapshot();
+  if (session.status !== 'authenticated' || !accessToken || (expectedUserId && session.user.id !== expectedUserId)) throw new ApiError(401, 'Phiên đăng nhập không hợp lệ.');
+  return accessToken;
+}
+export function updateSessionUser(user: SessionUser) {
+  const session = getSessionSnapshot();
+  if (accessToken && session.status === 'authenticated' && session.user.id === user.id) publishSession({ status: 'authenticated', user, expiresAt, refreshAt });
+}

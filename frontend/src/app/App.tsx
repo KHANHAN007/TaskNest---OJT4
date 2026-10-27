@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage, VerifyEmailPage, registerAccount, SessionPage, useSession, LogoutButton } from '../features/auth';
+import { ProfilePage } from '../features/profile';
 import { DashboardPage } from '../features/dashboard';
 import { TimerPill } from '../features/time-tracking';
 import { usePreviewTimer } from '../features/time-tracking/mocks/usePreviewTimer';
@@ -36,9 +37,9 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
   const shell = session.status === 'authenticated' ? { ...appPreview.shell, user: { ...appPreview.shell.user, name: session.user.fullName, initials: session.user.fullName.split(/\s+/).map((part) => part[0]).slice(-2).join('').toUpperCase(), specialty: session.user.email } } : appPreview.shell;
   const { timer, stopTimer } = usePreviewTimer(createPreviewTimer);
   return (
-    <AppLayout data={shell} actions={<LogoutButton />} timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}>
-      <p className="mb-5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">Bản xem trước: dữ liệu và thao tác ghi giờ chỉ dùng minh họa; tải lại trang sẽ khôi phục dữ liệu mẫu.</p>
-      {route.kind === 'dashboard'
+    <AppLayout data={shell} actions={route.kind === 'profile' ? undefined : <LogoutButton />} timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}>
+      {route.kind !== 'profile' && <p className="mb-5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">Bản xem trước: dữ liệu và thao tác ghi giờ chỉ dùng minh họa; tải lại trang sẽ khôi phục dữ liệu mẫu.</p>}
+      {route.kind === 'profile' ? <ProfilePage /> : route.kind === 'dashboard'
         ? <DashboardPage data={appPreview.dashboard} timer={timer} onStopTimer={stopTimer} onCreateTask={() => navigateTo('/tasks/new')} />
         : <RouteNoticePage title={route.kind === 'placeholder' ? route.title : undefined} notFound={route.kind === 'not-found'} />}
     </AppLayout>

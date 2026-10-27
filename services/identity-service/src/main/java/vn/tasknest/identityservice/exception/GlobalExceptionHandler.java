@@ -13,7 +13,12 @@ import vn.tasknest.identityservice.api.dto.common.response.ApiDataResponse;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ApiDataResponse<Void>> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        HttpStatus status=HttpStatus.valueOf(ex.getStatusCode().value());
+        String message=ex.getReason()!=null ? ex.getReason() : status.getReasonPhrase();
+        return ResponseEntity.status(status).body(new ApiDataResponse<>(false,message,null,null,status));
+    }
 
 
     @ExceptionHandler(EmailNotVerifiedException.class)

@@ -44,6 +44,8 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/identity/auth/session").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/identity/profile").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/identity/profile/avatar").authenticated()
                 // Endpoint GET công khai
                 .requestMatchers(HttpMethod.GET,
                     "/api/identity/status",

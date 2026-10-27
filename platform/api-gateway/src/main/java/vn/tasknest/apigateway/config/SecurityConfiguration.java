@@ -27,6 +27,8 @@ public class SecurityConfiguration {
                         "/api/identity/login",
                         "/api/identity/auth/login",
                         "/api/identity/auth/session",
+                        "/api/identity/profile",
+                        "/api/identity/profile/avatar",
                         "/api/identity/refresh-token",
                         "/api/identity/auth/refresh-token",
                         "/api/identity/logout",
