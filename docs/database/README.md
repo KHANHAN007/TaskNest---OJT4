@@ -16,7 +16,7 @@ Tổng 32 bảng ứng dụng, gồm 23 bảng nghiệp vụ, 6 bảng outbox/de
 
 - Mỗi service có database/tài khoản riêng theo `infra/mysql/init/01-databases.sh`. Không FK, join hoặc truy vấn chéo database. Gateway, Eureka, Config không sở hữu database nghiệp vụ.
 - Identity là nguồn chính của tài khoản và phiên. Work là nguồn chính của quyền dự án và toàn bộ dữ liệu công việc. Notification chỉ lưu bản chiếu liên hệ để gửi thông báo, không dùng nó để cấp quyền.
-- ID nghiệp vụ là `BIGINT` có dấu, tự tăng; ID người dùng ở service khác là tham chiếu logic. UUID sự kiện/phiên/refresh token là `CHAR(36)` phân biệt hoa/thường. Backend sinh UUID chuẩn; database không kiểm tra cú pháp UUID. Không đưa BIGINT qua JavaScript Number khi vượt giới hạn an toàn; hợp đồng API nên dùng chuỗi định danh.
+- ID tài khoản `users.id` và mọi tham chiếu người dùng ở ba service dùng `CHAR(36)` ASCII phân biệt hoa/thường; tài khoản mới sinh UUID v4 tại backend. Đây là khóa chính trực tiếp, không có `public_id`. Các ID nghiệp vụ khác vẫn dùng `BIGINT` tự tăng; UUID sự kiện/phiên/refresh token giữ nguyên. Xem [kế hoạch chuyển ID tài khoản](UUID_ACCOUNT_IDS.md) trước khi nâng cấp database có dữ liệu.
 - Các thời điểm dùng `DATETIME(6)` theo UTC; kết nối JDBC/worker phải đặt UTC. Ngày nghiệp vụ dùng `DATE`, diễn giải theo `Asia/Ho_Chi_Minh`. MySQL không tự chuyển timezone cho DATETIME.
 - Tên dùng `utf8mb4_0900_as_ci`: không phân biệt hoa/thường nhưng phân biệt dấu tiếng Việt. Generated column `TRIM(name)` cùng unique index thực thi quy tắc trùng tên. Backend chuẩn hóa khoảng trắng Unicode và kiểm tra email đúng định dạng; SQL TRIM chỉ xử lý dấu cách thông thường.
 - Trạng thái là VARCHAR ASCII phân biệt hoa/thường kèm CHECK. Không dùng ordinal của Java enum. `version` phục vụ optimistic locking; cập nhật phải tăng version và cập nhật `updated_at` trong backend (không có trigger tự làm).
@@ -30,7 +30,7 @@ Tổng 32 bảng ứng dụng, gồm 23 bảng nghiệp vụ, 6 bảng outbox/de
 | Work | [V2__create_domain_schema.sql](../../services/work-service/src/main/resources/db/migration/V2__create_domain_schema.sql) |
 | Notification | [V2__create_domain_schema.sql](../../services/notification-service/src/main/resources/db/migration/V2__create_domain_schema.sql) |
 
-Giữ nguyên V1 của từng service. V2 này tiếp nối `origin/main` tại `301c025`, nơi chỉ có marker V1. Các migration thử nghiệm V2–V4 trên nhánh `feat/register` cũ chưa nằm trong main và không tương thích với bộ V2 mới. Khi tích hợp code từ nhánh đó, phải điều chỉnh entity/repository theo schema này và thống nhất lịch sử migration trước khi chạy. Không ghép hai bộ V2, không `repair`, đổi checksum hoặc xóa volume để bỏ qua xung đột.
+Giữ nguyên V1/V2 của từng service. Identity có thêm [V3](../../services/identity-service/src/main/resources/db/migration/V3__track_account_token_issue_source.sql) để lưu `account_tokens.issue_source` và đếm riêng resend; V3 backfill lịch sử đã có, không thêm bảng. V2 này tiếp nối `origin/main` tại `301c025`, nơi chỉ có marker V1. Các migration thử nghiệm V2–V4 trên nhánh `feat/register` cũ chưa nằm trong main và không tương thích với bộ V2 mới. Khi tích hợp code từ nhánh đó, phải điều chỉnh entity/repository theo schema này và thống nhất lịch sử migration trước khi chạy. Không ghép hai bộ V2, không `repair`, đổi checksum hoặc xóa volume để bỏ qua xung đột.
 
 Với môi trường mới của dự án, tạo cấu hình local rồi build/chạy theo hướng dẫn repository:
 

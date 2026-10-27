@@ -32,7 +32,7 @@ spring:
       mandatory: true
     listener:
       simple:
-        acknowledge-mode: manual
+        acknowledge-mode: auto
         default-requeue-rejected: false
         retry:
           enabled: true
@@ -48,3 +48,12 @@ resilience4j:
         minimum-number-of-calls: 5
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s
+tasknest:
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    api-key: ${BREVO_API_KEY:}
+    from-email: ${MAIL_FROM_EMAIL:}
+    from-name: ${MAIL_FROM_NAME:TaskNest}
+    public-origin: ${PUBLIC_APP_ORIGIN:http://localhost:3000}
+    key-base64: ${IDENTITY_OUTBOX_KEY_BASE64:}
+    key-id: ${IDENTITY_OUTBOX_KEY_ID:}

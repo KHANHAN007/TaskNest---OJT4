@@ -224,7 +224,7 @@ app → features → shared
 
 **FE-MOCK-01:** Dữ liệu/hàm xử lý mẫu nằm trong `mocks` của feature, có tên rõ ràng và được nối tường minh. API thật thất bại không được fallback sang mock rồi báo thành công.
 
-**FE-MOCK-02:** Các form auth hiện là UI mẫu. Không coi preview là tạo tài khoản, gửi email hoặc đăng nhập thành công. Khi tích hợp thật, bỏ đường chạy mock và kiểm tra đầy đủ response/lỗi theo hợp đồng.
+**FE-MOCK-02:** Đăng ký, xác nhận email, đăng nhập, gia hạn và đăng xuất đã nối Identity API qua Gateway. Quên mật khẩu và dashboard vẫn là bản mẫu. Không fallback sang mock khi API thật thất bại; Access Token chỉ giữ trong bộ nhớ, Refresh Token do cookie HttpOnly quản lý.
 
 Tham khảo source hiện có:
 
@@ -262,3 +262,13 @@ PR ghi rõ phần UI, mock hay API thật; phạm vi file, kết quả kiểm tr
 4. Đặt state gần nơi sử dụng; tách hook/model khi logic cần độc lập hoặc phức tạp hơn.
 5. Tích hợp API qua client chung khi hợp đồng sẵn sàng; nếu chỉ làm mẫu, tách mock và ghi rõ trạng thái.
 6. Kiểm tra luồng, quyền, lỗi, theme, responsive và phần bị ảnh hưởng; gửi review theo CONTRIBUTING.md.
+
+## 12. Bảo vệ route và phiên đăng nhập
+
+- `app/router/ProtectedRoute.tsx` bao các trang nội bộ; chỉ trang giới thiệu, đăng nhập, đăng ký, quên mật khẩu và xác nhận email được mở công khai. Dashboard, trang chi tiết, hồ sơ, thông báo, trang phiên và trang kiểm tra service đều cần phiên hợp lệ.
+- Không dùng cờ localStorage/sessionStorage hoặc chỉ kiểm tra token tồn tại để quyết định đăng nhập. `features/auth/model/session.store.ts` giữ snapshot trong bộ nhớ; `GET /api/identity/auth/session` xác nhận người dùng hiện tại sau khi backend kiểm tra JWT và trạng thái phiên.
+- Khi tải lại trang, khôi phục bằng Refresh Token HttpOnly với CSRF, rồi kiểm tra phiên; chưa có kết quả thì không render nội dung được bảo vệ. Backend lỗi/mất kết nối hiển thị thử lại, không fallback sang dashboard mẫu.
+- Access Token chỉ ở bộ nhớ; refresh được phối hợp bằng một promise trong mỗi tab và Web Locks khi trình duyệt hỗ trợ để tránh các tab xoay cùng cookie đồng thời.
+- `returnTo` chỉ chấp nhận trang nội bộ được nhận diện; dùng history replace khi chuyển sang đăng nhập hoặc quay lại trang đích để tránh vòng lặp Quay lại và open redirect.
+- Đăng xuất phải gọi backend thành công, xóa trạng thái cục bộ và thông báo các tab cùng origin qua BroadcastChannel. Phản hồi kiểm tra phiên cũ không được khôi phục quyền sau đăng xuất.
+- Kiểm tra lại phiên khi đổi trang, quay lại tab, khôi phục trang từ cache, định kỳ 60 giây và trước hạn Access Token. Router guard bảo vệ giao diện; backend vẫn phải kiểm tra JWT/quyền ở mỗi API nghiệp vụ.

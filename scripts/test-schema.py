@@ -3,6 +3,10 @@
 No project .env, shared volume, application database or third-party Python package.
 Optional --service-startup uses a temporary loopback port and the actual built service JARs.
 """
+from auth_secrets import generate_auth_secrets
+from check_uuid_upgrade import check_uuid_upgrade
+from auth_integration_checks import AuthChecks, check_v2_upgrade
+import re
 import argparse
 import os
 from pathlib import Path
@@ -42,9 +46,9 @@ def expect(statement, expected, db):
 
 def test_identity():
     sql("INSERT INTO users(id,full_name,email,password_hash) VALUES (1,'Nguyễn An','an@example.test','test-hash'),(2,'Trần Bình','binh@example.test','test-hash');", 'identity')
-    sql("INSERT INTO users(full_name,email,password_hash) VALUES ('Nguyễn An','an@example.test','hash');", 'identity', rejects=1062)
-    sql("INSERT INTO users(full_name,email,password_hash) VALUES ('Nguyễn An','UPPER@example.test','hash');", 'identity', rejects=3819)
-    sql("INSERT INTO users(full_name,email,password_hash,is_email_verified) VALUES ('Nguyễn An','other@example.test','hash',1);", 'identity', rejects=3819)
+    sql("INSERT INTO users(id,full_name,email,password_hash) VALUES (UUID(),'Nguyễn An','an@example.test','hash');", 'identity', rejects=1062)
+    sql("INSERT INTO users(id,full_name,email,password_hash) VALUES (UUID(),'Nguyễn An','UPPER@example.test','hash');", 'identity', rejects=3819)
+    sql("INSERT INTO users(id,full_name,email,password_hash,is_email_verified) VALUES (UUID(),'Nguyễn An','other@example.test','hash',1);", 'identity', rejects=3819)
     for n in (1, 2):
         sql(f"INSERT INTO auth_sessions(id,user_id,created_at,expires_at,last_seen_at) VALUES ('session-{n}',1,'2026-10-20','2026-10-27','2026-10-20');", 'identity')
     sql("INSERT INTO auth_sessions(id,user_id,created_at,expires_at,last_seen_at) VALUES ('too-long',1,'2026-10-20','2026-10-28','2026-10-20');", 'identity', rejects=3819)
@@ -167,6 +171,10 @@ def verify_service_startup(service, port, password):
     db = DBS[service]
     sql(f"CREATE USER '{username}'@'%' IDENTIFIED BY '{password}'; GRANT ALL PRIVILEGES ON {db}.* TO '{username}'@'%';")
     env = os.environ.copy()
+    env.update(generate_auth_secrets())
+    env.update(AUTH_LOGIN_ACCOUNT_ATTEMPTS='10', AUTH_LOGIN_ADDRESS_ATTEMPTS='100',
+               AUTH_LOGIN_WINDOW_SECONDS='900', AUTH_REFRESH_SESSION_ATTEMPTS='3',
+               AUTH_REFRESH_ADDRESS_ATTEMPTS='100', AUTH_REFRESH_WINDOW_SECONDS='60')
     env.update(DB_HOST='127.0.0.1', DB_PORT=port, DB_NAME=db, DB_USERNAME=username,
                DB_PASSWORD=password, SCAFFOLD_SECURITY_PASSWORD=password,
                CONFIG_USERNAME='unused', CONFIG_PASSWORD=password,
@@ -182,6 +190,7 @@ def verify_service_startup(service, port, password):
                '--management.server.address=127.0.0.1', '--management.server.port=0',
                '--management.endpoint.health.group.readiness.include=readinessState,db',
                '--spring.rabbitmq.dynamic=false', '--management.health.rabbit.enabled=false']
+    auth_checks = None
     for run in range(2):
         with tempfile.TemporaryFile(mode='w+') as log:
             proc = subprocess.Popen(command, env=env, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
@@ -197,7 +206,14 @@ def verify_service_startup(service, port, password):
                     time.sleep(0.5)
                 else:
                     raise RuntimeError('Service startup timed out: ' + output.replace(password, '[redacted]'))
-                expect('SELECT GROUP_CONCAT(version ORDER BY installed_rank) FROM flyway_schema_history WHERE success=1;', '1,2', service)
+                expect('SELECT GROUP_CONCAT(version ORDER BY installed_rank) FROM flyway_schema_history WHERE success=1;', ','.join(m.name.split('__')[0][1:] for m in sorted((ROOT / f'services/{service}-service/src/main/resources/db/migration').glob('V*.sql'))), service)
+                if service == 'identity':
+                    app_port = int(re.search(r'Tomcat started on port (\d+)', output).group(1))
+                    if run == 0:
+                        auth_checks = AuthChecks(app_port, sql)
+                        auth_checks.first_start()
+                    else:
+                        auth_checks.after_restart(app_port)
                 print(f'PASS: {service}-service Flyway migrate/validate and JPA startup (run {run + 1})', flush=True)
             finally:
                 if proc.poll() is None:
@@ -207,6 +223,9 @@ def verify_service_startup(service, port, password):
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait(timeout=5)
+
+    if auth_checks is not None:
+        auth_checks.clean_fixtures()
 
 
 def main():
@@ -240,6 +259,9 @@ def main():
         if ready.returncode != 0:
             logs = subprocess.run(['docker','logs','--tail','50',container], capture_output=True, text=True, timeout=10)
             raise RuntimeError('Isolated MySQL readiness failed: ' + logs.stdout.replace(password, '[redacted]') + logs.stderr.replace(password, '[redacted]'))
+        check_uuid_upgrade(ROOT, sql)
+        if args.service_startup:
+            check_v2_upgrade(ROOT, sql)
         for service, db in DBS.items():
             sql(f'CREATE DATABASE {db} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci;')
             if args.service_startup:

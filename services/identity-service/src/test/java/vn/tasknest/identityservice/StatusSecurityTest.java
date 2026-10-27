@@ -1,5 +1,5 @@
 package vn.tasknest.identityservice;
-import vn.tasknest.identityservice.api.StatusController;
+import vn.tasknest.identityservice.api.controller.StatusController;
 import vn.tasknest.identityservice.config.SecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfiguration.class)
 class StatusSecurityTest {
     @Autowired MockMvc mvc;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
     @Test void exposesOnlyScaffoldStatus() throws Exception {
         mvc.perform(get("/api/identity/status"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.service").value("identity-service"))

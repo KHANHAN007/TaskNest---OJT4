@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveRoute } from './routes';
+import { resolveRoute, requiresSession, safeReturnTo } from './routes';
 
 describe('route resolution', () => {
   it('keeps welcome separate from unknown URLs', () => {
@@ -21,5 +21,20 @@ describe('route resolution', () => {
     expect(resolveRoute('/login').kind).toBe('login');
     expect(resolveRoute('/register').kind).toBe('register');
     expect(resolveRoute('/forgot-password').kind).toBe('forgot-password');
+  });
+});
+
+describe('protected route policy', () => {
+  it('protects every business URL including direct links and future routes', () => {
+    for (const path of ['/dashboard', '/my-tasks', '/my-projects', '/my-time', '/profile', '/notifications', '/invitations', '/projects/p1', '/tasks/t1', '/tasks/new', '/auth/session', '/dev/services', '/future-route']) {
+      expect(requiresSession(path), path).toBe(true);
+    }
+    for (const path of ['/', '/login', '/register', '/forgot-password', '/verify-email']) expect(requiresSession(path)).toBe(false);
+  });
+  it('returns to valid internal business pages and rejects open redirects/login loops', () => {
+    expect(safeReturnTo('/projects/p1?view=board')).toBe('/projects/p1?view=board');
+    for (const path of [null, 'https://evil.example', '//evil.example', '/\\evil.example', '/login', '/register', '/missing', '/dashboard\n']) {
+      expect(safeReturnTo(path)).toBe('/dashboard');
+    }
   });
 });

@@ -1,5 +1,5 @@
-import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage } from '../features/auth';
-import { previewRegistration } from '../features/auth/mocks/previewRegistration';
+import { useCallback } from 'react';
+import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage, VerifyEmailPage, registerAccount, SessionPage, useSession, LogoutButton } from '../features/auth';
 import { DashboardPage } from '../features/dashboard';
 import { TimerPill } from '../features/time-tracking';
 import { usePreviewTimer } from '../features/time-tracking/mocks/usePreviewTimer';
@@ -8,28 +8,35 @@ import { AppLayout } from './layouts/AppLayout';
 import { appPreview } from './mocks/appPreview';
 import { RouteNoticePage } from './pages/RouteNoticePage';
 import ServiceStatusPage from './pages/ServiceStatusPage';
-import { navigateTo } from './router/location';
-import { resolveRoute } from './router/routes';
+import { ProtectedRoute } from './router/ProtectedRoute';
+import { navigateTo, replaceTo } from './router/location';
+import { resolveRoute, safeReturnTo } from './router/routes';
 import { useClientNavigation } from './router/useClientNavigation';
 import { usePathname } from './router/usePathname';
 
 export default function App() {
   const pathname = usePathname();
+  const finishVerification = useCallback(() => replaceTo('/login', { emailVerified: true }), []);
   useClientNavigation();
   const route = resolveRoute(pathname);
   if (route.kind === 'welcome') return <WelcomePage />;
-  if (route.kind === 'services') return <ServiceStatusPage />;
-  if (route.kind === 'register') return <RegisterPage register={previewRegistration} />;
-  if (route.kind === 'login') return <LoginPage />;
+  if (route.kind === 'services') return <ProtectedRoute pathname={pathname}><ServiceStatusPage /></ProtectedRoute>;
+  if (route.kind === 'register') return <RegisterPage register={registerAccount} onRegistered={(email) => navigateTo('/verify-email', { verificationEmail: email })} />;
+  if (route.kind === 'verify-email') return <VerifyEmailPage key={window.location.search} onVerified={finishVerification} />;
+  if (route.kind === 'login') return <LoginPage emailVerified={window.history.state?.emailVerified === true} onVerificationRequired={(email) => navigateTo('/verify-email', { verificationEmail: email })} onSuccess={() => replaceTo(safeReturnTo(new URLSearchParams(window.location.search).get('returnTo')))} />;
   if (route.kind === 'forgot-password') return <ForgotPasswordPage />;
-  return <WorkspacePreview pathname={pathname} />;
+  return <ProtectedRoute pathname={pathname}>
+    {route.kind === 'session' ? <SessionPage /> : <WorkspacePreview pathname={pathname} />}
+  </ProtectedRoute>;
 }
 
 function WorkspacePreview({ pathname }: { pathname: string }) {
   const route = resolveRoute(pathname);
+  const session = useSession();
+  const shell = session.status === 'authenticated' ? { ...appPreview.shell, user: { ...appPreview.shell.user, name: session.user.fullName, initials: session.user.fullName.split(/\s+/).map((part) => part[0]).slice(-2).join('').toUpperCase(), specialty: session.user.email } } : appPreview.shell;
   const { timer, stopTimer } = usePreviewTimer(createPreviewTimer);
   return (
-    <AppLayout data={appPreview.shell} timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}>
+    <AppLayout data={shell} actions={<LogoutButton />} timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}>
       <p className="mb-5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">Bản xem trước: dữ liệu và thao tác ghi giờ chỉ dùng minh họa; tải lại trang sẽ khôi phục dữ liệu mẫu.</p>
       {route.kind === 'dashboard'
         ? <DashboardPage data={appPreview.dashboard} timer={timer} onStopTimer={stopTimer} onCreateTask={() => navigateTo('/tasks/new')} />
