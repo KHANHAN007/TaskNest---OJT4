@@ -1,0 +1,43 @@
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE' | 'BLOCKED';
+
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+
+export interface TaskAssignee {
+  id: string;
+  name: string;
+  avatarText?: string;
+  role: 'Owner' | 'Manager' | 'Member';
+  isCurrentUser?: boolean;
+}
+
+export interface Task {
+  id: string;
+  code: string;
+  projectId: string;
+  title: string;
+  description: string;
+  assignee: TaskAssignee;
+  priority: TaskPriority;
+  status: TaskStatus;
+  deadline?: string;
+  estimatedHours: number;
+  spentHours?: number;
+  createdAt: string;
+}
+
+export interface CreateTaskInput {
+  title: string;
+  description: string;
+  assigneeId: string;
+  priority: TaskPriority;
+  deadline?: string;
+  estimatedHours: number;
+}
+
+export interface TaskFormErrors {
+  title?: string;
+  assigneeId?: string;
+  priority?: string;
+  deadline?: string;
+  estimatedHours?: string;
+}

@@ -3,6 +3,7 @@ import { previewRegistration } from '../features/auth/mocks/previewRegistration'
 import { DashboardPage } from '../features/dashboard';
 import { dashboardPreview } from '../features/dashboard/mocks/dashboardPreview';
 import { PersonalInvitationsView } from '../features/projects';
+import { ProjectTasksPage } from '../features/tasks';
 import { AppLayout } from './layouts/AppLayout';
 import ServiceStatusPage from './pages/ServiceStatusPage';
 import { usePathname } from './router/usePathname';
@@ -18,6 +19,13 @@ export default function App() {
         <PersonalInvitationsView />
       </AppLayout>
     );
+  }
+  if (
+    pathname === '/projects/website-tasknest' ||
+    pathname === '/tasks' ||
+    pathname === '/my-tasks'
+  ) {
+    return <ProjectTasksPage />;
   }
   if (pathname === '/register') return <RegisterPage register={previewRegistration} />;
   if (pathname === '/login') return <LoginPage />;
