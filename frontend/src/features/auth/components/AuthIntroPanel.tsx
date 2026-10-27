@@ -16,7 +16,7 @@ export function AuthIntroPanel() {
               </ul>
             </div>
           </div>
-          <p className="text-xs text-muted">TaskNest · Quản lý công việc và dự án</p>
+          <p className="text-xs text-muted">© 2025 TaskNest</p>
         </aside>
   );
 }
