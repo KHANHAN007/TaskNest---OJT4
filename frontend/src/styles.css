@@ -1,7 +1,86 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-:root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-synthesis: none; text-rendering: optimizeLegibility; color-scheme: light; }
-:root.dark { color-scheme: dark; }
-body { margin: 0; min-width: 320px; }
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  color-scheme: light;
+  --canvas: #f7f8fc;
+  --surface: #ffffff;
+  --field: #ffffff;
+  --panel: #eef0fa;
+  --line: #d8deeb;
+  --ink: #1f293d;
+  --muted: #586780;
+  --accent: #514fc4;
+  --accent-hover: #4441af;
+  --on-accent: #ffffff;
+  --tint: #e9ecff;
+  --danger: #be123c;
+  --danger-soft: #fff1f2;
+  --success: #047857;
+  --success-soft: #e4f7ee;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --review: #7c3aed;
+  --review-soft: #f1ebff;
+  --auth-card-shadow: 0 18px 48px rgb(31 41 61 / 0.09), 0 0 64px rgb(81 79 196 / 0.06);
+  --auth-action-shadow: 0 6px 18px rgb(81 79 196 / 0.18);
+}
+:root.dark {
+  color-scheme: dark;
+  --canvas: #151923;
+  --surface: #202737;
+  --field: #1b2231;
+  --panel: #1b2131;
+  --line: #384359;
+  --ink: #e7eaf5;
+  --muted: #aab5ca;
+  --accent: #a3adff;
+  --accent-hover: #b6bfff;
+  --on-accent: #151923;
+  --tint: #2b3454;
+  --danger: #fda4af;
+  --danger-soft: #351e2a;
+  --success: #6ee7b7;
+  --success-soft: #193a35;
+  --warning: #fcd34d;
+  --warning-soft: #3a3020;
+  --review: #c4b5fd;
+  --review-soft: #2e2850;
+  --auth-card-shadow: 0 22px 64px rgb(0 0 0 / 0.18), 0 0 80px rgb(163 173 255 / 0.12);
+  --auth-action-shadow: 0 6px 22px rgb(163 173 255 / 0.2);
+}
+
+/* Use semantic utilities in components; the theme changes their values here. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-field: var(--field);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-tint: var(--tint);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-review: var(--review);
+  --color-review-soft: var(--review-soft);
+  --shadow-auth-card: var(--auth-card-shadow);
+}
+
+@layer components {
+  .auth-card button[type="submit"] {
+    box-shadow: var(--auth-action-shadow);
+  }
+}
+body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); }
 button, select, a { outline-offset: 4px; }
 button { cursor: pointer; }
