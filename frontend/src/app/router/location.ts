@@ -12,3 +12,10 @@ export function subscribeToLocation(onChange: () => void) {
 export function getPathname() {
   return window.location.pathname;
 }
+
+// Internal navigation keeps the app shell and preview timer mounted.
+export function navigateTo(path: string | URL) {
+  window.history.pushState(null, '', path);
+  window.dispatchEvent(new Event('popstate'));
+  window.scrollTo(0, 0);
+}

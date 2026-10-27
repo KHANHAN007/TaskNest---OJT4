@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getPathname, subscribeToLocation } from './location';
+import { getPathname, navigateTo, subscribeToLocation } from './location';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -41,4 +41,18 @@ describe('browser history location', () => {
     browser.dispatchEvent(new Event('pageshow'));
     expect(onChange).not.toHaveBeenCalled();
   });
+});
+
+it('notifies the router on client navigation and preserves query parameters in history', () => {
+  const browser = browserAt('/dashboard');
+  const pushState = vi.fn((_state, _title, path: string) => {
+    browser.location.pathname = new URL(path, 'http://localhost').pathname;
+  });
+  Object.assign(browser, { history: { pushState }, scrollTo: vi.fn() });
+  const paths: string[] = [];
+  const unsubscribe = subscribeToLocation(() => paths.push(getPathname()));
+  navigateTo('/my-tasks?filter=overdue');
+  expect(pushState).toHaveBeenCalledWith(null, '', '/my-tasks?filter=overdue');
+  expect(paths).toEqual(['/my-tasks']);
+  unsubscribe();
 });
