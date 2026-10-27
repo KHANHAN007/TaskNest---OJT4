@@ -21,17 +21,10 @@ export function LoginForm() {
       <div className="text-right"><a href="/forgot-password" className="text-xs font-medium text-accent hover:underline">Quên mật khẩu?</a></div>
       <Button type="submit" className="w-full">Đăng nhập</Button>
       <p className="text-center text-sm text-muted">Chưa có tài khoản? <a href="/register" className="font-semibold text-accent hover:underline">Đăng ký miễn phí</a></p>
-      <p role="status" aria-live="polite" className="text-center text-xs leading-5 text-muted"><p className="text-center text-xs leading-5 text-muted">
-        Đăng nhập để bắt đầu một ngày làm việc hiệu quả.
-      </p>
-
-        <div role="status" aria-live="polite" aria-atomic="true">
-          {message && (
-            <p className="text-center text-sm leading-6 text-muted">
-              {message}
-            </p>
-          )}
-        </div></p>
+      <p className="text-center text-xs leading-5 text-muted">Đăng nhập để bắt đầu một ngày làm việc hiệu quả.</p>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {message && <p className="text-center text-sm leading-6 text-muted">{message}</p>}
+      </div>
     </form>
   );
 }

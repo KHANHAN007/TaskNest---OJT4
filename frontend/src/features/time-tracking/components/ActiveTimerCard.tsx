@@ -1,20 +1,12 @@
-import type { ActiveTimer } from '../model/dashboard.types';
-
-function formatDuration(totalSeconds: number) {
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
-}
+import { formatDuration, type ActiveTimer } from '../model/timer';
 
 type ActiveTimerCardProps = {
   timer: ActiveTimer;
-  onStop?: () => void;
+  onStop: () => void;
 };
 
 export function ActiveTimerCard({ timer, onStop }: ActiveTimerCardProps) {
   const ratio = timer.estimateSeconds > 0 ? Math.min(timer.elapsedSeconds / timer.estimateSeconds, 1) : 0;
-  const estimateHours = Math.round(timer.estimateSeconds / 3600);
 
   return (
     <section
@@ -37,7 +29,7 @@ export function ActiveTimerCard({ timer, onStop }: ActiveTimerCardProps) {
         <div className="flex items-center gap-5">
           <div className="text-right">
             <p className="font-mono text-xl font-bold tabular-nums">{formatDuration(timer.elapsedSeconds)}</p>
-            <p className="text-[11px] opacity-75">đã dùng / {estimateHours} giờ ước tính</p>
+            <p className="text-[11px] opacity-75">đã dùng / {formatDuration(timer.estimateSeconds)} ước tính</p>
           </div>
           <div
             role="progressbar"
