@@ -26,6 +26,8 @@ export interface Task {
 }
 
 export interface MyTaskItem {
+  projectId?: string;
+  createdAt?: string;
   id: string;
   code: string;
   title: string;

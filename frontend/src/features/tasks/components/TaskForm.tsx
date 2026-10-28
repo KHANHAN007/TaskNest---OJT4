@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { MOCK_PROJECT_MEMBERS } from '../mocks/tasks.mock';
-import type { CreateTaskInput, TaskFormErrors, TaskPriority } from '../model/task.types';
+import type {
+  CreateTaskInput,
+  TaskFormErrors,
+  TaskPriority,
+} from '../model/task.types';
 import { validateCreateTask } from '../model/task.validation';
 
 export interface TaskFormProps {
@@ -8,20 +12,19 @@ export interface TaskFormProps {
   onSubmit: (input: CreateTaskInput) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
+  role: 'Owner' | 'Manager' | 'Member';
 }
 
 export function TaskForm({
   initialValues,
+  role,
   onSubmit,
   onCancel,
   isSubmitting = false,
 }: TaskFormProps) {
-  const [title, setTitle] = useState(
-    initialValues?.title ?? 'Kiểm tra luồng xác nhận email',
-  );
+  const [title, setTitle] = useState(initialValues?.title ?? '');
   const [description, setDescription] = useState(
-    initialValues?.description ??
-      'Rà soát các trạng thái chờ, thành công và liên kết không hợp lệ.',
+    initialValues?.description ?? '',
   );
   const [assigneeId, setAssigneeId] = useState(
     initialValues?.assigneeId ?? 'user-an-linh',
@@ -64,8 +67,14 @@ export function TaskForm({
     <form onSubmit={handleSubmit} noValidate className="space-y-4 text-ink">
       {/* 1. Tên nhiệm vụ */}
       <div>
-        <label htmlFor="task-title-input" className="block text-xs font-semibold text-ink">
-          Tên nhiệm vụ <span className="text-danger" aria-hidden="true">*</span>
+        <label
+          htmlFor="task-title-input"
+          className="block text-xs font-semibold text-ink"
+        >
+          Tên nhiệm vụ{' '}
+          <span className="text-danger" aria-hidden="true">
+            *
+          </span>
         </label>
         <input
           id="task-title-input"
@@ -73,7 +82,8 @@ export function TaskForm({
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
-            if (errors.title) setErrors((prev) => ({ ...prev, title: undefined }));
+            if (errors.title)
+              setErrors((prev) => ({ ...prev, title: undefined }));
           }}
           placeholder="Nhập tên nhiệm vụ..."
           aria-invalid={Boolean(errors.title)}
@@ -93,7 +103,10 @@ export function TaskForm({
 
       {/* 2. Mô tả */}
       <div>
-        <label htmlFor="task-desc-input" className="block text-xs font-semibold text-ink">
+        <label
+          htmlFor="task-desc-input"
+          className="block text-xs font-semibold text-ink"
+        >
           Mô tả
         </label>
         <textarea
@@ -110,7 +123,10 @@ export function TaskForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Người phụ trách */}
         <div>
-          <label htmlFor="task-assignee-select" className="block text-xs font-semibold text-ink">
+          <label
+            htmlFor="task-assignee-select"
+            className="block text-xs font-semibold text-ink"
+          >
             Người phụ trách
           </label>
           <select
@@ -119,20 +135,28 @@ export function TaskForm({
             onChange={(e) => setAssigneeId(e.target.value)}
             className="mt-1.5 block w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-sm text-ink transition focus:border-accent focus:outline-hidden"
           >
-            {MOCK_PROJECT_MEMBERS.map((member) => (
+            {MOCK_PROJECT_MEMBERS.filter(
+              (member) => role !== 'Member' || member.isCurrentUser,
+            ).map((member) => (
               <option key={member.id} value={member.id}>
                 {member.name}
               </option>
             ))}
           </select>
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-            Member chỉ được tạo nhiệm vụ cho chính mình. Mỗi nhiệm vụ có đúng một người phụ trách.
+            {role === 'Member'
+              ? 'Bạn có thể tạo nhiệm vụ cho chính mình.'
+              : 'Bạn có thể phân công cho thành viên trong dự án.'}{' '}
+            Mỗi nhiệm vụ có một người phụ trách.
           </p>
         </div>
 
         {/* Ưu tiên */}
         <div>
-          <label htmlFor="task-priority-select" className="block text-xs font-semibold text-ink">
+          <label
+            htmlFor="task-priority-select"
+            className="block text-xs font-semibold text-ink"
+          >
             Ưu tiên
           </label>
           <select
@@ -153,7 +177,10 @@ export function TaskForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Deadline */}
         <div>
-          <label htmlFor="task-deadline-input" className="block text-xs font-semibold text-ink">
+          <label
+            htmlFor="task-deadline-input"
+            className="block text-xs font-semibold text-ink"
+          >
             Deadline
           </label>
           <input
@@ -167,8 +194,14 @@ export function TaskForm({
 
         {/* Ước tính (Giờ) */}
         <div>
-          <label htmlFor="task-estimate-input" className="block text-xs font-semibold text-ink">
-            Ước tính <span className="text-danger" aria-hidden="true">*</span>
+          <label
+            htmlFor="task-estimate-input"
+            className="block text-xs font-semibold text-ink"
+          >
+            Ước tính{' '}
+            <span className="text-danger" aria-hidden="true">
+              *
+            </span>
           </label>
           <input
             id="task-estimate-input"
@@ -184,7 +217,9 @@ export function TaskForm({
             }}
             placeholder="Số giờ (vd: 3)"
             aria-invalid={Boolean(errors.estimatedHours)}
-            aria-describedby={errors.estimatedHours ? 'task-estimate-error' : undefined}
+            aria-describedby={
+              errors.estimatedHours ? 'task-estimate-error' : undefined
+            }
             className={`mt-1.5 block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden ${
               errors.estimatedHours
                 ? 'border-danger focus:ring-1 focus:ring-danger'

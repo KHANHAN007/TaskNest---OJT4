@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
 import { MOCK_PROJECT_MEMBERS } from '../../mocks/tasks.mock';
 import type { CreateTaskInput, Task } from '../../model/task.types';
@@ -6,47 +5,41 @@ import { TaskForm } from '../TaskForm';
 
 export interface CreateTaskModalProps {
   open: boolean;
-  projectId?: string;
+  projectId: string;
+  role: 'Owner' | 'Manager' | 'Member';
   onClose: () => void;
   onCreated: (createdTask: Task) => void;
 }
 
 export function CreateTaskModal({
   open,
-  projectId = 'website-tasknest',
+  projectId,
+  role,
   onClose,
   onCreated,
 }: CreateTaskModalProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
   const handleSubmit = (input: CreateTaskInput) => {
-    setIsSubmitting(true);
+    const assignee =
+      MOCK_PROJECT_MEMBERS.find((m) => m.id === input.assigneeId) ??
+      MOCK_PROJECT_MEMBERS[0];
 
-    // Simulate creation processing
-    setTimeout(() => {
-      const assignee =
-        MOCK_PROJECT_MEMBERS.find((m) => m.id === input.assigneeId) ??
-        MOCK_PROJECT_MEMBERS[0];
+    const newTask: Task = {
+      id: crypto.randomUUID(),
+      code: `TSK-${Math.floor(100 + Math.random() * 900)}`,
+      projectId,
+      title: input.title.trim(),
+      description: input.description.trim(),
+      assignee,
+      priority: input.priority,
+      status: 'TODO',
+      deadline: input.deadline,
+      estimatedHours: input.estimatedHours,
+      spentHours: 0,
+      createdAt: new Date().toISOString(),
+    };
 
-      const newTask: Task = {
-        id: `tsk-${Date.now()}`,
-        code: `TSK-${Math.floor(100 + Math.random() * 900)}`,
-        projectId,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        assignee,
-        priority: input.priority,
-        status: 'TODO',
-        deadline: input.deadline,
-        estimatedHours: input.estimatedHours,
-        spentHours: 0,
-        createdAt: new Date().toISOString(),
-      };
-
-      setIsSubmitting(false);
-      onCreated(newTask);
-      onClose();
-    }, 200);
+    onCreated(newTask);
+    onClose();
   };
 
   return (
@@ -57,11 +50,7 @@ export function CreateTaskModal({
       description="Nhiệm vụ mới bắt đầu ở trạng thái Chưa bắt đầu."
       maxWidth="lg"
     >
-      <TaskForm
-        onSubmit={handleSubmit}
-        onCancel={onClose}
-        isSubmitting={isSubmitting}
-      />
+      <TaskForm role={role} onSubmit={handleSubmit} onCancel={onClose} />
     </Modal>
   );
 }

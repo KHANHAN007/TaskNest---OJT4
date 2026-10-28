@@ -20,3 +20,7 @@ export type {
   ProjectStatus,
   ProjectValidationResult,
 } from './model/project.types';
+
+export { ProjectDetailPage } from './pages/ProjectDetailPage';
+export { useProjects } from './hooks/useProjects';
+export { findProject } from './model/project.navigation';

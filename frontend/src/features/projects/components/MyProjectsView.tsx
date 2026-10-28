@@ -1,19 +1,42 @@
 import { useMemo, useState } from 'react';
-import { MY_PROJECTS_MOCK_DATA } from '../mocks/projects.mock';
-import type { CreateProjectInput, MyProjectItem, ProjectRole, ProjectStatus } from '../model/project.types';
+import { useProjects, setProjects } from '../hooks/useProjects';
+import type {
+  CreateProjectInput,
+  MyProjectItem,
+  ProjectRole,
+  ProjectStatus,
+} from '../model/project.types';
 import { generateProjectCode } from '../model/project.validation';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { EditProjectModal } from './modals/EditProjectModal';
 
-export function MyProjectsView() {
-  const [projects, setProjects] = useState<MyProjectItem[]>(MY_PROJECTS_MOCK_DATA);
+export function MyProjectsView({
+  progressByProject = {},
+}: {
+  progressByProject?: Record<string, number>;
+}) {
+  const storedProjects = useProjects();
+  const projects = useMemo(
+    () =>
+      storedProjects.map((project) => ({
+        ...project,
+        progress: progressByProject[project.id] ?? 0,
+      })),
+    [storedProjects, progressByProject],
+  );
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>(
+    'ALL',
+  );
   const [roleFilter, setRoleFilter] = useState<'ALL' | ProjectRole>('ALL');
-  const [sortOrder, setSortOrder] = useState<'updated_recent' | 'progress_desc' | 'name_asc' | 'name_desc'>('updated_recent');
+  const [sortOrder, setSortOrder] = useState<
+    'updated_recent' | 'progress_desc' | 'name_asc' | 'name_desc'
+  >('updated_recent');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<MyProjectItem | null>(null);
+  const [editingProject, setEditingProject] = useState<MyProjectItem | null>(
+    null,
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -49,16 +72,17 @@ export function MyProjectsView() {
           p.name.toLowerCase().includes(query) ||
           p.description.toLowerCase().includes(query) ||
           p.code.toLowerCase().includes(query);
-        const matchesStatus = statusFilter === 'ALL' || p.status === statusFilter;
+        const matchesStatus =
+          statusFilter === 'ALL' || p.status === statusFilter;
         const matchesRole = roleFilter === 'ALL' || p.role === roleFilter;
         return matchesSearch && matchesStatus && matchesRole;
       })
       .sort((a, b) => {
         if (sortOrder === 'progress_desc') return b.progress - a.progress;
         if (sortOrder === 'name_asc') return a.name.localeCompare(b.name, 'vi');
-        if (sortOrder === 'name_desc') return b.name.localeCompare(a.name, 'vi');
-        // updated_recent default keeps order
-        return 0;
+        if (sortOrder === 'name_desc')
+          return b.name.localeCompare(a.name, 'vi');
+        return b.updatedAtMs - a.updatedAtMs;
       });
   }, [projects, search, statusFilter, roleFilter, sortOrder]);
 
@@ -79,7 +103,8 @@ export function MyProjectsView() {
     const code = generateProjectCode(input.name);
 
     const newProject: MyProjectItem = {
-      id: `p-${Date.now()}`,
+      id: crypto.randomUUID(),
+      imageUrl: input.imageUrl,
       code,
       name: input.name,
       description: input.description,
@@ -90,8 +115,9 @@ export function MyProjectsView() {
       progress: 0,
       status: 'ACTIVE',
       updatedAt: 'Vừa tạo xong',
+      updatedAtMs: Date.now(),
       iconBgClass:
-        'bg-indigo-500/15 text-indigo-400 border-indigo-500/25 dark:bg-[#1e2538] dark:text-[#818cf8] dark:border-[#2e3854]',
+        'bg-indigo-500/15 text-indigo-400 border-indigo-500/25 dark:text-[#818cf8]',
     };
 
     setProjects((prev) => [newProject, ...prev]);
@@ -116,6 +142,7 @@ export function MyProjectsView() {
           endDate: updated.endDate,
           dateRange: formatDateRange(updated.startDate, updated.endDate),
           updatedAt: 'Vừa cập nhật xong',
+          updatedAtMs: Date.now(),
         };
       }),
     );
@@ -136,7 +163,11 @@ export function MyProjectsView() {
         return {
           ...p,
           status: newStatus,
-          updatedAt: newStatus === 'ARCHIVED' ? 'Lưu trữ vừa xong' : 'Khôi phục vừa xong',
+          updatedAt:
+            newStatus === 'ARCHIVED'
+              ? 'Lưu trữ vừa xong'
+              : 'Khôi phục vừa xong',
+          updatedAtMs: Date.now(),
         };
       }),
     );
@@ -149,7 +180,7 @@ export function MyProjectsView() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink shadow-xl dark:bg-[#1c2233] animate-in slide-in-from-bottom-5"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink shadow-xl animate-in slide-in-from-bottom-5"
         >
           <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
           <span>{toastMessage}</span>
@@ -185,7 +216,11 @@ export function MyProjectsView() {
               stroke="currentColor"
               aria-hidden="true"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 4.5v15m7.5-7.5h-15"
+              />
             </svg>
             Tạo dự án
           </button>
@@ -193,7 +228,7 @@ export function MyProjectsView() {
       </div>
 
       {/* 2. Filter Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface/60 p-3 backdrop-blur-xs sm:flex-row sm:items-center sm:justify-between dark:bg-[#131826]/70 dark:border-[#22293d]">
+      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface/60 p-3 backdrop-blur-xs sm:flex-row sm:items-center sm:justify-between">
         {/* Search Input */}
         <div className="relative flex-1 sm:max-w-md">
           <input
@@ -202,7 +237,7 @@ export function MyProjectsView() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm tên dự án..."
             aria-label="Tìm tên dự án"
-            className="w-full rounded-xl border border-line bg-field py-2 pr-4 pl-9 text-xs text-ink placeholder:text-muted/60 transition focus:border-accent focus:outline-hidden dark:bg-[#192030] dark:border-[#283248]"
+            className="w-full rounded-xl border border-line bg-field py-2 pr-4 pl-9 text-xs text-ink placeholder:text-muted/60 transition focus:border-accent focus:outline-hidden"
           />
           <svg
             className="absolute left-3 top-2.5 size-4 text-muted pointer-events-none"
@@ -212,7 +247,11 @@ export function MyProjectsView() {
             strokeWidth="2"
             aria-hidden="true"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            />
           </svg>
           {search && (
             <button
@@ -221,8 +260,17 @@ export function MyProjectsView() {
               aria-label="Xóa từ khóa tìm kiếm"
               className="absolute right-2.5 top-2 size-4 text-muted hover:text-ink"
             >
-              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              <svg
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           )}
@@ -235,7 +283,7 @@ export function MyProjectsView() {
             <label htmlFor="project-status-filter" className="sr-only">
               Lọc theo trạng thái
             </label>
-            <div className="flex items-center gap-1.5 rounded-xl border border-line bg-field px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent/40 dark:bg-[#192030] dark:border-[#283248]">
+            <div className="flex items-center gap-1.5 rounded-xl border border-line bg-field px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent/40">
               <svg
                 className="size-3.5 text-muted shrink-0"
                 fill="none"
@@ -254,7 +302,9 @@ export function MyProjectsView() {
               <select
                 id="project-status-filter"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'ALL' | ProjectStatus)}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as 'ALL' | ProjectStatus)
+                }
                 className="bg-transparent font-medium text-ink cursor-pointer focus:outline-hidden"
               >
                 <option value="ALL">Tất cả</option>
@@ -269,13 +319,17 @@ export function MyProjectsView() {
             <label htmlFor="project-sort-order" className="sr-only">
               Sắp xếp dự án
             </label>
-            <div className="flex items-center gap-1.5 rounded-xl border border-line bg-field px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent/40 dark:bg-[#192030] dark:border-[#283248]">
+            <div className="flex items-center gap-1.5 rounded-xl border border-line bg-field px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent/40">
               <select
                 id="project-sort-order"
                 value={sortOrder}
                 onChange={(e) =>
                   setSortOrder(
-                    e.target.value as 'updated_recent' | 'progress_desc' | 'name_asc' | 'name_desc',
+                    e.target.value as
+                      | 'updated_recent'
+                      | 'progress_desc'
+                      | 'name_asc'
+                      | 'name_desc',
                   )
                 }
                 className="bg-transparent font-medium text-ink cursor-pointer focus:outline-hidden"
@@ -311,13 +365,25 @@ export function MyProjectsView() {
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/50 p-12 text-center dark:bg-[#131826]/50 dark:border-[#22293d]">
-          <div className="flex size-14 items-center justify-center rounded-2xl border border-line bg-field text-muted dark:bg-[#192030] dark:border-[#283248]">
-            <svg className="size-7" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/50 p-12 text-center">
+          <div className="flex size-14 items-center justify-center rounded-2xl border border-line bg-field text-muted">
+            <svg
+              className="size-7"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth="1.5"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776"
+              />
             </svg>
           </div>
-          <h3 className="mt-4 text-sm font-semibold text-ink">Không tìm thấy dự án nào</h3>
+          <h3 className="mt-4 text-sm font-semibold text-ink">
+            Không tìm thấy dự án nào
+          </h3>
           <p className="mt-1 text-xs text-muted max-w-sm">
             Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái.
           </p>

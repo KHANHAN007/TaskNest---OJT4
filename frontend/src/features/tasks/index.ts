@@ -4,7 +4,6 @@ export { CreateTaskModal } from './components/modals/CreateTaskModal';
 export type { CreateTaskModalProps } from './components/modals/CreateTaskModal';
 export { TaskTable } from './components/TaskTable';
 export { MyTasksView } from './components/MyTasksView';
-export { ProjectTasksPage } from './pages/ProjectTasksPage';
 export { MyTasksPage } from './pages/MyTasksPage';
 export { validateCreateTask } from './model/task.validation';
 export type {
@@ -16,3 +15,6 @@ export type {
   TaskPriority,
   TaskStatus,
 } from './model/task.types';
+
+export { useTasks, addTask } from './hooks/useTasks';
+export { selectProjectTasks, summarizeTasks } from './model/task.selectors';

@@ -14,10 +14,13 @@ export interface MyProjectItem {
   progress: number;
   status: ProjectStatus;
   updatedAt: string;
+  updatedAtMs: number;
+  imageUrl?: string;
   iconBgClass: string;
 }
 
 export interface CreateProjectInput {
+  imageUrl?: string;
   name: string;
   description: string;
   startDate?: string;

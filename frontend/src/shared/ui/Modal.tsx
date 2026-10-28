@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 export interface ModalProps {
   open: boolean;
@@ -8,8 +8,7 @@ export interface ModalProps {
   children: ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl';
 }
-
-const maxWidthMap = {
+const widths = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
@@ -24,94 +23,93 @@ export function Modal({
   children,
   maxWidth = 'md',
 }: ModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef(onClose);
+  const id = useId();
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
-    if (!open) return;
-
-    previouslyFocusedRef.current = document.activeElement as HTMLElement;
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
+    dialog.showModal();
+    dialog
+      .querySelector<HTMLElement>('input:not([type="file"]), textarea, select')
+      ?.focus();
+    const cancel = (event: Event) => {
+      event.preventDefault();
+      closeRef.current();
     };
-
-    window.addEventListener('keydown', handleKeyDown);
-
-    // Auto-focus container or first button
-    const timer = setTimeout(() => {
-      dialogRef.current?.focus();
-    }, 50);
-
+    dialog.addEventListener('cancel', cancel);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      dialog.removeEventListener('cancel', cancel);
+      dialog.close();
       document.body.style.overflow = previousOverflow;
-      clearTimeout(timer);
-      previouslyFocusedRef.current?.focus?.();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected)
+        previousFocus.focus();
     };
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [open]);
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={description ? `${id}-description` : undefined}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (
+            event.clientX < rect.left ||
+            event.clientX > rect.right ||
+            event.clientY < rect.top ||
+            event.clientY > rect.bottom
+          )
+            onClose();
+        }
+      }}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:p-7`}
     >
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal Dialog Content */}
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-        aria-describedby={description ? 'modal-description' : undefined}
-        tabIndex={-1}
-        className={`relative z-10 w-full ${maxWidthMap[maxWidth]} rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl transition-all focus:outline-hidden sm:p-7 animate-in zoom-in-95`}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id="modal-title" className="text-lg font-bold tracking-tight text-ink sm:text-xl">
-              {title}
-            </h2>
-            {description && (
-              <p id="modal-description" className="mt-1 text-sm text-muted">
-                {description}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng cửa sổ"
-            className="flex size-8 items-center justify-center rounded-lg text-muted transition hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <svg
-              className="size-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              stroke="currentColor"
-              aria-hidden="true"
+      {open && (
+        <>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2
+                id={`${id}-title`}
+                className="text-xl font-bold tracking-tight"
+              >
+                {title}
+              </h2>
+              {description && (
+                <p id={`${id}-description`} className="mt-1 text-sm text-muted">
+                  {description}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng cửa sổ"
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="mt-5">{children}</div>
-      </div>
-    </div>
+              <svg
+                className="size-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path strokeLinecap="round" d="m6 6 12 12M6 18 18 6" />
+              </svg>
+            </button>
+          </div>
+          <div className="mt-6">{children}</div>
+        </>
+      )}
+    </dialog>
   );
 }

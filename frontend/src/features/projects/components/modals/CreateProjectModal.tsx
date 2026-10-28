@@ -12,12 +12,12 @@ export interface CreateProjectModalProps {
 
 // Avatar preview colours cycling for new projects
 const ICON_COLORS = [
-  'bg-indigo-500/15 text-indigo-400 border-indigo-500/25 dark:bg-[#1e2538] dark:text-[#818cf8] dark:border-[#2e3854]',
-  'bg-violet-500/15 text-violet-400 border-violet-500/25 dark:bg-[#211e38] dark:text-[#c4b5fd] dark:border-[#362e54]',
-  'bg-sky-500/15 text-sky-400 border-sky-500/25 dark:bg-[#152030] dark:text-[#38bdf8] dark:border-[#1e3248]',
-  'bg-emerald-500/15 text-emerald-400 border-emerald-500/25 dark:bg-[#162a22] dark:text-[#4ade80] dark:border-[#224836]',
-  'bg-rose-500/15 text-rose-400 border-rose-500/25 dark:bg-[#2f1f26] dark:text-[#fb7185] dark:border-[#4a2833]',
-  'bg-amber-500/15 text-amber-400 border-amber-500/25 dark:bg-[#2a2015] dark:text-[#fbbf24] dark:border-[#463618]',
+  'bg-indigo-500/15 text-indigo-400 border-indigo-500/25 dark:text-[#818cf8]',
+  'bg-violet-500/15 text-violet-400 border-violet-500/25 dark:text-[#c4b5fd]',
+  'bg-sky-500/15 text-sky-400 border-sky-500/25 dark:text-[#38bdf8]',
+  'bg-emerald-500/15 text-emerald-400 border-emerald-500/25 dark:text-[#4ade80]',
+  'bg-rose-500/15 text-rose-400 border-rose-500/25 dark:text-[#fb7185]',
+  'bg-amber-500/15 text-amber-400 border-amber-500/25 dark:text-[#fbbf24]',
 ];
 
 function getRandomColor(): string {
@@ -78,6 +78,18 @@ export function CreateProjectModal({
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (
+      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+      file.size > 2 * 1024 * 1024
+    ) {
+      setErrors((previous) => ({
+        ...previous,
+        image: 'Chọn ảnh PNG, JPG hoặc WebP tối đa 2 MB.',
+      }));
+      e.target.value = '';
+      return;
+    }
+    setErrors((previous) => ({ ...previous, image: '' }));
     setImageFile(file);
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -111,6 +123,7 @@ export function CreateProjectModal({
 
     setErrors({});
     onSubmit({
+      imageUrl: imagePreview ?? undefined,
       name: name.trim(),
       description: description.trim(),
       startDate,
@@ -129,11 +142,16 @@ export function CreateProjectModal({
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-5 text-ink">
-
         {/* ─── Tên dự án ─── */}
         <div>
-          <label htmlFor="project-name-input" className="block text-xs font-semibold text-ink mb-1.5">
-            Tên dự án <span className="text-danger" aria-hidden="true">*</span>
+          <label
+            htmlFor="project-name-input"
+            className="block text-xs font-semibold text-ink mb-1.5"
+          >
+            Tên dự án{' '}
+            <span className="text-danger" aria-hidden="true">
+              *
+            </span>
           </label>
           <div className="relative">
             <input
@@ -164,9 +182,21 @@ export function CreateProjectModal({
             )}
           </div>
           {errors.name && (
-            <p id="project-name-error" className="mt-1.5 flex items-center gap-1 text-xs text-danger" role="alert">
-              <svg className="size-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+            <p
+              id="project-name-error"
+              className="mt-1.5 flex items-center gap-1 text-xs text-danger"
+              role="alert"
+            >
+              <svg
+                className="size-3.5 shrink-0"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+                  clipRule="evenodd"
+                />
               </svg>
               {errors.name}
             </p>
@@ -176,10 +206,15 @@ export function CreateProjectModal({
         {/* ─── Mô tả ─── */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="project-desc-input" className="block text-xs font-semibold text-ink">
+            <label
+              htmlFor="project-desc-input"
+              className="block text-xs font-semibold text-ink"
+            >
               Mô tả
             </label>
-            <span className="text-[11px] text-muted tabular-nums">{description.length}/500</span>
+            <span className="text-[11px] text-muted tabular-nums">
+              {description.length}/500
+            </span>
           </div>
           <textarea
             ref={descInputRef}
@@ -188,10 +223,13 @@ export function CreateProjectModal({
             maxLength={500}
             value={description}
             aria-invalid={Boolean(errors.description)}
-            aria-describedby={errors.description ? 'project-desc-error' : undefined}
+            aria-describedby={
+              errors.description ? 'project-desc-error' : undefined
+            }
             onChange={(e) => {
               setDescription(e.target.value);
-              if (errors.description) setErrors((prev) => ({ ...prev, description: '' }));
+              if (errors.description)
+                setErrors((prev) => ({ ...prev, description: '' }));
             }}
             placeholder="Mục tiêu và phạm vi ngắn gọn của dự án..."
             className={`block w-full resize-none rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/50 transition focus:outline-hidden ${
@@ -201,15 +239,32 @@ export function CreateProjectModal({
             }`}
           />
           {errors.description && (
-            <p id="project-desc-error" className="mt-1.5 flex items-center gap-1 text-xs text-danger" role="alert">
-              <svg className="size-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+            <p
+              id="project-desc-error"
+              className="mt-1.5 flex items-center gap-1 text-xs text-danger"
+              role="alert"
+            >
+              <svg
+                className="size-3.5 shrink-0"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+                  clipRule="evenodd"
+                />
               </svg>
               {errors.description}
             </p>
           )}
         </div>
 
+        {errors.image && (
+          <p role="alert" className="text-sm text-danger">
+            {errors.image}
+          </p>
+        )}
         {/* ─── Ảnh dự án ─── */}
         <div>
           <label className="block text-xs font-semibold text-ink mb-1.5">
@@ -227,7 +282,9 @@ export function CreateProjectModal({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-ink">{imageFile?.name}</p>
+                <p className="truncate text-xs font-medium text-ink">
+                  {imageFile?.name}
+                </p>
                 <p className="mt-0.5 text-[11px] text-muted">
                   {imageFile ? `${(imageFile.size / 1024).toFixed(0)} KB` : ''}
                 </p>
@@ -238,14 +295,24 @@ export function CreateProjectModal({
                 aria-label="Xóa ảnh đã chọn"
                 className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-surface hover:text-danger focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                <svg
+                  className="size-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M6 18L18 6M6 6l12 12"
+                  />
                 </svg>
               </button>
             </div>
           ) : (
             /* ── Upload zone ── */
-            <div className="flex items-center gap-4 rounded-xl border border-dashed border-line bg-field/50 p-4 transition hover:border-accent/40 hover:bg-field dark:bg-[#131826]/50">
+            <div className="flex items-center gap-4 rounded-xl border border-dashed border-line bg-field/50 p-4 transition hover:border-accent/40 hover:bg-field">
               {/* Avatar preview */}
               <div
                 className={`flex size-12 shrink-0 items-center justify-center rounded-xl border text-sm font-bold select-none ${colorClass}`}
@@ -256,7 +323,9 @@ export function CreateProjectModal({
               {/* Info and button */}
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-ink">Ảnh dự án</p>
-                <p className="text-[11px] text-muted">Không bắt buộc · PNG, JPG tối đa 2 MB</p>
+                <p className="text-[11px] text-muted">
+                  Không bắt buộc · PNG, JPG tối đa 2 MB
+                </p>
               </div>
 
               <button
@@ -285,8 +354,14 @@ export function CreateProjectModal({
         {/* ─── Ngày bắt đầu / Kết thúc dự kiến ─── */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="project-start-date" className="block text-xs font-semibold text-ink mb-1.5">
-              Ngày bắt đầu <span className="text-danger" aria-hidden="true">*</span>
+            <label
+              htmlFor="project-start-date"
+              className="block text-xs font-semibold text-ink mb-1.5"
+            >
+              Ngày bắt đầu{' '}
+              <span className="text-danger" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               ref={startDateRef}
@@ -294,10 +369,13 @@ export function CreateProjectModal({
               type="date"
               value={startDate}
               aria-invalid={Boolean(errors.startDate)}
-              aria-describedby={errors.startDate ? 'project-start-error' : undefined}
+              aria-describedby={
+                errors.startDate ? 'project-start-error' : undefined
+              }
               onChange={(e) => {
                 setStartDate(e.target.value);
-                if (errors.startDate) setErrors((prev) => ({ ...prev, startDate: '' }));
+                if (errors.startDate)
+                  setErrors((prev) => ({ ...prev, startDate: '' }));
               }}
               className={`block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden [color-scheme:dark] ${
                 errors.startDate
@@ -306,15 +384,25 @@ export function CreateProjectModal({
               }`}
             />
             {errors.startDate && (
-              <p id="project-start-error" className="mt-1.5 text-xs text-danger" role="alert">
+              <p
+                id="project-start-error"
+                className="mt-1.5 text-xs text-danger"
+                role="alert"
+              >
                 {errors.startDate}
               </p>
             )}
           </div>
 
           <div>
-            <label htmlFor="project-end-date" className="block text-xs font-semibold text-ink mb-1.5">
-              Kết thúc dự kiến <span className="text-danger" aria-hidden="true">*</span>
+            <label
+              htmlFor="project-end-date"
+              className="block text-xs font-semibold text-ink mb-1.5"
+            >
+              Kết thúc dự kiến{' '}
+              <span className="text-danger" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               ref={endDateRef}
@@ -323,10 +411,13 @@ export function CreateProjectModal({
               value={endDate}
               min={startDate || undefined}
               aria-invalid={Boolean(errors.endDate)}
-              aria-describedby={errors.endDate ? 'project-end-error' : undefined}
+              aria-describedby={
+                errors.endDate ? 'project-end-error' : undefined
+              }
               onChange={(e) => {
                 setEndDate(e.target.value);
-                if (errors.endDate) setErrors((prev) => ({ ...prev, endDate: '' }));
+                if (errors.endDate)
+                  setErrors((prev) => ({ ...prev, endDate: '' }));
               }}
               className={`block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden [color-scheme:dark] ${
                 errors.endDate
@@ -335,7 +426,11 @@ export function CreateProjectModal({
               }`}
             />
             {errors.endDate && (
-              <p id="project-end-error" className="mt-1.5 text-xs text-danger" role="alert">
+              <p
+                id="project-end-error"
+                className="mt-1.5 text-xs text-danger"
+                role="alert"
+              >
                 {errors.endDate}
               </p>
             )}
@@ -347,19 +442,30 @@ export function CreateProjectModal({
           <p className="text-[11px] leading-relaxed text-muted -mt-2">
             {startDate && endDate ? (
               <>
-                Từ <span className="font-medium text-ink">{formatVnDate(startDate)}</span> đến{' '}
-                <span className="font-medium text-ink">{formatVnDate(endDate)}</span>.{' '}
-                Ngày bắt đầu được phép trong quá khứ. Thay lịch dự án không tự đổi deadline nhiệm vụ.
+                Từ{' '}
+                <span className="font-medium text-ink">
+                  {formatVnDate(startDate)}
+                </span>{' '}
+                đến{' '}
+                <span className="font-medium text-ink">
+                  {formatVnDate(endDate)}
+                </span>
+                . Ngày bắt đầu được phép trong quá khứ. Thay lịch dự án không tự
+                đổi deadline nhiệm vụ.
               </>
             ) : (
-              <>Ngày kết thúc không được trước ngày bắt đầu. Chỉ có thể tạo dự án với Manager hoặc Admin.</>
+              <>
+                Ngày kết thúc không được trước ngày bắt đầu. Bạn là Owner của dự
+                án sau khi tạo.
+              </>
             )}
           </p>
         )}
 
         {!startDate && !endDate && (
           <p className="text-[11px] leading-relaxed text-muted -mt-2">
-            Ngày bắt đầu được phép trong quá khứ. Chỉ có thể tạo dự án với Manager hoặc Admin.
+            Ngày bắt đầu được phép trong quá khứ. Bạn là Owner của dự án sau khi
+            tạo.
           </p>
         )}
 
@@ -376,8 +482,19 @@ export function CreateProjectModal({
             type="submit"
             className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent shadow-xs transition hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <svg className="size-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.2" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            <svg
+              className="size-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth="2.2"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 4.5v15m7.5-7.5h-15"
+              />
             </svg>
             Tạo dự án
           </button>

@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { MY_TASKS_MOCK_DATA } from '../mocks/tasks.mock';
 import type { MyTaskItem, TaskPriority, TaskStatus } from '../model/task.types';
 import { TaskStatusBadge } from './TaskStatusBadge';
 
-export function MyTasksView() {
-  const [tasks] = useState<MyTaskItem[]>(MY_TASKS_MOCK_DATA);
+export function MyTasksView({ tasks }: { tasks: MyTaskItem[] }) {
   const [search, setSearch] = useState('');
   const [selectedProject, setSelectedProject] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
@@ -12,22 +10,37 @@ export function MyTasksView() {
   const [sortOrder, setSortOrder] = useState('deadline_asc');
 
   // Filter tasks
-  const filteredTasks = tasks.filter((task) => {
-    const matchesSearch =
-      task.title.toLowerCase().includes(search.toLowerCase()) ||
-      task.code.toLowerCase().includes(search.toLowerCase());
+  const filteredTasks = tasks
+    .filter((task) => {
+      const matchesSearch =
+        task.title.toLowerCase().includes(search.toLowerCase()) ||
+        task.code.toLowerCase().includes(search.toLowerCase());
 
-    const matchesProject =
-      selectedProject === 'ALL' || task.projectName === selectedProject;
+      const matchesProject =
+        selectedProject === 'ALL' ||
+        (task.projectId ?? task.projectName) === selectedProject;
 
-    const matchesStatus =
-      selectedStatus === 'ALL' || task.status === selectedStatus;
+      const matchesStatus =
+        selectedStatus === 'ALL' || task.status === selectedStatus;
 
-    const matchesPriority =
-      selectedPriority === 'ALL' || task.priority === selectedPriority;
+      const matchesPriority =
+        selectedPriority === 'ALL' || task.priority === selectedPriority;
 
-    return matchesSearch && matchesProject && matchesStatus && matchesPriority;
-  });
+      return (
+        matchesSearch && matchesProject && matchesStatus && matchesPriority
+      );
+    })
+    .sort((a, b) => {
+      if (sortOrder === 'priority_desc') {
+        const rank = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+        return rank[b.priority] - rank[a.priority];
+      }
+      if (sortOrder === 'newest')
+        return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+      const deadline = (value: string) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '9999-12-31';
+      return deadline(a.deadline).localeCompare(deadline(b.deadline));
+    });
 
   const handleResetFilters = () => {
     setSearch('');
@@ -83,7 +96,8 @@ export function MyTasksView() {
           />
         </svg>
         <span>
-          Đây là một chế độ xem tổng hợp. Mỗi nhiệm vụ vẫn thuộc dự án gốc và tuân theo quyền của bạn trong dự án đó.
+          Đây là một chế độ xem tổng hợp. Mỗi nhiệm vụ vẫn thuộc dự án gốc và
+          tuân theo quyền của bạn trong dự án đó.
         </span>
       </div>
 
@@ -119,19 +133,30 @@ export function MyTasksView() {
           <div className="flex items-center gap-1.5 text-xs text-muted">
             <span>Dự án</span>
             <select
+              aria-label="Lọc theo dự án"
               value={selectedProject}
               onChange={(e) => setSelectedProject(e.target.value)}
               className="rounded-xl border border-line bg-field px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-hidden"
             >
               <option value="ALL">Tất cả dự án</option>
-              <option value="Website TaskNest">Website TaskNest</option>
-              <option value="Brand refresh">Brand refresh</option>
-              <option value="Growth Q3">Growth Q3</option>
+              {[
+                ...new Map(
+                  tasks.map((task) => [
+                    task.projectId ?? task.projectName,
+                    task.projectName,
+                  ]),
+                ).entries(),
+              ].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
             </select>
           </div>
 
           {/* Status Filter */}
           <select
+            aria-label="Lọc theo trạng thái"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
             className="rounded-xl border border-line bg-field px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-hidden"
@@ -141,15 +166,18 @@ export function MyTasksView() {
             <option value="IN_PROGRESS">Đang thực hiện</option>
             <option value="REVIEW">Chờ duyệt</option>
             <option value="DONE">Hoàn thành</option>
+            <option value="BLOCKED">Bị chặn</option>
           </select>
 
           {/* Priority Filter */}
           <select
+            aria-label="Lọc theo ưu tiên"
             value={selectedPriority}
             onChange={(e) => setSelectedPriority(e.target.value)}
             className="rounded-xl border border-line bg-field px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-hidden"
           >
             <option value="ALL">Ưu tiên: Tất cả</option>
+            <option value="URGENT">Khẩn cấp</option>
             <option value="HIGH">Cao</option>
             <option value="MEDIUM">Trung bình</option>
             <option value="LOW">Thấp</option>
@@ -159,6 +187,7 @@ export function MyTasksView() {
           <div className="flex items-center gap-1.5 text-xs text-muted">
             <span className="hidden xl:inline">Sắp xếp</span>
             <select
+              aria-label="Sắp xếp nhiệm vụ"
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value)}
               className="rounded-xl border border-line bg-field px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-hidden"
@@ -174,8 +203,8 @@ export function MyTasksView() {
       {/* 4. Results Count and Clear Filter Row */}
       <div className="flex items-center justify-between text-xs text-muted px-1">
         <span>
-          Hiển thị <strong className="text-ink">{filteredTasks.length}</strong> trong{' '}
-          <strong className="text-ink">{tasks.length}</strong> nhiệm vụ
+          Hiển thị <strong className="text-ink">{filteredTasks.length}</strong>{' '}
+          trong <strong className="text-ink">{tasks.length}</strong> nhiệm vụ
         </span>
         {isFiltered && (
           <button
@@ -207,7 +236,7 @@ export function MyTasksView() {
                 filteredTasks.map((task) => (
                   <tr
                     key={task.id}
-                    className="group cursor-pointer transition-colors hover:bg-surface/60"
+                    className="group transition-colors hover:bg-surface/60"
                   >
                     {/* Column 1: Task Code & Title */}
                     <td className="py-3.5 px-4">
@@ -267,19 +296,25 @@ export function MyTasksView() {
 
                     {/* Column 6: Right Chevron */}
                     <td className="py-3.5 px-3 text-right text-muted group-hover:text-ink">
-                      <svg
-                        className="size-4 transition-transform group-hover:translate-x-0.5"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="2"
+                      <a
+                        href={`/projects/${encodeURIComponent(task.projectId ?? '')}`}
+                        aria-label={`Mở dự án ${task.projectName}`}
+                        className="inline-flex rounded-lg p-1 hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent"
                       >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M8.25 4.5l7.5 7.5-7.5 7.5"
-                        />
-                      </svg>
+                        <svg
+                          className="size-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M8.25 4.5l7.5 7.5-7.5 7.5"
+                          />
+                        </svg>
+                      </a>
                     </td>
                   </tr>
                 ))
@@ -296,9 +331,7 @@ export function MyTasksView() {
 
         {/* 6. Footer Pagination */}
         <div className="flex items-center justify-between border-t border-line/60 bg-panel/30 px-4 py-3 text-xs text-muted">
-          <span>
-            1–{filteredTasks.length} trong {tasks.length} kết quả · Trang 1/1
-          </span>
+          <span>{filteredTasks.length} kết quả</span>
           <div className="flex items-center gap-1">
             <button
               type="button"
