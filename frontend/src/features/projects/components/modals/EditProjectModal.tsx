@@ -1,0 +1,243 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { Modal } from '../../../../shared/ui/Modal';
+import type { MyProjectItem, ProjectFormData } from '../../model/project.types';
+import { validateProjectForm } from '../../model/project.validation';
+
+export interface EditProjectModalProps {
+  open: boolean;
+  project: MyProjectItem | null;
+  onClose: () => void;
+  onSubmit: (updated: {
+    id: string;
+    name: string;
+    description: string;
+    startDate: string;
+    endDate: string;
+  }) => void;
+  existingActiveProjectNames?: string[];
+}
+
+interface EditProjectFormProps {
+  project: MyProjectItem;
+  onClose: () => void;
+  onSubmit: EditProjectModalProps['onSubmit'];
+  existingActiveProjectNames: string[];
+}
+
+function EditProjectForm({
+  project,
+  onClose,
+  onSubmit,
+  existingActiveProjectNames,
+}: EditProjectFormProps) {
+  const [name, setName] = useState(project.name);
+  const [description, setDescription] = useState(project.description);
+  const [startDate, setStartDate] = useState(project.startDate || '');
+  const [endDate, setEndDate] = useState(project.endDate || '');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const descInputRef = useRef<HTMLTextAreaElement>(null);
+  const startDateRef = useRef<HTMLInputElement>(null);
+  const endDateRef = useRef<HTMLInputElement>(null);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+
+    // Exclude current project's own name from duplicate check
+    const otherNames = existingActiveProjectNames.filter(
+      (n) => n.toLowerCase() !== project.name.toLowerCase(),
+    );
+
+    const validation = validateProjectForm(
+      { name, description, startDate, endDate } as ProjectFormData,
+      otherNames,
+    );
+
+    if (!validation.isValid) {
+      setErrors(validation.errors as Record<string, string>);
+      if (validation.errors.name) {
+        nameInputRef.current?.focus();
+      } else if (validation.errors.description) {
+        descInputRef.current?.focus();
+      } else if (validation.errors.startDate) {
+        startDateRef.current?.focus();
+      } else if (validation.errors.endDate) {
+        endDateRef.current?.focus();
+      }
+      return;
+    }
+
+    setErrors({});
+    onSubmit({
+      id: project.id,
+      name: name.trim(),
+      description: description.trim(),
+      startDate,
+      endDate,
+    });
+    onClose();
+  };
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-4 text-ink">
+      <div>
+        <div className="flex items-center justify-between">
+          <label htmlFor="edit-project-name" className="block text-xs font-semibold text-ink">
+            Tên dự án <span className="text-danger" aria-hidden="true">*</span>
+          </label>
+          <span className="text-[11px] text-muted">{name.length}/100</span>
+        </div>
+        <input
+          ref={nameInputRef}
+          id="edit-project-name"
+          type="text"
+          maxLength={100}
+          value={name}
+          aria-invalid={Boolean(errors.name)}
+          aria-describedby={errors.name ? 'edit-project-name-error' : undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (errors.name) setErrors((prev) => ({ ...prev, name: '' }));
+          }}
+          className={`mt-1.5 block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden ${
+            errors.name ? 'border-danger focus:border-danger' : 'border-line focus:border-accent'
+          }`}
+        />
+        {errors.name && (
+          <p id="edit-project-name-error" className="mt-1.5 text-xs text-danger" role="alert">
+            {errors.name}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between">
+          <label htmlFor="edit-project-desc" className="block text-xs font-semibold text-ink">
+            Mô tả dự án <span className="text-danger" aria-hidden="true">*</span>
+          </label>
+          <span className="text-[11px] text-muted">{description.length}/500</span>
+        </div>
+        <textarea
+          ref={descInputRef}
+          id="edit-project-desc"
+          rows={3}
+          maxLength={500}
+          value={description}
+          aria-invalid={Boolean(errors.description)}
+          aria-describedby={errors.description ? 'edit-project-desc-error' : undefined}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            if (errors.description) setErrors((prev) => ({ ...prev, description: '' }));
+          }}
+          className={`mt-1.5 block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden ${
+            errors.description ? 'border-danger focus:border-danger' : 'border-line focus:border-accent'
+          }`}
+        />
+        {errors.description && (
+          <p id="edit-project-desc-error" className="mt-1.5 text-xs text-danger" role="alert">
+            {errors.description}
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="edit-project-start-date" className="block text-xs font-semibold text-ink">
+            Ngày bắt đầu dự kiến <span className="text-danger" aria-hidden="true">*</span>
+          </label>
+          <input
+            ref={startDateRef}
+            id="edit-project-start-date"
+            type="date"
+            value={startDate}
+            aria-invalid={Boolean(errors.startDate)}
+            aria-describedby={errors.startDate ? 'edit-project-start-error' : undefined}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              if (errors.startDate) setErrors((prev) => ({ ...prev, startDate: '' }));
+            }}
+            className={`mt-1.5 block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden ${
+              errors.startDate ? 'border-danger focus:border-danger' : 'border-line focus:border-accent'
+            }`}
+          />
+          {errors.startDate && (
+            <p id="edit-project-start-error" className="mt-1.5 text-xs text-danger" role="alert">
+              {errors.startDate}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="edit-project-end-date" className="block text-xs font-semibold text-ink">
+            Ngày kết thúc dự kiến <span className="text-danger" aria-hidden="true">*</span>
+          </label>
+          <input
+            ref={endDateRef}
+            id="edit-project-end-date"
+            type="date"
+            value={endDate}
+            aria-invalid={Boolean(errors.endDate)}
+            aria-describedby={errors.endDate ? 'edit-project-end-error' : undefined}
+            onChange={(e) => {
+              setEndDate(e.target.value);
+              if (errors.endDate) setErrors((prev) => ({ ...prev, endDate: '' }));
+            }}
+            className={`mt-1.5 block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden ${
+              errors.endDate ? 'border-danger focus:border-danger' : 'border-line focus:border-accent'
+            }`}
+          />
+          {errors.endDate && (
+            <p id="edit-project-end-error" className="mt-1.5 text-xs text-danger" role="alert">
+              {errors.endDate}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-3 pt-4 border-t border-line/60">
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-muted transition hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          Hủy
+        </button>
+        <button
+          type="submit"
+          className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent shadow-xs transition hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          Lưu thay đổi
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function EditProjectModal({
+  open,
+  project,
+  onClose,
+  onSubmit,
+  existingActiveProjectNames = [],
+}: EditProjectModalProps) {
+  if (!project) return null;
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Chỉnh sửa thông tin dự án"
+      description="Cập nhật tên, mô tả hoặc thời gian thực hiện dự án."
+      maxWidth="md"
+    >
+      <EditProjectForm
+        key={project.id}
+        project={project}
+        onClose={onClose}
+        onSubmit={onSubmit}
+        existingActiveProjectNames={existingActiveProjectNames}
+      />
+    </Modal>
+  );
+}

@@ -15,8 +15,11 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
 public class SecurityConfiguration {
 
     @Bean
-    SecurityWebFilterChain security(ServerHttpSecurity http) {
+    SecurityWebFilterChain security(ServerHttpSecurity http,
+            @org.springframework.beans.factory.annotation.Qualifier("projectSessionAuthorization")
+            org.springframework.security.authorization.ReactiveAuthorizationManager<org.springframework.security.web.server.authorization.AuthorizationContext> projects) {
         return http.authorizeExchange(auth -> auth
+                .pathMatchers("/api/work/projects", "/api/work/projects/**").access(projects)
                 .pathMatchers(
                         "/actuator/health",
                         "/actuator/health/**",
@@ -51,7 +54,7 @@ public class SecurityConfiguration {
                                 CsrfWebFilter.DEFAULT_CSRF_MATCHER,
                                 new NegatedServerWebExchangeMatcher(
                                         ServerWebExchangeMatchers.pathMatchers(
-                                                "/api/identity/**",
+                                                "/api/identity/**", "/api/work/projects", "/api/work/projects/**",
                                                 "/.well-known/**",
                                                 "/api/v1/auth/**")))))
                 .build();

@@ -1,0 +1,37 @@
+package vn.tasknest.workservice.api;
+
+import jakarta.validation.ConstraintViolationException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import vn.tasknest.workservice.application.WorkException;
+
+@RestControllerAdvice
+public class WorkExceptionHandler {
+    @ExceptionHandler(WorkException.class)
+    ResponseEntity<WorkResponse<Void>> business(WorkException ex) {
+        return ResponseEntity.status(ex.status()).body(WorkResponse.error(ex.status(), ex.code(), ex.getMessage(), null));
+    }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<WorkResponse<Void>> validation(MethodArgumentNotValidException ex) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(e -> fields.putIfAbsent(e.getField(), e.getDefaultMessage()));
+        return ResponseEntity.badRequest().body(WorkResponse.error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Dữ liệu không hợp lệ.", fields));
+    }
+    @ExceptionHandler({HttpMessageNotReadableException.class, ConstraintViolationException.class})
+    ResponseEntity<WorkResponse<Void>> invalidInput(Exception ex) {
+        return ResponseEntity.badRequest().body(WorkResponse.error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Kiểm tra dữ liệu và định dạng ngày yyyy-MM-dd.", null));
+    }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<WorkResponse<Void>> conflict(DataIntegrityViolationException ex) {
+        boolean duplicateName = ex.getMostSpecificCause().getMessage() != null
+            && ex.getMostSpecificCause().getMessage().contains("uq_project_active_name");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(WorkResponse.error(HttpStatus.CONFLICT,
+            duplicateName ? "PROJECT_NAME_EXISTS" : "DATA_CONFLICT",
+            duplicateName ? "Bạn đã có dự án đang hoạt động cùng tên." : "Dữ liệu đã thay đổi hoặc vi phạm điều kiện nghiệp vụ.", null));
+    }
+}

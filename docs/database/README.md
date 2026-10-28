@@ -1,18 +1,18 @@
 # Schema dữ liệu TaskNest
 
-Bộ schema khởi tạo mới cho toàn dự án, dùng MySQL 8.4/InnoDB và Flyway. Phạm vi bao gồm tài khoản/JWT, dự án/thành viên, lời mời/link/QR, nhiệm vụ/Kanban, duyệt kết quả, ghi giờ/điều chỉnh, cảnh báo, bình luận/lịch sử, dashboard, thông báo trong ứng dụng và email Brevo. Không bổ sung tệp đính kèm nhiệm vụ, Gantt, ngân sách hoặc công việc lặp.
+Bộ schema khởi tạo mới cho toàn dự án, dùng MySQL 8.4/InnoDB và Flyway. Phạm vi bao gồm tài khoản/JWT, dự án/thành viên, lời mời/link/QR, nhiệm vụ/Kanban, duyệt kết quả, ghi giờ/điều chỉnh, cảnh báo, bình luận/lịch sử, dashboard, thông báo trong ứng dụng và email Brevo. Phiên bản hiện tại có ảnh bình luận/phản hồi, @thành viên và tệp/liên kết cấp dự án; chưa có tệp tùy ý trong bình luận nhiệm vụ, Gantt, ngân sách hoặc công việc lặp.
 
-Cơ sở nghiệp vụ là RULE v1.9 và SRS v1.7 của nhóm, đối chiếu ngày 27/10/2026. Các chi tiết lưu trữ trong tài liệu này là thiết kế triển khai các yêu cầu đó, không phải yêu cầu lấy từ đề tài mẫu. DDL chưa triển khai REST API, phân quyền, publisher/consumer, scheduler, gửi mail hoặc WebSocket.
+Cơ sở nghiệp vụ là [RULE v2.0](../../RULE.md), đối chiếu ngày 28/10/2026. RULE.md ở gốc repository là bản dùng chung cho nhóm; mẫu SRS cũ không ghi đè các bổ sung mới trong rule. Các chi tiết lưu trữ trong tài liệu này là thiết kế triển khai các yêu cầu đó, không phải yêu cầu lấy từ đề tài mẫu. DDL không tự triển khai REST API, phân quyền, publisher/consumer hoặc scheduler. Phần API tạo dự án và auth đã có code riêng; các bảng cộng tác/tài liệu mới đang chuẩn bị cho bước triển khai API.
 
 ## 1. Phân chia dữ liệu
 
 | Database | Service sở hữu | Bảng nghiệp vụ | Bảng hạ tầng chung | Tổng, gồm marker V1 |
 |---|---|---:|---:|---:|
-| `tasknest_identity` | Identity | 5 | 2 | 8 |
-| `tasknest_work` | Work Management | 13 | 2 | 16 |
+| `tasknest_identity` | Identity | 6 | 2 | 9 |
+| `tasknest_work` | Work Management | 18 | 2 | 21 |
 | `tasknest_notification` | Notification | 5 | 2 | 8 |
 
-Tổng 32 bảng ứng dụng, gồm 23 bảng nghiệp vụ, 6 bảng outbox/deduplication và 3 marker `service_metadata`. Khi Flyway chạy, mỗi database có thêm bảng quản lý `flyway_schema_history`; bảng này không nằm trong con số 32.
+Tổng **38 bảng ứng dụng**, gồm 29 bảng nghiệp vụ, 6 bảng outbox/deduplication và 3 marker `service_metadata`. Mỗi database có thêm flyway_schema_history, không tính trong 38 bảng. [Từ điển dữ liệu](DATA_DICTIONARY.md) và [DDL snapshot hiện tại](SCHEMA_CURRENT.sql) được sinh từ MySQL sau toàn bộ migration bằng `python3 scripts/test-schema.py --export-docs`. Snapshot chỉ để tra cứu; triển khai luôn dùng Flyway.
 
 - Mỗi service có database/tài khoản riêng theo `infra/mysql/init/01-databases.sh`. Không FK, join hoặc truy vấn chéo database. Gateway, Eureka, Config không sở hữu database nghiệp vụ.
 - Identity là nguồn chính của tài khoản và phiên. Work là nguồn chính của quyền dự án và toàn bộ dữ liệu công việc. Notification chỉ lưu bản chiếu liên hệ để gửi thông báo, không dùng nó để cấp quyền.
@@ -20,17 +20,19 @@ Tổng 32 bảng ứng dụng, gồm 23 bảng nghiệp vụ, 6 bảng outbox/de
 - Các thời điểm dùng `DATETIME(6)` theo UTC; kết nối JDBC/worker phải đặt UTC. Ngày nghiệp vụ dùng `DATE`, diễn giải theo `Asia/Ho_Chi_Minh`. MySQL không tự chuyển timezone cho DATETIME.
 - Tên dùng `utf8mb4_0900_as_ci`: không phân biệt hoa/thường nhưng phân biệt dấu tiếng Việt. Generated column `TRIM(name)` cùng unique index thực thi quy tắc trùng tên. Backend chuẩn hóa khoảng trắng Unicode và kiểm tra email đúng định dạng; SQL TRIM chỉ xử lý dấu cách thông thường.
 - Trạng thái là VARCHAR ASCII phân biệt hoa/thường kèm CHECK. Không dùng ordinal của Java enum. `version` phục vụ optimistic locking; cập nhật phải tăng version và cập nhật `updated_at` trong backend (không có trigger tự làm).
-- Không lưu tổng giờ, phần trăm hoàn thành, nhãn quá hạn hoặc theme vào user/task. Theme lưu ở trình duyệt; chỉ số được tính từ dữ liệu gốc. Không lưu ảnh QR: tạo từ URL chứa `public_code` hiện hành. Ảnh đại diện chỉ lưu storage key, MIME và dung lượng; dữ liệu ảnh nằm ở nơi lưu trữ đã cấu hình, backend kiểm tra SEC-12.
+- Không lưu tổng giờ, phần trăm hoàn thành, nhãn quá hạn hoặc theme vào user/task. Theme lưu ở trình duyệt; chỉ số được tính từ dữ liệu gốc. Không lưu ảnh QR: tạo từ URL chứa `public_code` hiện hành. Avatar cá nhân hiện được chuẩn hóa và lưu trong bảng user_avatars của Identity V5. Ảnh dự án dùng metadata hiện có trên projects. Ảnh bình luận và tài liệu do Work quản lý qua stored_files với tệp vật lý trên Docker volume riêng, không dùng URL công khai; backend kiểm tra SEC-12. Avatar không tính vào hạn mức tài liệu dự án.
 
 ## 2. Migration và khởi tạo
 
-| Service | Migration mới |
-|---|---|
-| Identity | [V2__create_domain_schema.sql](../../services/identity-service/src/main/resources/db/migration/V2__create_domain_schema.sql) |
-| Work | [V2__create_domain_schema.sql](../../services/work-service/src/main/resources/db/migration/V2__create_domain_schema.sql) |
-| Notification | [V2__create_domain_schema.sql](../../services/notification-service/src/main/resources/db/migration/V2__create_domain_schema.sql) |
+**Thành viên vừa pull code:** dùng [quy trình nâng schema](TEAM_SCHEMA_UPGRADE.md). Script nâng cấp giữ nguyên Compose override/cổng của từng máy, kiểm tra backup trên MySQL tạm trước khi migrate thật.
 
-Giữ nguyên V1/V2 của từng service. Identity có thêm [V3](../../services/identity-service/src/main/resources/db/migration/V3__track_account_token_issue_source.sql) để lưu `account_tokens.issue_source` và đếm riêng resend; V3 backfill lịch sử đã có, không thêm bảng. V2 này tiếp nối `origin/main` tại `301c025`, nơi chỉ có marker V1. Các migration thử nghiệm V2–V4 trên nhánh `feat/register` cũ chưa nằm trong main và không tương thích với bộ V2 mới. Khi tích hợp code từ nhánh đó, phải điều chỉnh entity/repository theo schema này và thống nhất lịch sử migration trước khi chạy. Không ghép hai bộ V2, không `repair`, đổi checksum hoặc xóa volume để bỏ qua xung đột.
+| Service | Migration hiện hành | Nội dung mới nhất |
+|---|---|---|
+| Identity | V1 → V5 | UUID trực tiếp ở V4; hồ sơ/avatar ở V5 |
+| Work | V1 → V4 | V3 UUID; V4 phản hồi/ảnh/@thành viên/tài liệu/quota |
+| Notification | V1 → V4 | V3 UUID; V4 lý do người nhận và email phản hồi/@ |
+
+Giữ nguyên migration đã chia sẻ/áp dụng. Work V4 và Notification V4 là nâng cấp tiếp nối; Identity không cần migration mới cho nghiệp vụ tài liệu dự án. Không ghép hai bộ V2 từ nhánh cũ, không dùng repair, sửa checksum hoặc xóa volume để bỏ qua xung đột. MySQL DDL tự commit; phải sao lưu trước khi áp dụng lên môi trường có dữ liệu. Hướng dẫn chi tiết: [cộng tác và tài liệu](COLLABORATION_AND_FILES.md).
 
 Với môi trường mới của dự án, tạo cấu hình local rồi build/chạy theo hướng dẫn repository:
 
@@ -40,9 +42,9 @@ python3 scripts/setup-local.py
 ./scripts/compose.sh up -d --build
 ```
 
-Flyway của mỗi service áp dụng V1 rồi V2 vào đúng database được cấp. Không chạy SQL root vào database khác; không đặt toàn bộ DDL trong script init MySQL vì các volume đã tồn tại sẽ không chạy lại init. Tiếp tục dùng `ddl-auto=validate`, không dùng `update`.
+Flyway của mỗi service áp dụng toàn bộ migration theo thứ tự vào đúng database được cấp. Không chạy SQL root vào database khác; không đặt toàn bộ DDL trong script init MySQL vì các volume đã tồn tại sẽ không chạy lại init. Tiếp tục dùng `ddl-auto=validate`, không dùng `update`.
 
-DDL MySQL có implicit commit; nếu V2 lỗi giữa chừng trên môi trường thử nghiệm mới, kiểm tra nguyên nhân và tái tạo **chỉ database thử nghiệm đó**, không chạy lại mù quáng hoặc xóa dữ liệu đang sử dụng. Sau khi migration được chia sẻ và đã áp dụng, sửa đổi tiếp theo phải là V3 trở đi.
+DDL MySQL có implicit commit; nếu V2 lỗi giữa chừng trên môi trường thử nghiệm mới, kiểm tra nguyên nhân và tái tạo **chỉ database thử nghiệm đó**, không chạy lại mù quáng hoặc xóa dữ liệu đang sử dụng. Sau khi migration đã được chia sẻ/áp dụng, mọi thay đổi tiếp theo phải có số phiên bản mới của đúng service.
 
 Kiểm thử độc lập, không đọc `.env` và không dùng database đang chạy:
 
@@ -56,9 +58,9 @@ Script cần Docker và image `mysql:8.4` (Docker có thể tải nếu chưa c�
 python3 scripts/test-schema.py --service-startup
 ```
 
-Chế độ này mở cổng MySQL thử nghiệm ngẫu nhiên chỉ trên loopback; khởi động lần lượt JAR Identity, Work và Notification với tài khoản riêng từng database, để Flyway thực sự áp dụng V1/V2, rồi khởi động lại để kiểm tra validate/checksum. Cấu hình datasource/Flyway/JPA lấy từ Config Repo của từng service; Config Server, Eureka và RabbitMQ được tắt trong phép thử database này. Sau đó chạy cùng các kiểm tra ràng buộc. Các service dùng cổng ứng dụng/management ngẫu nhiên trên loopback và được dừng sau kiểm tra; container bị xóa cùng vùng dữ liệu tmpfs. CI chạy chế độ này sau Maven build.
+Chế độ này mở cổng MySQL thử nghiệm ngẫu nhiên chỉ trên loopback; khởi động lần lượt JAR Identity, Work và Notification với tài khoản riêng từng database, để Flyway thực sự áp dụng toàn bộ migration hiện hành, rồi khởi động lại để kiểm tra validate/checksum. Cấu hình datasource/Flyway/JPA lấy từ Config Repo của từng service; Config Server, Eureka và RabbitMQ được tắt trong phép thử database này. Sau đó chạy cùng các kiểm tra ràng buộc. Các service dùng cổng ứng dụng/management ngẫu nhiên trên loopback và được dừng sau kiểm tra; container bị xóa cùng vùng dữ liệu tmpfs. CI chạy chế độ này sau Maven build.
 
-Kiểm thử này chưa kiểm tra entity nghiệp vụ/API vì bộ khung service hiện chưa có entity hoặc API nghiệp vụ. Khi triển khai tính năng, cần map entity theo schema này và thêm kiểm tra transaction/phân quyền tương ứng.
+Work đã có entity và API tạo dự án; kiểm tra riêng bằng `python3 scripts/test-project-foundation.py` sau khi build JAR. Schema có cấu trúc cho chức năng mới không có nghĩa API phản hồi/@/tài liệu đã được triển khai. CHECK/FK không thay thế phân quyền, kiểm tra nội dung tệp hoặc cập nhật outbox/quota trong transaction.
 
 ## 3. Identity
 
@@ -137,7 +139,7 @@ Vai trò chỉ có **một nguồn chính**: `projects.owner_user_id`, `projects
 | Mở lại | Lưu lý do/history; task về IN_PROGRESS, xóa accepted_submission_id/completed_at hiện tại; giữ mọi submission/quyết định cũ. |
 | Hủy/phân công lại | Kiểm tra trạng thái/quyền và membership mới; dừng timer với thời điểm máy chủ, giữ user_id của giờ đã làm; history + outbox. Không xóa task. |
 | Xóa thành viên | Chỉ Owner, không Owner, không còn task chưa DONE/CANCELLED đang phụ trách. Thu hồi Manager nếu liên quan; đánh dấu REMOVED; history + outbox để realtime thu hồi quyền ngay. |
-| Sửa task/comment | Dùng `UPDATE ... WHERE id=? AND version=?`, tăng version. Không cập nhật được hàng nào thì trả xung đột; kiểm tra quyền tác giả với comment. |
+| Sửa task/comment | Dùng `UPDATE ... WHERE id=? AND version=?`, tăng version. Không cập nhật được hàng nào thì trả xung đột; kiểm tra quyền tác giả khi sửa comment; tác giả hoặc Owner/Manager khi xóa. Quy tắc ảnh/phản hồi/nhắc tên theo Work V4 và tài liệu cộng tác. |
 | Phát cảnh báo | Worker kiểm tra điều kiện mới nhất, chèn task_alerts và outbox cùng transaction; duplicate unique key nghĩa đã tạo cảnh báo. Nhảy <80% lên >100% chỉ tạo OVERRUN ở lần đó. |
 
 ### Không chồng lấn giờ làm
@@ -174,7 +176,7 @@ Worker claim bằng transaction ngắn/lease, gọi Brevo ngoài transaction, c�
 
 Unique job ngăn ứng dụng tạo hai email cho cùng event/người nhận; không tự bảo đảm gửi bên ngoài đúng một lần khi timeout sau khi provider đã nhận. Kết quả không rõ phải đối chiếu provider hoặc dùng idempotency được provider hỗ trợ trước khi gửi lại; không retry mù vì lease hết hạn. Đây là trách nhiệm tích hợp Brevo, chưa có worker trong thay đổi schema.
 
-Recipient audience do service nguồn xác định đúng rule NOTI/COMMENT, loại người trùng. `task.comment.created` chỉ tạo notifications, CHECK trên email_jobs từ chối event này; khi đổi tên event phải sửa đồng bộ contract và ràng buộc bằng migration. Project events gửi tới email đã xác nhận; xác nhận đăng ký là ngoại lệ. Thông báo bị xóa khỏi dự án không chứa dữ liệu nội bộ, trang đích luôn kiểm tra quyền hiện tại. Không lưu URL bên ngoài do người dùng tùy ý nhập làm đích điều hướng.
+Recipient audience do service nguồn xác định đúng rule NOTI/COMMENT, loại người trùng. Với mọi event task.comment.*, email chỉ được tạo nếu recipient_reasons có REPLY hoặc MENTION, purpose=TASK_EVENT và có notification cùng người nhận/event. Người chỉ có lý do ASSIGNEE/CREATOR nhận trong ứng dụng. Worker phải gộp lý do/người nhận từ service nguồn và kiểm tra quyền trước khi gửi; xem Notification V4. Project events gửi tới email đã xác nhận; xác nhận đăng ký là ngoại lệ. Thông báo bị xóa khỏi dự án không chứa dữ liệu nội bộ, trang đích luôn kiểm tra quyền hiện tại. Không lưu URL bên ngoài do người dùng tùy ý nhập làm đích điều hướng.
 
 ## 6. Outbox, bảo mật và nhất quán liên service
 
@@ -196,3 +198,7 @@ Không xóa vật lý project/task/membership/submission/time để né ràng bu
 - Index sẵn có hỗ trợ inbox chưa đọc, nhiệm vụ project/status/deadline, task theo assignee, lịch sử, hết hạn lời mời/token và hàng đợi. Tìm chuỗi con `%từ khóa%` vẫn có thể quét phạm vi project; chưa thêm FULLTEXT do cần kiểm chứng cách tìm tiếng Việt. Đo EXPLAIN trên dữ liệu thực trước khi bổ sung index, không tạo bảng thống kê thứ hai làm lệch nguồn.
 
 Xem [DATA_DICTIONARY.md](DATA_DICTIONARY.md) để tra từng cột, kiểu, NULL, giá trị mặc định và generated expression. SQL migration là nguồn chuẩn cho CHECK/FK/index. Việc đáp ứng quy tắc nghiệp vụ cần cả schema và transaction backend mô tả ở trên.
+
+## 7. Cộng tác và tài liệu — RULE v2.0
+
+Work V4 bổ sung project_storage_usage, stored_files, project_resources, comment_attachments, comment_mentions; mở rộng task_comments bằng phản hồi một cấp, ảnh, người xóa và chống tạo lặp. Notification V4 cho phép email cho người được phản hồi/@ với recipient_reasons, giữ unique người nhận/sự kiện. Xem [thiết kế và transaction bắt buộc](COLLABORATION_AND_FILES.md).

@@ -1,0 +1,40 @@
+export type ProjectStatus = 'ACTIVE' | 'ARCHIVED';
+
+export type ProjectRole = 'Owner' | 'Manager' | 'Member';
+
+export interface MyProjectItem {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  role: ProjectRole;
+  dateRange: string;
+  startDate?: string;
+  endDate?: string;
+  progress: number;
+  status: ProjectStatus;
+  updatedAt: string;
+  updatedAtMs: number;
+  imageUrl?: string;
+  iconBgClass: string;
+}
+
+export interface CreateProjectInput {
+  imageUrl?: string;
+  name: string;
+  description: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface ProjectFormData {
+  name: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface ProjectValidationResult {
+  isValid: boolean;
+  errors: Partial<Record<keyof ProjectFormData, string>>;
+}

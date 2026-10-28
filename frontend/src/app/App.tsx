@@ -1,15 +1,39 @@
 import { useCallback } from 'react';
-import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage, VerifyEmailPage, registerAccount, SessionPage, useSession, LogoutButton } from '../features/auth';
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  RegisterPage,
+  WelcomePage,
+  VerifyEmailPage,
+  registerAccount,
+  SessionPage,
+  useSession,
+  LogoutButton,
+} from '../features/auth';
 import { ProfilePage, useAvatarUrl } from '../features/profile';
 import { DashboardPage } from '../features/dashboard';
+import { ProtectedRoute } from './router/ProtectedRoute';
+import {
+  MyProjectsPage,
+  MyInvitationsPage,
+  ProjectDetailPage,
+  useProjects,
+  findProject,
+} from '../features/projects';
+import {
+  MyTasksPage,
+  useTasks,
+  addTask,
+  selectProjectTasks,
+  summarizeTasks,
+} from '../features/tasks';
 import { TimerPill } from '../features/time-tracking';
-import { usePreviewTimer } from '../features/time-tracking/mocks/usePreviewTimer';
 import { createPreviewTimer } from '../features/time-tracking/mocks/createPreviewTimer';
+import { usePreviewTimer } from '../features/time-tracking/mocks/usePreviewTimer';
 import { AppLayout } from './layouts/AppLayout';
 import { appPreview } from './mocks/appPreview';
 import { RouteNoticePage } from './pages/RouteNoticePage';
 import ServiceStatusPage from './pages/ServiceStatusPage';
-import { ProtectedRoute } from './router/ProtectedRoute';
 import { navigateTo, replaceTo } from './router/location';
 import { resolveRoute, safeReturnTo } from './router/routes';
 import { useClientNavigation } from './router/useClientNavigation';
