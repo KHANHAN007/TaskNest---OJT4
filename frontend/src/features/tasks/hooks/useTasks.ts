@@ -18,9 +18,13 @@ export function addTask(task: Task) {
   const nextNumber =
     Math.max(
       0,
-      ...tasks.map((item) => Number(item.code.replace(/^TSK-/, '')) || 0),
+      ...tasks.map((item) => Number(item.code.replace(/^[A-Z]+-/, '')) || 0),
     ) + 1;
-  tasks = [{ ...task, code: `TSK-${nextNumber}` }, ...tasks];
+  tasks = [{ ...task, code: `MAC-${nextNumber}` }, ...tasks];
+  listeners.forEach((listener) => listener());
+}
+export function updateTaskStatus(taskId: string, newStatus: Task['status']) {
+  tasks = tasks.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t));
   listeners.forEach((listener) => listener());
 }
 export function useTasks() {

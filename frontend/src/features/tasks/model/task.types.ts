@@ -1,4 +1,10 @@
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE' | 'BLOCKED';
+export type TaskStatus =
+  | 'TODO'
+  | 'IN_PROGRESS'
+  | 'REVIEW'
+  | 'DONE'
+  | 'BLOCKED'
+  | 'CANCELLED';
 
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
@@ -23,6 +29,10 @@ export interface Task {
   estimatedHours: number;
   spentHours?: number;
   createdAt: string;
+  riskBadge?: string;
+  riskType?: 'warning' | 'danger' | 'info';
+  deadlineStatus?: string;
+  commentsCount?: number;
 }
 
 export interface MyTaskItem {
