@@ -95,6 +95,22 @@ services:
       DB_NAME: tasknest_identity
       DB_USERNAME: tasknest_identity
       DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Run setup-local.py}
+      TASKNEST_PROXY_KEY: ${TASKNEST_PROXY_KEY:?Run setup-auth-secrets.py}
+      IDENTITY_JWT_PRIVATE_KEY_BASE64: ${IDENTITY_JWT_PRIVATE_KEY_BASE64:?Run setup-auth-secrets.py}
+      IDENTITY_OUTBOX_KEY_BASE64: ${IDENTITY_OUTBOX_KEY_BASE64:?Run setup-auth-secrets.py}
+      IDENTITY_OUTBOX_KEY_ID: ${IDENTITY_OUTBOX_KEY_ID:?Run setup-auth-secrets.py}
+      IDENTITY_ALLOWED_ORIGINS: ${IDENTITY_ALLOWED_ORIGINS:-http://localhost:3000}
+      IDENTITY_COOKIE_SECURE: ${IDENTITY_COOKIE_SECURE:-true}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      AUTH_MAIL_ADDRESS_ATTEMPTS: ${AUTH_MAIL_ADDRESS_ATTEMPTS:-10}
+      AUTH_MAIL_GLOBAL_ATTEMPTS: ${AUTH_MAIL_GLOBAL_ATTEMPTS:-200}
+      AUTH_MAIL_WINDOW_SECONDS: ${AUTH_MAIL_WINDOW_SECONDS:-3600}
+      AUTH_LOGIN_ACCOUNT_ATTEMPTS: ${AUTH_LOGIN_ACCOUNT_ATTEMPTS:-10}
+      AUTH_LOGIN_ADDRESS_ATTEMPTS: ${AUTH_LOGIN_ADDRESS_ATTEMPTS:-100}
+      AUTH_LOGIN_WINDOW_SECONDS: ${AUTH_LOGIN_WINDOW_SECONDS:-900}
+      AUTH_REFRESH_SESSION_ATTEMPTS: ${AUTH_REFRESH_SESSION_ATTEMPTS:-30}
+      AUTH_REFRESH_ADDRESS_ATTEMPTS: ${AUTH_REFRESH_ADDRESS_ATTEMPTS:-100}
+      AUTH_REFRESH_WINDOW_SECONDS: ${AUTH_REFRESH_WINDOW_SECONDS:-60}
     depends_on: *business-deps
     healthcheck:
       test: [CMD, curl, -fsS, http://localhost:9081/actuator/health/readiness]
@@ -127,6 +143,13 @@ services:
       DB_NAME: tasknest_notification
       DB_USERNAME: tasknest_notification
       DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Run setup-local.py}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM_EMAIL: ${MAIL_FROM_EMAIL:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-TaskNest}
+      PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:-http://localhost:3000}
+      IDENTITY_OUTBOX_KEY_BASE64: ${IDENTITY_OUTBOX_KEY_BASE64:?Run setup-auth-secrets.py}
+      IDENTITY_OUTBOX_KEY_ID: ${IDENTITY_OUTBOX_KEY_ID:?Run setup-auth-secrets.py}
     depends_on: *business-deps
     healthcheck:
       test: [CMD, curl, -fsS, http://localhost:9083/actuator/health/readiness]
@@ -139,6 +162,7 @@ services:
     build: {context: ../.., dockerfile: platform/api-gateway/Dockerfile}
     environment:
       <<: *client-env
+      TASKNEST_PROXY_KEY: ${TASKNEST_PROXY_KEY:?Run setup-auth-secrets.py}
       MANAGEMENT_PORT: 9080
     depends_on:
       config-server: {condition: service_healthy}
@@ -153,6 +177,8 @@ services:
       retries: 18
       start_period: 30s
   frontend:
+    environment:
+      TASKNEST_PROXY_KEY: ${TASKNEST_PROXY_KEY:?Run setup-auth-secrets.py}
     build: {context: ../.., dockerfile: frontend/Dockerfile}
     restart: unless-stopped
     networks: [backend]

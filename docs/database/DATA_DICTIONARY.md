@@ -21,7 +21,7 @@ Migration: [V2__create_domain_schema.sql](../../services/identity-service/src/ma
 
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
-| `id` | `BIGINT` | Không | AUTO_INCREMENT |
+| `id` | `CHAR(36)` | Không | UUID v4 do backend sinh |
 | `full_name` | `VARCHAR(100)` | Không | — |
 | `email` | `VARCHAR(255)` | Không | — |
 | `password_hash` | `VARCHAR(255)` | Không | — |
@@ -41,7 +41,7 @@ Migration: [V2__create_domain_schema.sql](../../services/identity-service/src/ma
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
 | `id` | `CHAR(36)` | Không | — |
-| `user_id` | `BIGINT` | Không | — |
+| `user_id` | `CHAR(36)` | Không | — |
 | `device_label` | `VARCHAR(255)` | Có | — |
 | `user_agent` | `TEXT` | Có | — |
 | `created_at` | `DATETIME(6)` | Không | — |
@@ -72,14 +72,15 @@ Migration: [V2__create_domain_schema.sql](../../services/identity-service/src/ma
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
-| `user_id` | `BIGINT` | Không | — |
+| `user_id` | `CHAR(36)` | Không | — |
+| `issue_source` | `VARCHAR(16)` | Không | OTHER (V3; REGISTER/RESEND/OTHER) |
 | `purpose` | `VARCHAR(24)` | Không | — |
 | `token_hash` | `BINARY(32)` | Không | — |
 | `created_at` | `DATETIME(6)` | Không | — |
 | `expires_at` | `DATETIME(6)` | Không | — |
 | `used_at` | `DATETIME(6)` | Có | — |
 | `revoked_at` | `DATETIME(6)` | Có | — |
-| `active_user_id` | `BIGINT` | Có | GENERATED (CASE WHEN used_at IS NULL AND revoked_at IS NULL THEN user_id ELSE NULL END) STORED |
+| `active_user_id` | `CHAR(36)` | Có | GENERATED (CASE WHEN used_at IS NULL AND revoked_at IS NULL THEN user_id ELSE NULL END) STORED |
 
 ### auth_rate_limit_buckets
 
@@ -148,8 +149,8 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
-| `owner_user_id` | `BIGINT` | Không | — |
-| `manager_user_id` | `BIGINT` | Có | — |
+| `owner_user_id` | `CHAR(36)` | Không | — |
+| `manager_user_id` | `CHAR(36)` | Có | — |
 | `name` | `VARCHAR(100)` | Không | — |
 | `description` | `VARCHAR(500)` | Không | — |
 | `avatar_storage_key` | `VARCHAR(500)` | Có | — |
@@ -159,7 +160,7 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | `ends_on` | `DATE` | Không | — |
 | `status` | `VARCHAR(12)` | Không | 'ACTIVE' |
 | `archived_at` | `DATETIME(6)` | Có | — |
-| `archived_by` | `BIGINT` | Có | — |
+| `archived_by` | `CHAR(36)` | Có | — |
 | `version` | `BIGINT` | Không | 0 |
 | `created_at` | `DATETIME(6)` | Không | CURRENT_TIMESTAMP(6) |
 | `updated_at` | `DATETIME(6)` | Không | CURRENT_TIMESTAMP(6) |
@@ -172,13 +173,13 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
 | `project_id` | `BIGINT` | Không | — |
-| `user_id` | `BIGINT` | Không | — |
+| `user_id` | `CHAR(36)` | Không | — |
 | `specialty` | `VARCHAR(100)` | Có | — |
 | `status` | `VARCHAR(10)` | Không | 'ACTIVE' |
 | `joined_at` | `DATETIME(6)` | Không | — |
-| `added_by` | `BIGINT` | Không | — |
+| `added_by` | `CHAR(36)` | Không | — |
 | `removed_at` | `DATETIME(6)` | Có | — |
-| `removed_by` | `BIGINT` | Có | — |
+| `removed_by` | `CHAR(36)` | Có | — |
 
 ### project_invitation_links
 
@@ -190,7 +191,7 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | `project_id` | `BIGINT` | Không | — |
 | `public_code` | `CHAR(64)` | Không | — |
 | `status` | `VARCHAR(10)` | Không | 'ACTIVE' |
-| `created_by` | `BIGINT` | Không | — |
+| `created_by` | `CHAR(36)` | Không | — |
 | `created_at` | `DATETIME(6)` | Không | — |
 | `revoked_at` | `DATETIME(6)` | Có | — |
 | `revocation_reason` | `VARCHAR(100)` | Có | — |
@@ -204,14 +205,14 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 |---|---|---|---|
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
 | `project_id` | `BIGINT` | Không | — |
-| `invitee_user_id` | `BIGINT` | Không | — |
-| `invited_by` | `BIGINT` | Không | — |
+| `invitee_user_id` | `CHAR(36)` | Không | — |
+| `invited_by` | `CHAR(36)` | Không | — |
 | `status` | `VARCHAR(12)` | Không | 'PENDING' |
 | `created_at` | `DATETIME(6)` | Không | — |
 | `expires_at` | `DATETIME(6)` | Không | — |
 | `resolved_at` | `DATETIME(6)` | Có | — |
-| `resolved_by` | `BIGINT` | Có | — |
-| `pending_invitee_id` | `BIGINT` | Có | GENERATED (CASE WHEN status = 'PENDING' THEN invitee_user_id ELSE NULL END) STORED |
+| `resolved_by` | `CHAR(36)` | Có | — |
+| `pending_invitee_id` | `CHAR(36)` | Có | GENERATED (CASE WHEN status = 'PENDING' THEN invitee_user_id ELSE NULL END) STORED |
 
 ### project_join_requests
 
@@ -221,15 +222,15 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 |---|---|---|---|
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
 | `project_id` | `BIGINT` | Không | — |
-| `user_id` | `BIGINT` | Không | — |
+| `user_id` | `CHAR(36)` | Không | — |
 | `invitation_link_id` | `BIGINT` | Không | — |
 | `reason` | `VARCHAR(500)` | Có | — |
 | `status` | `VARCHAR(12)` | Không | 'PENDING' |
 | `created_at` | `DATETIME(6)` | Không | — |
 | `resolved_at` | `DATETIME(6)` | Có | — |
-| `resolved_by` | `BIGINT` | Có | — |
+| `resolved_by` | `CHAR(36)` | Có | — |
 | `close_reason` | `VARCHAR(100)` | Có | — |
-| `pending_user_id` | `BIGINT` | Có | GENERATED (CASE WHEN status = 'PENDING' THEN user_id ELSE NULL END) STORED |
+| `pending_user_id` | `CHAR(36)` | Có | GENERATED (CASE WHEN status = 'PENDING' THEN user_id ELSE NULL END) STORED |
 
 ### tasks
 
@@ -242,8 +243,8 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | `name` | `VARCHAR(100)` | Không | — |
 | `normalized_name` | `VARCHAR(100)` | Có | GENERATED (TRIM(name)) STORED |
 | `description` | `TEXT` | Có | — |
-| `assignee_user_id` | `BIGINT` | Không | — |
-| `created_by` | `BIGINT` | Không | — |
+| `assignee_user_id` | `CHAR(36)` | Không | — |
+| `created_by` | `CHAR(36)` | Không | — |
 | `priority` | `VARCHAR(8)` | Không | 'MEDIUM' |
 | `status` | `VARCHAR(16)` | Không | 'TODO' |
 | `starts_on` | `DATE` | Không | — |
@@ -270,13 +271,13 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | `project_id` | `BIGINT` | Không | — |
 | `task_id` | `BIGINT` | Không | — |
 | `submission_no` | `INT` | Không | — |
-| `submitted_by` | `BIGINT` | Không | — |
-| `assignee_user_id` | `BIGINT` | Không | — |
+| `submitted_by` | `CHAR(36)` | Không | — |
+| `assignee_user_id` | `CHAR(36)` | Không | — |
 | `result_note` | `TEXT` | Không | — |
 | `deadline_on_snapshot` | `DATE` | Không | — |
 | `submitted_at` | `DATETIME(6)` | Không | — |
 | `decision` | `VARCHAR(10)` | Không | 'PENDING' |
-| `reviewed_by` | `BIGINT` | Có | — |
+| `reviewed_by` | `CHAR(36)` | Có | — |
 | `reviewed_at` | `DATETIME(6)` | Có | — |
 | `rejection_reason` | `TEXT` | Có | — |
 | `pending_task_id` | `BIGINT` | Có | GENERATED (CASE WHEN decision = 'PENDING' THEN task_id ELSE NULL END) STORED |
@@ -287,7 +288,7 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
-| `user_id` | `BIGINT` | Không | — |
+| `user_id` | `CHAR(36)` | Không | — |
 
 ### time_entries
 
@@ -298,18 +299,18 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
 | `project_id` | `BIGINT` | Không | — |
 | `task_id` | `BIGINT` | Không | — |
-| `user_id` | `BIGINT` | Không | — |
+| `user_id` | `CHAR(36)` | Không | — |
 | `source` | `VARCHAR(8)` | Không | — |
 | `started_at` | `DATETIME(6)` | Không | — |
 | `ended_at` | `DATETIME(6)` | Có | — |
 | `manual_reason` | `TEXT` | Có | — |
-| `created_by` | `BIGINT` | Không | — |
-| `updated_by` | `BIGINT` | Không | — |
+| `created_by` | `CHAR(36)` | Không | — |
+| `updated_by` | `CHAR(36)` | Không | — |
 | `created_at` | `DATETIME(6)` | Không | CURRENT_TIMESTAMP(6) |
 | `updated_at` | `DATETIME(6)` | Không | CURRENT_TIMESTAMP(6) |
 | `version` | `BIGINT` | Không | 0 |
 | `duration_microseconds` | `BIGINT` | Có | GENERATED (TIMESTAMPDIFF(MICROSECOND, started_at, ended_at)) STORED |
-| `running_user_id` | `BIGINT` | Có | GENERATED (CASE WHEN ended_at IS NULL THEN user_id ELSE NULL END) STORED |
+| `running_user_id` | `CHAR(36)` | Có | GENERATED (CASE WHEN ended_at IS NULL THEN user_id ELSE NULL END) STORED |
 
 ### time_entry_revisions
 
@@ -319,7 +320,7 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 |---|---|---|---|
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
 | `time_entry_id` | `BIGINT` | Không | — |
-| `revised_by` | `BIGINT` | Không | — |
+| `revised_by` | `CHAR(36)` | Không | — |
 | `before_started_at` | `DATETIME(6)` | Không | — |
 | `before_ended_at` | `DATETIME(6)` | Có | — |
 | `after_started_at` | `DATETIME(6)` | Không | — |
@@ -336,7 +337,7 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
 | `project_id` | `BIGINT` | Không | — |
 | `task_id` | `BIGINT` | Không | — |
-| `author_user_id` | `BIGINT` | Không | — |
+| `author_user_id` | `CHAR(36)` | Không | — |
 | `body` | `TEXT` | Có | — |
 | `created_at` | `DATETIME(6)` | Không | CURRENT_TIMESTAMP(6) |
 | `edited_at` | `DATETIME(6)` | Có | — |
@@ -352,7 +353,7 @@ Migration: [V2__create_domain_schema.sql](../../services/work-service/src/main/r
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
 | `project_id` | `BIGINT` | Không | — |
 | `task_id` | `BIGINT` | Có | — |
-| `actor_user_id` | `BIGINT` | Có | — |
+| `actor_user_id` | `CHAR(36)` | Có | — |
 | `action` | `VARCHAR(100)` | Không | — |
 | `entity_type` | `VARCHAR(60)` | Không | — |
 | `entity_id` | `VARCHAR(64)` | Không | — |
@@ -432,7 +433,7 @@ Migration: [V2__create_domain_schema.sql](../../services/notification-service/sr
 
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
-| `user_id` | `BIGINT` | Không | — |
+| `user_id` | `CHAR(36)` | Không | — |
 | `email` | `VARCHAR(255)` | Không | — |
 | `full_name` | `VARCHAR(100)` | Không | — |
 | `is_email_verified` | `BOOLEAN` | Không | — |
@@ -446,10 +447,10 @@ Migration: [V2__create_domain_schema.sql](../../services/notification-service/sr
 | Cột | Kiểu SQL | NULL | Mặc định / sinh tự động |
 |---|---|---|---|
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
-| `recipient_user_id` | `BIGINT` | Không | — |
+| `recipient_user_id` | `CHAR(36)` | Không | — |
 | `event_id` | `CHAR(36)` | Không | — |
 | `event_type` | `VARCHAR(120)` | Không | — |
-| `actor_user_id` | `BIGINT` | Có | — |
+| `actor_user_id` | `CHAR(36)` | Có | — |
 | `project_id` | `BIGINT` | Có | — |
 | `task_id` | `BIGINT` | Có | — |
 | `resource_type` | `VARCHAR(60)` | Không | — |
@@ -467,7 +468,7 @@ Migration: [V2__create_domain_schema.sql](../../services/notification-service/sr
 |---|---|---|---|
 | `id` | `BIGINT` | Không | AUTO_INCREMENT |
 | `event_id` | `CHAR(36)` | Không | — |
-| `recipient_user_id` | `BIGINT` | Không | — |
+| `recipient_user_id` | `CHAR(36)` | Không | — |
 | `recipient_email` | `VARCHAR(255)` | Không | — |
 | `event_type` | `VARCHAR(120)` | Không | — |
 | `purpose` | `VARCHAR(24)` | Không | — |
@@ -555,3 +556,11 @@ Migration: [V2__create_domain_schema.sql](../../services/notification-service/sr
 | `event_id` | `CHAR(36)` | Không | — |
 | `event_type` | `VARCHAR(120)` | Không | — |
 | `processed_at` | `DATETIME(6)` | Không | CURRENT_TIMESTAMP(6) |
+
+## Hồ sơ cá nhân (Identity V5)
+
+- `users.job_title`: VARCHAR(100), mặc định chuỗi rỗng; chức danh tùy chọn.
+- `users.bio`: VARCHAR(500), mặc định chuỗi rỗng; giới thiệu tùy chọn.
+- `users.version`: khóa phiên bản hiện có, được kiểm tra khi cập nhật hồ sơ.
+- `user_avatars`: khóa chính/khóa ngoại `user_id` trỏ `users.id`; `image_data` MEDIUMBLOB chứa PNG đã chuẩn hóa, giới hạn 5 MB. Thông tin khóa ảnh, MIME và dung lượng tiếp tục nằm ở users.
+- Lưu ảnh trong MySQL giúp bản triển khai sinh viên dùng chung transaction/sao lưu, không cần dịch vụ lưu trữ mới. Cần tính dung lượng ảnh vào kế hoạch backup. API chỉ trả ảnh của người dùng hiện tại.

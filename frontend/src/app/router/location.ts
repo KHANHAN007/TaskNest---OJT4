@@ -14,8 +14,14 @@ export function getPathname() {
 }
 
 // Internal navigation keeps the app shell and preview timer mounted.
-export function navigateTo(path: string | URL) {
-  window.history.pushState(null, '', path);
+export function navigateTo(path: string | URL, state: Record<string, unknown> | null = null) {
+  window.history.pushState(state, '', path);
+  window.dispatchEvent(new Event('popstate'));
+  window.scrollTo(0, 0);
+}
+
+export function replaceTo(path: string, state: Record<string, unknown> | null = null) {
+  window.history.replaceState(state, '', path);
   window.dispatchEvent(new Event('popstate'));
   window.scrollTo(0, 0);
 }

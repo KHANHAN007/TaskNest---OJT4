@@ -7,10 +7,17 @@ type AppLayoutProps = {
   title?: string;
   data: ShellData;
   timer?: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
 };
 
-export function AppLayout({ title, data, timer, children }: AppLayoutProps) {
+export function AppLayout({
+  title,
+  data,
+  timer,
+  actions,
+  children,
+}: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
@@ -29,6 +36,7 @@ export function AppLayout({ title, data, timer, children }: AppLayoutProps) {
           user={data.user}
           unreadCount={data.unreadCount}
           timer={timer}
+          actions={actions}
           menuOpen={sidebarOpen}
           onMenuClick={() => setSidebarOpen(true)}
         />

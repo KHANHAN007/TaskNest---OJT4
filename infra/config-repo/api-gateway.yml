@@ -13,7 +13,7 @@ spring:
             - id: identity-api
               uri: lb://identity-service
               predicates:
-                - Path=/api/identity/**
+                - Path=/api/identity/**,/api/v1/auth/**,/.well-known/**
             - id: work-api
               uri: lb://work-service
               predicates:

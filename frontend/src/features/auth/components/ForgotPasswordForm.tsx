@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../shared/ui/Button';
+import { normalizeForgotPasswordEmail, validateForgotPasswordEmail } from '../model/forgot-password.validation';
 import { TextField } from '../../../shared/ui/TextField';
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState('');
+  const [error, setError] = useState<string>();
   const [previewed, setPreviewed] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // UI preview only. The real API must return the same message for all emails.
-    setEmail((current) => current.trim());
-    setPreviewed(true);
+    const normalized = normalizeForgotPasswordEmail(email);
+    const validationError = validateForgotPasswordEmail(normalized);
+    setEmail(normalized); setError(validationError);
+    setPreviewed(!validationError);
   }
 
   return (
@@ -24,8 +28,10 @@ export function ForgotPasswordForm() {
         spellCheck={false}
         placeholder="ban@example.com"
         required
+        maxLength={255}
+        error={error}
         value={email}
-        onChange={(event) => { setEmail(event.target.value); setPreviewed(false); }}
+        onChange={(event) => { setEmail(event.target.value); setPreviewed(false); setError(undefined); }}
       />
       <p className="text-sm leading-6 text-muted">Nếu email đã được đăng ký, bạn sẽ nhận được hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra cả thư mục thư rác.</p>
       <div role="status" aria-live="polite" aria-atomic="true">

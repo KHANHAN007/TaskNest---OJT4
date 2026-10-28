@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { getPathname, subscribeToLocation } from './location';
+import { subscribeToLocation } from './location';
 
 export function usePathname() {
-  return useSyncExternalStore(subscribeToLocation, getPathname);
+  const location = useSyncExternalStore(subscribeToLocation, () => window.location.pathname + window.location.search);
+  return location.split('?')[0];
 }

@@ -48,3 +48,27 @@ resilience4j:
         minimum-number-of-calls: 5
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s
+
+tasknest:
+  identity:
+    jwt:
+      private-key-base64: ${IDENTITY_JWT_PRIVATE_KEY_BASE64}
+    outbox:
+      key-base64: ${IDENTITY_OUTBOX_KEY_BASE64}
+      key-id: ${IDENTITY_OUTBOX_KEY_ID}
+    allowed-origins: ${IDENTITY_ALLOWED_ORIGINS:http://localhost:3000}
+    cookie:
+      secure: ${IDENTITY_COOKIE_SECURE:true}
+    rate-limit:
+      mail-address-attempts: ${AUTH_MAIL_ADDRESS_ATTEMPTS:10}
+      mail-global-attempts: ${AUTH_MAIL_GLOBAL_ATTEMPTS:200}
+      mail-window-seconds: ${AUTH_MAIL_WINDOW_SECONDS:3600}
+      login-account-attempts: ${AUTH_LOGIN_ACCOUNT_ATTEMPTS:10}
+      login-address-attempts: ${AUTH_LOGIN_ADDRESS_ATTEMPTS:100}
+      login-window-seconds: ${AUTH_LOGIN_WINDOW_SECONDS:900}
+      refresh-session-attempts: ${AUTH_REFRESH_SESSION_ATTEMPTS:30}
+      refresh-address-attempts: ${AUTH_REFRESH_ADDRESS_ATTEMPTS:100}
+      refresh-window-seconds: ${AUTH_REFRESH_WINDOW_SECONDS:60}
+
+# Relay runs only after mail delivery is explicitly enabled.
+tasknest.mail.enabled: ${MAIL_ENABLED:false}
