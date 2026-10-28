@@ -17,7 +17,8 @@ import {
   MyProjectsPage,
   MyInvitationsPage,
   ProjectDetailPage,
-  useProjects,
+  useProjectCollection,
+  loadProjects,
   findProject,
 } from '../features/projects';
 import {
@@ -104,7 +105,8 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
     sessionUser?.hasAvatar,
     sessionUser?.version,
   );
-  const projects = useProjects();
+  const collection = useProjectCollection(sessionUser?.id);
+  const projects = collection.projects;
   const tasks = useTasks();
   const { timer, stopTimer } = usePreviewTimer(createPreviewTimer);
   const progressByProject = Object.fromEntries(
@@ -127,6 +129,9 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
     });
   const shell = {
     ...appPreview.shell,
+    recentProjects: projects.filter(project => project.status === 'ACTIVE').slice(0, 5).map(project => ({
+      id: project.id, name: project.name, initial: project.code, tone: 'accent' as const,
+    })),
     myTaskCount: personalTasks.length,
     user: sessionUser
       ? {
@@ -149,7 +154,13 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
   const project = projectMatch
     ? findProject(projects, projectMatch[1])
     : undefined;
-  const content =
+  const projectRoute = Boolean(projectMatch) || pathname === '/my-projects' || pathname === '/projects';
+  const content = projectRoute && collection.status !== 'ready' ? (
+    <div role="status" className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">
+      {collection.status === 'error' ? collection.error : 'Đang tải dự án...'}
+      {collection.status === 'error' && <button className="ml-3 text-accent" onClick={() => { if (sessionUser) void loadProjects(sessionUser.id); }}>Thử lại</button>}
+    </div>
+  ) :
     route.kind === 'profile' ? (
       <ProfilePage />
     ) : projectMatch ? (
@@ -192,8 +203,7 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
     >
       {route.kind !== 'profile' && (
         <p className="mb-6 rounded-xl border border-line bg-panel/50 px-4 py-3 text-xs leading-5 text-muted">
-          Bản xem trước giao diện · Dữ liệu mẫu được giữ khi chuyển trang và đặt
-          lại khi tải lại trình duyệt.
+          Dự án được lưu trên hệ thống. Các màn hình công việc, lời mời và thống kê hiện còn sử dụng dữ liệu mẫu.
         </p>
       )}
       {content}

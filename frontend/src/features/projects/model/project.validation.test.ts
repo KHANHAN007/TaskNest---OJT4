@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { generateProjectCode, validateProjectForm } from './project.validation';
-
+import {
+  canEditProject,
+  formatProjectDateRange,
+  generateProjectCode,
+  validateProjectForm,
+} from './project.validation';
 describe('validateProjectForm', () => {
   it('rejects short or empty name', () => {
     const result = validateProjectForm({
@@ -69,5 +73,19 @@ describe('generateProjectCode', () => {
 
   it('generates two letters for single-word name', () => {
     expect(generateProjectCode('Growth')).toBe('GR');
+  });
+});
+
+describe('canEditProject & updateProjectDetails (Owner/Manager only)', () => {
+  it('allows only Owner and Manager of ACTIVE projects to edit details', () => {
+    expect(canEditProject({ role: 'Owner', status: 'ACTIVE' })).toBe(true);
+    expect(canEditProject({ role: 'Manager', status: 'ACTIVE' })).toBe(true);
+    expect(canEditProject({ role: 'Member', status: 'ACTIVE' })).toBe(false);
+    expect(canEditProject({ role: 'Owner', status: 'ARCHIVED' })).toBe(false);
+    expect(canEditProject({ role: 'Manager', status: 'ARCHIVED' })).toBe(false);
+  });
+
+  it('formats schedule dates', () => {
+    expect(formatProjectDateRange('2026-05-15', '2026-08-20')).toBe('15 thg 5, 2026 – 20 thg 8, 2026');
   });
 });

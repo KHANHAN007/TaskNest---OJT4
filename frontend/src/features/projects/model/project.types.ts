@@ -15,6 +15,7 @@ export interface MyProjectItem {
   status: ProjectStatus;
   updatedAt: string;
   updatedAtMs: number;
+  version?: number;
   imageUrl?: string;
   iconBgClass: string;
 }
@@ -25,6 +26,15 @@ export interface CreateProjectInput {
   description: string;
   startDate?: string;
   endDate?: string;
+}
+
+export interface UpdateProjectInput {
+  id: string;
+  name: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  version: number;
 }
 
 export interface ProjectFormData {

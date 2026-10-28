@@ -2,7 +2,7 @@ export type LayoutUser = { name: string; initials: string; specialty: string; av
 export type RecentProject = {
   id: string;
   name: string;
-  members: number;
+  members?: number;
   initial: string;
   tone: 'accent' | 'danger' | 'success' | 'warning' | 'review';
 };
