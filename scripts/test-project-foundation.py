@@ -20,6 +20,15 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = '00000000-0000-4000-8000-000000000001'
 OTHER = '00000000-0000-4000-8000-000000000002'
+MEMBER = '00000000-0000-4000-8000-000000000003'
+OUTSIDER = '00000000-0000-4000-8000-000000000004'
+TOKENS = {
+    'Bearer valid-owner': (OWNER, True),
+    'Bearer valid-other': (OTHER, True),
+    'Bearer valid-member': (MEMBER, True),
+    'Bearer valid-outsider': (OUTSIDER, True),
+    'Bearer unverified': (OWNER, False),
+}
 
 
 def command(args, **kwargs):
@@ -52,11 +61,11 @@ class IdentityStub(http.server.BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(body).encode())
             return
         token = self.headers.get('Authorization', '')
-        status = 200 if token in ('Bearer valid-owner', 'Bearer valid-other', 'Bearer unverified') else 401
+        status = 200 if token in TOKENS else 401
         if token == 'Bearer outage':
             status = 503
-        body = {'success': status == 200, 'data': {'id': OTHER if token == 'Bearer valid-other' else OWNER,
-                                                   'emailVerified': token != 'Bearer unverified'}}
+        user_id, verified = TOKENS.get(token, (OWNER, False))
+        body = {'success': status == 200, 'data': {'id': user_id, 'emailVerified': verified}}
         self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.end_headers()
@@ -199,8 +208,74 @@ def main():
             assert sql("SELECT COUNT(*) FROM activity_logs WHERE action='PROJECT_CREATED';") == '3'
             sql('DROP TRIGGER reject_test_membership;')
             assert sql('SELECT COUNT(*) FROM projects p LEFT JOIN project_memberships m ON m.project_id=p.id AND m.user_id=p.owner_user_id AND m.status=\'ACTIVE\' WHERE m.user_id IS NULL;') == '0'
+
+            # Verify project detail, current role resolution, outsider isolation, search/filter/sort and pagination (10/20/50).
+            p1_id = created['id']
+            detail_owner = request(gateway, 'valid-owner', path=f'/api/work/projects/{p1_id}')
+            assert detail_owner[0] == 200 and detail_owner[1]['data']['id'] == p1_id and detail_owner[1]['data']['role'] == 'OWNER', detail_owner
+
+            # Outsider (OTHER is not a member of p1 yet) and OUTSIDER cannot view p1 detail.
+            assert request(gateway, 'valid-other', path=f'/api/work/projects/{p1_id}')[0] == 404
+            assert request(gateway, 'valid-outsider', path=f'/api/work/projects/{p1_id}')[0] == 404
+            assert request(gateway, 'valid-owner', path='/api/work/projects/999999')[0] == 404
+
+            # Add OTHER as MANAGER and MEMBER as MEMBER on p1; also add a PENDING invitation for OUTSIDER.
+            sql(f"""
+                UPDATE projects SET manager_user_id='{OTHER}' WHERE id={p1_id};
+                INSERT INTO project_memberships(project_id,user_id,status,joined_at,added_by)
+                VALUES ({p1_id},'{OTHER}','ACTIVE',UTC_TIMESTAMP(6),'{OWNER}'),
+                       ({p1_id},'{MEMBER}','ACTIVE',UTC_TIMESTAMP(6),'{OWNER}');
+                INSERT INTO project_invitations(project_id,invitee_user_id,invited_by,status,created_at,expires_at)
+                VALUES ({p1_id},'{OUTSIDER}','{OWNER}','PENDING',UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 7 DAY));
+            """)
+            assert request(gateway, 'valid-other', path=f'/api/work/projects/{p1_id}')[1]['data']['role'] == 'MANAGER'
+            assert request(gateway, 'valid-member', path=f'/api/work/projects/{p1_id}')[1]['data']['role'] == 'MEMBER'
+            # Pending invitee is still an outsider until accepting (GEN-03).
+            assert request(gateway, 'valid-outsider', path=f'/api/work/projects/{p1_id}')[0] == 404
+            assert request(gateway, 'valid-outsider', path='/api/work/projects')[1]['data']['totalElements'] == 0
+
+            # Archive p3 ('Concurrent unique project') for status filtering checks.
+            sql(f"UPDATE projects SET status='ARCHIVED', archived_at=UTC_TIMESTAMP(6), archived_by='{OWNER}' WHERE name='Concurrent unique project';")
+
+            # List for OTHER: participates in 2 projects (OWNER of p2 'TaskNest integration', MANAGER of p1 'TaskNest integration').
+            other_all = request(gateway, 'valid-other', path='/api/work/projects')
+            assert other_all[0] == 200 and other_all[1]['data']['size'] == 20 and other_all[1]['data']['totalElements'] == 2, other_all
+            other_as_manager = request(gateway, 'valid-other', path='/api/work/projects?role=MANAGER')
+            assert other_as_manager[0] == 200 and other_as_manager[1]['data']['totalElements'] == 1
+            assert other_as_manager[1]['data']['content'][0]['id'] == p1_id and other_as_manager[1]['data']['content'][0]['role'] == 'MANAGER'
+            other_as_owner = request(gateway, 'valid-other', path='/api/work/projects?role=OWNER')
+            assert other_as_owner[0] == 200 and other_as_owner[1]['data']['totalElements'] == 1
+            assert other_as_owner[1]['data']['content'][0]['role'] == 'OWNER'
+
+            # List for OWNER: filter by status, search q, sort, and page sizes 10/20/50.
+            owner_active = request(gateway, 'valid-owner', path='/api/work/projects?status=ACTIVE')
+            assert owner_active[0] == 200 and owner_active[1]['data']['totalElements'] == 1
+            owner_archived = request(gateway, 'valid-owner', path='/api/work/projects?status=ARCHIVED')
+            assert owner_archived[0] == 200 and owner_archived[1]['data']['totalElements'] == 1
+            assert owner_archived[1]['data']['content'][0]['status'] == 'ARCHIVED'
+
+            owner_search = request(gateway, 'valid-owner', path='/api/work/projects?q=concurrent')
+            assert owner_search[0] == 200 and owner_search[1]['data']['totalElements'] == 1
+            assert owner_search[1]['data']['content'][0]['name'] == 'Concurrent unique project'
+            assert request(gateway, 'valid-owner', path='/api/work/projects?q=%25')[1]['data']['totalElements'] == 0
+
+            owner_name_asc = request(gateway, 'valid-owner', path='/api/work/projects?sort=NAME_ASC&size=10')
+            assert [p['name'] for p in owner_name_asc[1]['data']['content']] == ['Concurrent unique project', 'TaskNest integration']
+            owner_name_desc = request(gateway, 'valid-owner', path='/api/work/projects?sort=NAME_DESC&size=50')
+            assert [p['name'] for p in owner_name_desc[1]['data']['content']] == ['TaskNest integration', 'Concurrent unique project']
+
+            # Invalid pagination size (e.g. 15) or negative page is rejected with 400.
+            assert request(gateway, 'valid-owner', path='/api/work/projects?size=15')[0] == 400
+            assert request(gateway, 'valid-owner', path='/api/work/projects?page=-1')[0] == 400
+
+            # Removed member immediately loses list and detail visibility (MEM-03, GEN-03).
+            sql(f"UPDATE project_memberships SET status='REMOVED', removed_at=UTC_TIMESTAMP(6), removed_by='{OWNER}' WHERE project_id={p1_id} AND user_id='{MEMBER}';")
+            assert request(gateway, 'valid-member', path=f'/api/work/projects/{p1_id}')[0] == 404
+            assert request(gateway, 'valid-member', path='/api/work/projects')[1]['data']['totalElements'] == 0
+
             print('PASS: direct Eureka registration and qualified load-balanced Identity lookup.')
             print('PASS: Gateway + Work authentication boundary, validation, owner assignment, case-insensitive uniqueness, concurrent creation and transaction rollback.')
+            print('PASS: Project list, status/role filtering, name search, 10/20/50 pagination, project detail with current role, and outsider/removed-member isolation.')
             print('Identity was a local contract stub; no live database or email service was used.')
         finally:
             for process in reversed(processes):

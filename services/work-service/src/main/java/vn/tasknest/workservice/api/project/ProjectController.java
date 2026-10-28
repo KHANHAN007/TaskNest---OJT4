@@ -2,21 +2,63 @@ package vn.tasknest.workservice.api.project;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import vn.tasknest.workservice.api.ApiDataResponse;
+import vn.tasknest.workservice.api.PageResponse;
 import vn.tasknest.workservice.api.WorkResponse;
 import vn.tasknest.workservice.application.project.CreateProjectService;
+import vn.tasknest.workservice.application.project.ProjectQueryService;
 import vn.tasknest.workservice.application.security.WorkActor;
 
-@RestController @RequestMapping("/api/work/projects")
+@RestController
+@RequestMapping("/api/work/projects")
 public class ProjectController {
     private final CreateProjectService creation;
-    public ProjectController(CreateProjectService creation) { this.creation = creation; }
+    private final ProjectQueryService queries;
+
+    public ProjectController(CreateProjectService creation, ProjectQueryService queries) {
+        this.creation = creation;
+        this.queries = queries;
+    }
+
     @PostMapping
     public ResponseEntity<WorkResponse<ProjectResponse>> create(@AuthenticationPrincipal WorkActor actor,
             @Valid @RequestBody CreateProjectRequest request) {
         ProjectResponse result = creation.create(actor, request);
-        return ResponseEntity.created(URI.create("/api/work/projects/" + result.id())).body(WorkResponse.created(result));
+        return ResponseEntity.created(URI.create("/api/work/projects/" + result.id()))
+                .body(WorkResponse.created(result));
+    }
+
+    @GetMapping
+
+    public ResponseEntity<ApiDataResponse<PageResponse<ProjectResponse>>> list(
+            @AuthenticationPrincipal WorkActor actor,
+            @Valid @ModelAttribute ProjectListQuery query) {
+        PageResponse<ProjectResponse> result = queries.list(actor, query);
+        return ResponseEntity.ok(ApiDataResponse.<PageResponse<ProjectResponse>>builder()
+                .success(true)
+                .message("Lấy danh sách dự án thành công.")
+                .data(result)
+                .errors(null)
+                .httpStatus(HttpStatus.OK)
+                .build());
+    }
+
+    @GetMapping("/{projectId}")
+
+    public ResponseEntity<ApiDataResponse<ProjectResponse>> getDetail(
+            @AuthenticationPrincipal WorkActor actor,
+            @PathVariable Long projectId) {
+        ProjectResponse result = queries.getDetail(actor, projectId);
+        return ResponseEntity.ok(ApiDataResponse.<ProjectResponse>builder()
+                .success(true)
+                .message("Lấy thông tin dự án thành công.")
+                .data(result)
+                .errors(null)
+                .httpStatus(HttpStatus.OK)
+                .build());
     }
 }
