@@ -99,7 +99,7 @@ function SidebarContent({ pathname, mobile = false, onClose, myTaskCount, hasPen
                 >
                   <NavIcon>{item.icon}</NavIcon>
                   <span className="flex-1 truncate">{item.label}</span>
-                  {item.badge !== undefined && (
+                  {item.badge !== undefined && myTaskCount !== undefined && (
                     <span className="min-w-5 rounded-md bg-field px-1.5 text-center text-[11px] font-semibold text-muted">{myTaskCount}</span>
                   )}
                   {item.dot && hasPendingInvitations && <span aria-label="Có mục mới" className="size-1.5 rounded-full bg-accent" />}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useWorkspace } from '../../workspace';
 import {
   CreateTaskModal,
   TaskTable,
@@ -15,9 +16,8 @@ import { ProjectAvatar } from '../components/ProjectAvatar';
 interface Props {
   project: MyProjectItem;
   tasks: Task[];
-  onCreateTask: (task: Task) => void;
 }
-export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
+export function ProjectDetailPage({ project, tasks }: Props) {
   const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'settings'>(
     'overview',
   );
@@ -34,9 +34,10 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
       setToastMessage((current) => (current === msg ? null : current));
     }, 3200);
   };
-  const members = [
-    ...new Map(tasks.map((task) => [task.assignee.id, task.assignee])).values(),
-  ];
+  const members =
+    useWorkspace().data?.members.filter(
+      (member) => member.projectId === project.id,
+    ) ?? [];
   const archived = project.status === 'ARCHIVED';
   const openTasks = (status?: TaskStatus) => {
     setFilter(status);
@@ -135,10 +136,9 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
         />
       ) : tab === 'members' ? (
         <section className="rounded-2xl border border-line bg-surface p-6">
-          <h2 className="font-semibold">Người phụ trách nhiệm vụ</h2>
+          <h2 className="font-semibold">Thành viên dự án</h2>
           <p className="mt-1 text-sm text-muted">
-            Danh sách trong bản xem trước được tổng hợp từ các nhiệm vụ đã phân
-            công.
+            Các thành viên đang tham gia và vai trò hiện tại trong dự án.
           </p>
           <div className="mt-5 divide-y divide-line">
             {members.length ? (
@@ -155,7 +155,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
               ))
             ) : (
               <p className="py-8 text-center text-sm text-muted">
-                Chưa có nhiệm vụ được phân công.
+                Chưa có thành viên để hiển thị.
               </p>
             )}
           </div>
@@ -224,7 +224,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
         projectId={project.id}
         role={project.role}
         onClose={() => setModalOpen(false)}
-        onCreated={onCreateTask}
+        onCreated={() => showToast('Đã tạo nhiệm vụ thành công.')}
       />
     </div>
   );

@@ -33,7 +33,7 @@ public class VerificationMailWorker {
     private final String keyId, senderEmail, senderName, publicOrigin;
     private final String worker=UUID.randomUUID().toString();
 
-    public VerificationMailWorker(JdbcTemplate jdbc, TransactionTemplate tx, RestClient brevo,
+    public VerificationMailWorker(JdbcTemplate jdbc, TransactionTemplate tx, @org.springframework.beans.factory.annotation.Qualifier("brevoClient") RestClient brevo,
         @Value("${tasknest.mail.key-base64}") String encodedKey, @Value("${tasknest.mail.key-id}") String keyId,
         @Value("${tasknest.mail.from-email}") String email, @Value("${tasknest.mail.from-name:TaskNest}") String name,
         @Value("${tasknest.mail.public-origin}") String origin) {

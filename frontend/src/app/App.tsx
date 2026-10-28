@@ -11,7 +11,7 @@ import {
   LogoutButton,
 } from '../features/auth';
 import { ProfilePage, useAvatarUrl } from '../features/profile';
-import { DashboardPage } from '../features/dashboard';
+import { DashboardPage, buildDashboard } from '../features/dashboard';
 import { ProtectedRoute } from './router/ProtectedRoute';
 import {
   MyProjectsPage,
@@ -23,16 +23,20 @@ import {
 } from '../features/projects';
 import {
   MyTasksPage,
+  NewTaskPage,
+  TaskDetailPage,
   useTasks,
-  addTask,
   selectProjectTasks,
   summarizeTasks,
 } from '../features/tasks';
-import { TimerPill } from '../features/time-tracking';
-import { createPreviewTimer } from '../features/time-tracking/mocks/createPreviewTimer';
-import { usePreviewTimer } from '../features/time-tracking/mocks/usePreviewTimer';
+import {
+  TimerPill,
+  useServerTimer,
+  MyTimePage,
+} from '../features/time-tracking';
+import { WorkspaceProvider, useWorkspace } from '../features/workspace';
+import { useInbox, NotificationsPage } from '../features/notifications';
 import { AppLayout } from './layouts/AppLayout';
-import { appPreview } from './mocks/appPreview';
 import { RouteNoticePage } from './pages/RouteNoticePage';
 import ServiceStatusPage from './pages/ServiceStatusPage';
 import { navigateTo, replaceTo } from './router/location';
@@ -89,13 +93,24 @@ export default function App() {
       ) : route.kind === 'session' ? (
         <SessionPage />
       ) : (
-        <WorkspacePreview pathname={pathname} />
+        <Workspace pathname={pathname} />
       )}
     </ProtectedRoute>
   );
 }
 
-function WorkspacePreview({ pathname }: { pathname: string }) {
+function Workspace({ pathname }: { pathname: string }) {
+  const session = useSession();
+  return (
+    <WorkspaceProvider
+      userId={session.status === 'authenticated' ? session.user.id : undefined}
+    >
+      <WorkspaceContent pathname={pathname} />
+    </WorkspaceProvider>
+  );
+}
+
+function WorkspaceContent({ pathname }: { pathname: string }) {
   const route = resolveRoute(pathname);
   const session = useSession();
   const sessionUser =
@@ -108,7 +123,9 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
   const collection = useProjectCollection(sessionUser?.id);
   const projects = collection.projects;
   const tasks = useTasks();
-  const { timer, stopTimer } = usePreviewTimer(createPreviewTimer);
+  const workspace = useWorkspace();
+  const { timer, now, error: timerError, stopTimer } = useServerTimer();
+  const inbox = useInbox(sessionUser?.id);
   const progressByProject = Object.fromEntries(
     projects.map((project) => [
       project.id,
@@ -128,14 +145,22 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
       };
     });
   const shell = {
-    ...appPreview.shell,
-    recentProjects: projects.filter(project => project.status === 'ACTIVE').slice(0, 5).map(project => ({
-      id: project.id, name: project.name, initial: project.code, tone: 'accent' as const,
-    })),
-    myTaskCount: personalTasks.length,
+    unreadCount: inbox.data?.unreadCount,
+    hasPendingInvitations:
+      workspace.data?.invitations.some((item) => item.status === 'PENDING') ??
+      false,
+    recentProjects: projects
+      .filter((project) => project.status === 'ACTIVE')
+      .slice(0, 5)
+      .map((project) => ({
+        id: project.id,
+        name: project.name,
+        initial: project.code,
+        tone: 'accent' as const,
+      })),
+    myTaskCount: workspace.data ? personalTasks.length : undefined,
     user: sessionUser
       ? {
-          ...appPreview.shell.user,
           name: sessionUser.fullName,
           initials: sessionUser.fullName
             .trim()
@@ -147,29 +172,77 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
           specialty: sessionUser.jobTitle || sessionUser.email,
           avatarUrl,
         }
-      : appPreview.shell.user,
+      : { name: '', initials: '', specialty: '' },
   };
 
   const projectMatch = pathname.match(/^\/projects\/([^/]+)$/);
   const project = projectMatch
     ? findProject(projects, projectMatch[1])
     : undefined;
-  const projectRoute = Boolean(projectMatch) || pathname === '/my-projects' || pathname === '/projects';
-  const content = projectRoute && collection.status !== 'ready' ? (
-    <div role="status" className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">
-      {collection.status === 'error' ? collection.error : 'Đang tải dự án...'}
-      {collection.status === 'error' && <button className="ml-3 text-accent" onClick={() => { if (sessionUser) void loadProjects(sessionUser.id); }}>Thử lại</button>}
-    </div>
-  ) :
-    route.kind === 'profile' ? (
+  const projectRoute =
+    Boolean(projectMatch) ||
+    pathname === '/my-projects' ||
+    pathname === '/projects';
+  const content =
+    (projectRoute ||
+      (route.kind !== 'profile' && pathname !== '/notifications')) &&
+    collection.status !== 'ready' ? (
+      <div
+        role="status"
+        className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"
+      >
+        {collection.status === 'error' ? collection.error : 'Đang tải dự án...'}
+        {collection.status === 'error' && (
+          <button
+            className="ml-3 text-accent"
+            onClick={() => {
+              if (sessionUser) void loadProjects(sessionUser.id);
+            }}
+          >
+            Thử lại
+          </button>
+        )}
+      </div>
+    ) : route.kind === 'profile' ? (
       <ProfilePage />
+    ) : pathname === '/notifications' ? (
+      <NotificationsPage inbox={inbox} />
+    ) : workspace.loading || (!workspace.data && workspace.error) ? (
+      <div
+        role="status"
+        className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"
+      >
+        {workspace.error ?? 'Đang tải dữ liệu...'}
+        {workspace.error && (
+          <button
+            className="ml-3 text-accent"
+            onClick={() => {
+              void workspace.refresh();
+            }}
+          >
+            Thử lại
+          </button>
+        )}
+      </div>
+    ) : pathname === '/my-time' ? (
+      <MyTimePage now={now} />
+    ) : pathname === '/tasks/new' ? (
+      <NewTaskPage />
+    ) : /^\/tasks\/[^/]+$/.test(pathname) ? (
+      tasks.find((task) => task.id === pathname.split('/')[2]) ? (
+        <TaskDetailPage
+          key={pathname}
+          task={tasks.find((task) => task.id === pathname.split('/')[2])!}
+        />
+      ) : (
+        <RouteNoticePage notFound />
+      )
     ) : projectMatch ? (
       project ? (
         <ProjectDetailPage
           key={project.id}
           project={project}
           tasks={selectProjectTasks(tasks, project.id)}
-          onCreateTask={addTask}
         />
       ) : (
         <RouteNoticePage notFound />
@@ -177,12 +250,18 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
     ) : pathname === '/invitations' || pathname === '/my-invitations' ? (
       <MyInvitationsPage />
     ) : pathname === '/my-tasks' || pathname === '/tasks' ? (
-      <MyTasksPage tasks={personalTasks} />
+      <MyTasksPage tasks={personalTasks} now={now} />
     ) : pathname === '/my-projects' || pathname === '/projects' ? (
       <MyProjectsPage progressByProject={progressByProject} />
     ) : route.kind === 'dashboard' ? (
       <DashboardPage
-        data={appPreview.dashboard}
+        data={buildDashboard(
+          sessionUser?.fullName ?? '',
+          tasks,
+          projects,
+          workspace.data?.members ?? [],
+          now,
+        )}
         timer={timer}
         onStopTimer={stopTimer}
         onCreateTask={() => navigateTo('/tasks/new')}
@@ -201,9 +280,29 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
       title={project?.name ?? 'Không gian cá nhân'}
       timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}
     >
-      {route.kind !== 'profile' && (
-        <p className="mb-6 rounded-xl border border-line bg-panel/50 px-4 py-3 text-xs leading-5 text-muted">
-          Dự án được lưu trên hệ thống. Các màn hình công việc, lời mời và thống kê hiện còn sử dụng dữ liệu mẫu.
+      {timerError && (
+        <p
+          role="alert"
+          className="mb-5 rounded-xl border border-danger p-3 text-sm text-danger"
+        >
+          {timerError}
+        </p>
+      )}
+      {workspace.error && workspace.data && (
+        <p
+          role="alert"
+          className="mb-5 rounded-xl border border-warning p-3 text-sm text-warning"
+        >
+          {workspace.error} Dữ liệu đang hiển thị là lần tải thành công gần
+          nhất.
+          <button
+            className="ml-3 underline"
+            onClick={() => {
+              void workspace.refresh();
+            }}
+          >
+            Thử lại
+          </button>
         </p>
       )}
       {content}
