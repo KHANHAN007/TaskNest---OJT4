@@ -5,19 +5,15 @@ vi.mock('../../auth', () => ({
 }));
 
 import { authenticatedAccessToken } from '../../auth';
-import { setProjects, useProjects } from '../hooks/useProjects';
-import { MY_PROJECTS_MOCK_DATA } from '../mocks/projects.mock';
-import { updateProject } from './project.api';
+import { createProject, listProjects, getProject, updateProject } from './project.api';
 
 describe('updateProject API', () => {
   afterEach(() => {
-    setProjects(MY_PROJECTS_MOCK_DATA);
     vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
-  it('sends PUT /api/work/projects/:id with normalized name, trimmed description, schedule dates, version, and updates store version on success', async () => {
-    setProjects(MY_PROJECTS_MOCK_DATA);
+  it('sends PUT /api/work/projects/:id with normalized name, trimmed description, schedule dates, version, and returns the server version', async () => {
     const updatedProject = {
       id: 2,
       name: 'Website TaskNest v2',
@@ -39,7 +35,7 @@ describe('updateProject API', () => {
       .mockResolvedValueOnce(Response.json({ data: updatedProject }));
     vi.stubGlobal('fetch', fetchMock);
 
-    const result = await updateProject('u-manager', 'p-2', {
+    const result = await updateProject('u-manager', '2', {
       name: '  Website   TaskNest v2  ',
       description:
         '  Thiết kế và phát triển trải nghiệm quản lý công việc mới.  ',
@@ -51,7 +47,7 @@ describe('updateProject API', () => {
     expect(result).toEqual(updatedProject);
     expect(authenticatedAccessToken).toHaveBeenCalledWith('u-manager');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects/p-2');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects/2');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({
       method: 'PUT',
       headers: {
@@ -66,7 +62,6 @@ describe('updateProject API', () => {
       endsOn: '2026-08-30',
       version: 1,
     });
-    expect(useProjects).toBeTypeOf('function');
   });
 
   it('propagates 403/409 errors when Member or stale version or archived project is rejected', async () => {
@@ -95,6 +90,25 @@ describe('updateProject API', () => {
       status: 403,
       message: 'Bạn không có quyền thực hiện thao tác này.',
     });
+  });
+  it('rejects mock IDs before sending an HTTP request', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    for (const id of ['p-2', 'abc', '0', '-1', '1/2']) {
+      await expect(getProject('u-owner', id)).rejects.toThrow('ID dự án');
+      await expect(updateProject('u-owner', id, { name: 'Test', description: 'Mô tả hợp lệ.', startsOn: '2026-10-19', endsOn: '2026-11-15', version: 0 })).rejects.toThrow('ID dự án');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('reads the signed-in user projects and creates using server IDs', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ data: [] }))
+      .mockResolvedValueOnce(Response.json({ data: { id: 42, version: 0 } }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await listProjects('u-owner')).toEqual([]);
+    expect(await createProject('u-owner', { name: ' TaskNest ', description: ' Mô tả dự án hợp lệ ', startDate: '2026-10-19', endDate: '2026-11-15' })).toEqual({ id: 42, version: 0 });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects');
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).not.toHaveProperty('id');
   });
 });
 

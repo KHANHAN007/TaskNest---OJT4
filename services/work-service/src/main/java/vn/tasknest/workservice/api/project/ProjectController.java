@@ -2,6 +2,8 @@ package vn.tasknest.workservice.api.project;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
+import vn.tasknest.workservice.application.project.ReadProjectService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -14,9 +16,19 @@ import vn.tasknest.workservice.application.security.WorkActor;
 public class ProjectController {
     private final CreateProjectService creation;
     private final UpdateProjectService updating;
-    public ProjectController(CreateProjectService creation, UpdateProjectService updating) {
+    private final ReadProjectService reading;
+    public ProjectController(CreateProjectService creation, UpdateProjectService updating, ReadProjectService reading) {
+        this.reading = reading;
         this.creation = creation;
         this.updating = updating;
+    }
+    @GetMapping
+    public WorkResponse<List<ProjectResponse>> list(@AuthenticationPrincipal WorkActor actor) {
+        return WorkResponse.read(reading.list(actor));
+    }
+    @GetMapping("/{projectId}")
+    public WorkResponse<ProjectResponse> get(@AuthenticationPrincipal WorkActor actor, @PathVariable Long projectId) {
+        return WorkResponse.read(reading.get(actor, projectId));
     }
     @PostMapping
     public ResponseEntity<WorkResponse<ProjectResponse>> create(@AuthenticationPrincipal WorkActor actor,

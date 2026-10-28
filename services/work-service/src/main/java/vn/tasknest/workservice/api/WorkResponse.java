@@ -2,6 +2,9 @@ package vn.tasknest.workservice.api;
 
 import org.springframework.http.HttpStatus;
 public record WorkResponse<T>(boolean success, String message, T data, Object errors, String code, HttpStatus httpStatus) {
+    public static <T> WorkResponse<T> read(T data) {
+        return new WorkResponse<>(true, "Tải dự án thành công.", data, null, "PROJECT_READ", HttpStatus.OK);
+    }
     public static <T> WorkResponse<T> created(T data) {
         return new WorkResponse<>(true, "Tạo dự án thành công.", data, null, "PROJECT_CREATED", HttpStatus.CREATED);
     }

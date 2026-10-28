@@ -96,12 +96,12 @@ def main():
         return command(['docker', 'exec', '-i', container, 'sh', '-c',
                         'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B tasknest_work'], input=query)
 
-    def request(port, token='valid-owner', body=None, path='/api/work/projects'):
+    def request(port, token='valid-owner', body=None, path='/api/work/projects', method=None):
         headers = {'Content-Type': 'application/json'}
         if token is not None:
             headers['Authorization'] = 'Bearer ' + token
         req = urllib.request.Request(f'http://127.0.0.1:{port}' + path,
-                                     data=json.dumps(body).encode() if body is not None else None, headers=headers)
+                                     data=json.dumps(body).encode() if body is not None else None, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=15) as result:
                 return result.status, json.loads(result.read() or b'{}')
@@ -185,6 +185,22 @@ def main():
             assert sql('SELECT COUNT(*) FROM project_memberships WHERE user_id=\'' + OWNER + '\';') == '1'
             assert request(gateway, body=payload('tasknest integration'))[0] == 409
             assert request(gateway, 'valid-other', payload('TaskNest integration'))[0] == 201
+            project_path = '/api/work/projects/' + str(created['id'])
+            for port in (work, gateway):
+                listed = request(port)
+                assert listed[0] == 200 and [item['id'] for item in listed[1]['data']] == [created['id']], listed
+                assert request(port, path=project_path)[1]['data']['version'] == 0
+                assert request(port, 'valid-other', path=project_path)[0] == 404
+                assert request(port, None)[0] == 401
+            updated = request(gateway, body={**payload('Updated project'), 'version': 0}, path=project_path, method='PUT')
+            assert updated[0] == 200 and updated[1]['data']['version'] == 1, updated
+            assert request(gateway, path=project_path)[1]['data']['name'] == 'Updated project'
+            assert request(gateway, body={**payload('Stale write'), 'version': 0}, path=project_path, method='PUT')[0] == 409
+            # A removed owner must disappear from list and cannot read by guessing its ID.
+            sql("UPDATE project_memberships SET status='REMOVED', removed_at=UTC_TIMESTAMP(6), removed_by=user_id WHERE project_id=" + str(created['id']))
+            assert request(gateway)[1]['data'] == []
+            assert request(gateway, path=project_path)[0] == 404
+            sql("UPDATE project_memberships SET status='ACTIVE', removed_at=NULL, removed_by=NULL WHERE project_id=" + str(created['id']))
             assert request(gateway, body={**payload('Invalid dates'), 'endsOn': '2026-10-18'})[0] == 400
             assert request(gateway, body={**payload('Missing dates'), 'startsOn': None})[0] == 400
             assert request(gateway, body=payload('  '))[0] == 400
@@ -200,6 +216,7 @@ def main():
             sql('DROP TRIGGER reject_test_membership;')
             assert sql('SELECT COUNT(*) FROM projects p LEFT JOIN project_memberships m ON m.project_id=p.id AND m.user_id=p.owner_user_id AND m.status=\'ACTIVE\' WHERE m.user_id IS NULL;') == '0'
             print('PASS: direct Eureka registration and qualified load-balanced Identity lookup.')
+            print('PASS: scoped list/detail, removed membership exclusion, saved version persistence and stale update rejection.')
             print('PASS: Gateway + Work authentication boundary, validation, owner assignment, case-insensitive uniqueness, concurrent creation and transaction rollback.')
             print('Identity was a local contract stub; no live database or email service was used.')
         finally:

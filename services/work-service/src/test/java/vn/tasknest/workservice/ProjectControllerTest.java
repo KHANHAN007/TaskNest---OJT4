@@ -29,6 +29,7 @@ class ProjectControllerTest {
     @MockitoBean IdentitySessionVerifier verifier;
     @MockitoBean CreateProjectService creation;
     @MockitoBean UpdateProjectService updating;
+    @MockitoBean vn.tasknest.workservice.application.project.ReadProjectService reading;
     @BeforeEach void session() { when(verifier.verify("test-token")).thenReturn(new WorkActor(USER, true)); }
     @Test void createsWithSessionPrincipalAndTrimmedInputWithoutCsrfCookie() throws Exception {
         when(creation.create(any(), any())).thenReturn(new ProjectResponse(7L,"TaskNest","Mô tả dự án TaskNest",USER,null,
@@ -97,4 +98,24 @@ class ProjectControllerTest {
             .andExpect(status().isBadRequest());
         verifyNoInteractions(updating);
     }
+    @Test void listsOnlyProjectsResolvedForAuthenticatedActor() throws Exception {
+        when(reading.list(any())).thenReturn(java.util.List.of());
+        mvc.perform(get("/api/work/projects").header("Authorization", "Bearer test-token"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data").isArray());
+        verify(reading).list(new WorkActor(USER, true));
+    }
+    @Test void readEndpointsRejectGuestsAndNonNumericIds() throws Exception {
+        mvc.perform(get("/api/work/projects")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/work/projects/7")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/work/projects/p-2").header("Authorization", "Bearer test-token"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(reading);
+    }
+    @Test void detailReadPreservesNotFoundForOutsider() throws Exception {
+        when(reading.get(any(), eq(7L))).thenThrow(new WorkException(org.springframework.http.HttpStatus.NOT_FOUND,
+            "PROJECT_NOT_FOUND", "Không tìm thấy dự án hoặc không có quyền truy cập."));
+        mvc.perform(get("/api/work/projects/7").header("Authorization", "Bearer test-token"))
+            .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PROJECT_NOT_FOUND"));
+    }
+
 }

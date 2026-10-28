@@ -5,13 +5,6 @@ import {
   generateProjectCode,
   validateProjectForm,
 } from './project.validation';
-import {
-  setProjects,
-  updateProjectDetails,
-  useProjects,
-} from '../hooks/useProjects';
-import { MY_PROJECTS_MOCK_DATA } from '../mocks/projects.mock';
-
 describe('validateProjectForm', () => {
   it('rejects short or empty name', () => {
     const result = validateProjectForm({
@@ -92,43 +85,7 @@ describe('canEditProject & updateProjectDetails (Owner/Manager only)', () => {
     expect(canEditProject({ role: 'Manager', status: 'ARCHIVED' })).toBe(false);
   });
 
-  it('updates name, code, description, version, and formatted dateRange for Manager/Owner and rejects stale or missing version', () => {
-    setProjects(MY_PROJECTS_MOCK_DATA);
-    const rejectedForStaleVersion = updateProjectDetails({
-      id: 'p-2', // Role: Manager, Status: ACTIVE, version: 1
-      name: 'Brand Identity 2026',
-      description: 'Cập nhật bộ nhận diện thương hiệu mới toàn diện.',
-      startDate: '2026-05-15',
-      endDate: '2026-08-20',
-      version: 99,
-    });
-    expect(rejectedForStaleVersion).toBe(false);
-
-    const updated = updateProjectDetails(
-      {
-        id: 'p-2', // Role: Manager, Status: ACTIVE, version: 1
-        name: '  Brand   Identity 2026 ',
-        description: '  Cập nhật bộ nhận diện thương hiệu mới toàn diện. ',
-        startDate: '2026-05-15',
-        endDate: '2026-08-20',
-        version: 1,
-      },
-      2,
-    );
-
-    expect(updated).toBe(true);
-    const rejectedForMember = updateProjectDetails({
-      id: 'p-1', // Role: Member, Status: ACTIVE, version: 1
-      name: 'Thử sửa bởi Member',
-      description: 'Mô tả hợp lệ trên 10 ký tự.',
-      startDate: '2026-06-03',
-      endDate: '2026-08-30',
-      version: 1,
-    });
-    expect(rejectedForMember).toBe(false);
-    expect(formatProjectDateRange('2026-05-15', '2026-08-20')).toBe(
-      '15 thg 5, 2026 – 20 thg 8, 2026',
-    );
-    expect(useProjects).toBeTypeOf('function');
+  it('formats schedule dates', () => {
+    expect(formatProjectDateRange('2026-05-15', '2026-08-20')).toBe('15 thg 5, 2026 – 20 thg 8, 2026');
   });
 });
