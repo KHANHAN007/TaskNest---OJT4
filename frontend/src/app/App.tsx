@@ -27,7 +27,7 @@ import {
   selectProjectTasks,
   summarizeTasks,
 } from '../features/tasks';
-import { TimerPill } from '../features/time-tracking';
+import { TimerPill, MyTimePage, formatDuration } from '../features/time-tracking';
 import { createPreviewTimer } from '../features/time-tracking/mocks/createPreviewTimer';
 import { usePreviewTimer } from '../features/time-tracking/mocks/usePreviewTimer';
 import { AppLayout } from './layouts/AppLayout';
@@ -162,6 +162,13 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
       <MyTasksPage tasks={personalTasks} />
     ) : pathname === '/my-projects' || pathname === '/projects' ? (
       <MyProjectsPage progressByProject={progressByProject} />
+    ) : pathname === '/my-time' || pathname === '/time' ? (
+      <MyTimePage
+        activeTimerDuration={
+          timer ? formatDuration(timer.elapsedSeconds) : '01:42:18'
+        }
+        onStopActiveTimer={stopTimer}
+      />
     ) : route.kind === 'dashboard' ? (
       <DashboardPage
         data={appPreview.dashboard}
