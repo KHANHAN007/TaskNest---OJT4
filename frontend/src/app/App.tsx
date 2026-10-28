@@ -41,33 +41,162 @@ import { usePathname } from './router/usePathname';
 
 export default function App() {
   const pathname = usePathname();
-  const finishVerification = useCallback(() => replaceTo('/login', { emailVerified: true }), []);
   useClientNavigation();
   const route = resolveRoute(pathname);
+  const finishVerification = useCallback(
+    () => replaceTo('/login', { emailVerified: true }),
+    [],
+  );
   if (route.kind === 'welcome') return <WelcomePage />;
-  if (route.kind === 'services') return <ProtectedRoute pathname={pathname}><ServiceStatusPage /></ProtectedRoute>;
-  if (route.kind === 'register') return <RegisterPage register={registerAccount} onRegistered={(email) => navigateTo('/verify-email', { verificationEmail: email })} />;
-  if (route.kind === 'verify-email') return <VerifyEmailPage key={window.location.search} onVerified={finishVerification} />;
-  if (route.kind === 'login') return <LoginPage emailVerified={window.history.state?.emailVerified === true} onVerificationRequired={(email) => navigateTo('/verify-email', { verificationEmail: email })} onSuccess={() => replaceTo(safeReturnTo(new URLSearchParams(window.location.search).get('returnTo')))} />;
+  if (route.kind === 'register')
+    return (
+      <RegisterPage
+        register={registerAccount}
+        onRegistered={(email) =>
+          navigateTo('/verify-email', { verificationEmail: email })
+        }
+      />
+    );
+  if (route.kind === 'verify-email')
+    return (
+      <VerifyEmailPage
+        key={window.location.search}
+        onVerified={finishVerification}
+      />
+    );
+  if (route.kind === 'login')
+    return (
+      <LoginPage
+        emailVerified={window.history.state?.emailVerified === true}
+        onVerificationRequired={(email) =>
+          navigateTo('/verify-email', { verificationEmail: email })
+        }
+        onSuccess={() =>
+          replaceTo(
+            safeReturnTo(
+              new URLSearchParams(window.location.search).get('returnTo'),
+            ),
+          )
+        }
+      />
+    );
   if (route.kind === 'forgot-password') return <ForgotPasswordPage />;
-  return <ProtectedRoute pathname={pathname}>
-    {route.kind === 'session' ? <SessionPage /> : <WorkspacePreview pathname={pathname} />}
-  </ProtectedRoute>;
+  return (
+    <ProtectedRoute pathname={pathname}>
+      {route.kind === 'services' ? (
+        <ServiceStatusPage />
+      ) : route.kind === 'session' ? (
+        <SessionPage />
+      ) : (
+        <WorkspacePreview pathname={pathname} />
+      )}
+    </ProtectedRoute>
+  );
 }
 
 function WorkspacePreview({ pathname }: { pathname: string }) {
   const route = resolveRoute(pathname);
   const session = useSession();
-  const sessionUser = session.status === 'authenticated' ? session.user : undefined;
-  const avatarUrl = useAvatarUrl(sessionUser?.id, sessionUser?.hasAvatar, sessionUser?.version);
-  const shell = sessionUser ? { ...appPreview.shell, user: { ...appPreview.shell.user, name: sessionUser.fullName, initials: sessionUser.fullName.split(/\s+/).map((part) => part[0]).slice(-2).join('').toUpperCase(), specialty: sessionUser.email, avatarUrl } } : appPreview.shell;
+  const sessionUser =
+    session.status === 'authenticated' ? session.user : undefined;
+  const avatarUrl = useAvatarUrl(
+    sessionUser?.id,
+    sessionUser?.hasAvatar,
+    sessionUser?.version,
+  );
+  const projects = useProjects();
+  const tasks = useTasks();
   const { timer, stopTimer } = usePreviewTimer(createPreviewTimer);
+  const progressByProject = Object.fromEntries(
+    projects.map((project) => [
+      project.id,
+      summarizeTasks(selectProjectTasks(tasks, project.id)).progress,
+    ]),
+  );
+  const personalTasks = tasks
+    .filter((task) => task.assignee.isCurrentUser)
+    .map((task) => {
+      const project = projects.find((item) => item.id === task.projectId);
+      return {
+        ...task,
+        projectName: project?.name ?? 'Dự án',
+        projectCode: project?.code ?? 'PR',
+        projectTone: 'bg-tint text-accent',
+        deadline: task.deadline ?? 'Chưa đặt hạn',
+      };
+    });
+  const shell = {
+    ...appPreview.shell,
+    myTaskCount: personalTasks.length,
+    user: sessionUser
+      ? {
+          ...appPreview.shell.user,
+          name: sessionUser.fullName,
+          initials: sessionUser.fullName
+            .trim()
+            .split(/\s+/)
+            .map((part) => part[0])
+            .slice(-2)
+            .join('')
+            .toUpperCase(),
+          specialty: sessionUser.jobTitle || sessionUser.email,
+          avatarUrl,
+        }
+      : appPreview.shell.user,
+  };
+
+  const projectMatch = pathname.match(/^\/projects\/([^/]+)$/);
+  const project = projectMatch
+    ? findProject(projects, projectMatch[1])
+    : undefined;
+  const content =
+    route.kind === 'profile' ? (
+      <ProfilePage />
+    ) : projectMatch ? (
+      project ? (
+        <ProjectDetailPage
+          key={project.id}
+          project={project}
+          tasks={selectProjectTasks(tasks, project.id)}
+          onCreateTask={addTask}
+        />
+      ) : (
+        <RouteNoticePage notFound />
+      )
+    ) : pathname === '/invitations' || pathname === '/my-invitations' ? (
+      <MyInvitationsPage />
+    ) : pathname === '/my-tasks' || pathname === '/tasks' ? (
+      <MyTasksPage tasks={personalTasks} />
+    ) : pathname === '/my-projects' || pathname === '/projects' ? (
+      <MyProjectsPage progressByProject={progressByProject} />
+    ) : route.kind === 'dashboard' ? (
+      <DashboardPage
+        data={appPreview.dashboard}
+        timer={timer}
+        onStopTimer={stopTimer}
+        onCreateTask={() => navigateTo('/tasks/new')}
+      />
+    ) : (
+      <RouteNoticePage
+        title={route.kind === 'placeholder' ? route.title : undefined}
+        notFound={route.kind === 'not-found'}
+      />
+    );
+
   return (
-    <AppLayout data={shell} actions={route.kind === 'profile' ? undefined : <LogoutButton />} timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}>
-      {route.kind !== 'profile' && <p className="mb-5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">Bản xem trước: dữ liệu và thao tác ghi giờ chỉ dùng minh họa; tải lại trang sẽ khôi phục dữ liệu mẫu.</p>}
-      {route.kind === 'profile' ? <ProfilePage /> : route.kind === 'dashboard'
-        ? <DashboardPage data={appPreview.dashboard} timer={timer} onStopTimer={stopTimer} onCreateTask={() => navigateTo('/tasks/new')} />
-        : <RouteNoticePage title={route.kind === 'placeholder' ? route.title : undefined} notFound={route.kind === 'not-found'} />}
+    <AppLayout
+      data={shell}
+      actions={route.kind === 'profile' ? undefined : <LogoutButton />}
+      title={project?.name ?? 'Không gian cá nhân'}
+      timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}
+    >
+      {route.kind !== 'profile' && (
+        <p className="mb-6 rounded-xl border border-line bg-panel/50 px-4 py-3 text-xs leading-5 text-muted">
+          Bản xem trước giao diện · Dữ liệu mẫu được giữ khi chuyển trang và đặt
+          lại khi tải lại trình duyệt.
+        </p>
+      )}
+      {content}
     </AppLayout>
   );
 }
