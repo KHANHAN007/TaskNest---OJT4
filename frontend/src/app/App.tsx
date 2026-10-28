@@ -10,9 +10,9 @@ import {
   useSession,
   LogoutButton,
 } from '../features/auth';
-import { ProfilePage } from '../features/profile';
-import { ProtectedRoute } from './router/ProtectedRoute';
+import { ProfilePage, useAvatarUrl } from '../features/profile';
 import { DashboardPage } from '../features/dashboard';
+import { ProtectedRoute } from './router/ProtectedRoute';
 import {
   MyProjectsPage,
   MyInvitationsPage,
@@ -97,6 +97,13 @@ export default function App() {
 function WorkspacePreview({ pathname }: { pathname: string }) {
   const route = resolveRoute(pathname);
   const session = useSession();
+  const sessionUser =
+    session.status === 'authenticated' ? session.user : undefined;
+  const avatarUrl = useAvatarUrl(
+    sessionUser?.id,
+    sessionUser?.hasAvatar,
+    sessionUser?.version,
+  );
   const projects = useProjects();
   const tasks = useTasks();
   const { timer, stopTimer } = usePreviewTimer(createPreviewTimer);
@@ -121,21 +128,21 @@ function WorkspacePreview({ pathname }: { pathname: string }) {
   const shell = {
     ...appPreview.shell,
     myTaskCount: personalTasks.length,
-    user:
-      session.status === 'authenticated'
-        ? {
-            ...appPreview.shell.user,
-            name: session.user.fullName,
-            initials: session.user.fullName
-              .trim()
-              .split(/\s+/)
-              .map((part) => part[0])
-              .slice(-2)
-              .join('')
-              .toUpperCase(),
-            specialty: session.user.jobTitle || session.user.email,
-          }
-        : appPreview.shell.user,
+    user: sessionUser
+      ? {
+          ...appPreview.shell.user,
+          name: sessionUser.fullName,
+          initials: sessionUser.fullName
+            .trim()
+            .split(/\s+/)
+            .map((part) => part[0])
+            .slice(-2)
+            .join('')
+            .toUpperCase(),
+          specialty: sessionUser.jobTitle || sessionUser.email,
+          avatarUrl,
+        }
+      : appPreview.shell.user,
   };
 
   const projectMatch = pathname.match(/^\/projects\/([^/]+)$/);
