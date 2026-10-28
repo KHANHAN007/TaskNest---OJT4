@@ -12,6 +12,7 @@ export interface MyProjectItem {
   startDate?: string;
   endDate?: string;
   progress: number;
+  taskCount?: number;
   status: ProjectStatus;
   updatedAt: string;
   updatedAtMs: number;

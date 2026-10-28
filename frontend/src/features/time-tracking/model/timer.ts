@@ -6,6 +6,7 @@ export type TimerSession = {
   /** UTC epoch milliseconds; map the server timestamp at the API boundary. */
   startedAt: number;
   estimateSeconds: number;
+  spentSeconds?: number;
 };
 
 export type ActiveTimer = TimerSession & { elapsedSeconds: number };

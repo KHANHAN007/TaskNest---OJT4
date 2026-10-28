@@ -1,0 +1,36 @@
+package vn.tasknest.workservice.infrastructure.identity;
+
+import java.util.*;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.*;
+import org.springframework.web.context.request.*;
+import vn.tasknest.workservice.application.WorkException;
+
+/** Internal service route is not exposed by Gateway. Return display fields only. */
+@Component
+public class IdentityDirectoryClient {
+    private final RestClient client;
+    public IdentityDirectoryClient(@Qualifier("identitySessionRestClient") RestClient client) { this.client = client; }
+    public Map<String, String> names(Set<String> ids) {
+        if (ids.isEmpty()) return Map.of();
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        Map<String, String> names = new HashMap<>();
+        var batch = new ArrayList<>(ids);
+        try {
+            for (int offset = 0; offset < batch.size(); offset += 100) {
+                String values = String.join(",", batch.subList(offset, Math.min(offset + 100, batch.size())));
+                DisplayUser[] result = client.get().uri(uri -> uri.path("/internal/identity/profiles").queryParam("ids", values).build())
+                    .header("Authorization", request.getHeader("Authorization")).retrieve().body(DisplayUser[].class);
+                if (result == null) throw new IllegalStateException();
+                for (DisplayUser user : result) names.put(user.id(), user.fullName());
+            }
+        } catch (RestClientException | IllegalStateException ex) {
+            throw new WorkException(HttpStatus.SERVICE_UNAVAILABLE, "DIRECTORY_UNAVAILABLE", "Không thể tải thông tin thành viên. Vui lòng thử lại.");
+        }
+        return names;
+    }
+    public record DisplayUser(String id, String fullName) {}
+}

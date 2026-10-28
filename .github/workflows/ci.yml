@@ -38,6 +38,8 @@ jobs:
         run: python3 scripts/check-java-dependencies.py
       - name: Auth and mail security regressions on disposable services
         run: python3 scripts/test-auth-mail.py
+      - name: Workspace and notification regressions on isolated databases
+        run: python3 scripts/test-workspace-data.py
       - name: Validate domain schema on isolated MySQL
         run: python3 scripts/test-schema.py --service-startup
       - run: python3 scripts/setup-local.py

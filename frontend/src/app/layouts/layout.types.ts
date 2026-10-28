@@ -1,4 +1,9 @@
-export type LayoutUser = { name: string; initials: string; specialty: string; avatarUrl?: string };
+export type LayoutUser = {
+  name: string;
+  initials: string;
+  specialty: string;
+  avatarUrl?: string;
+};
 export type RecentProject = {
   id: string;
   name: string;
@@ -8,8 +13,8 @@ export type RecentProject = {
 };
 export type ShellData = {
   user: LayoutUser;
-  unreadCount: number;
-  myTaskCount: number;
+  unreadCount?: number;
+  myTaskCount?: number;
   hasPendingInvitations: boolean;
   recentProjects: RecentProject[];
 };

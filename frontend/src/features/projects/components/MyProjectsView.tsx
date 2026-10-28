@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSession } from '../../auth';
+import { useWorkspace } from '../../workspace';
 import { useProjects } from '../hooks/useProjects';
 import { createStoredProject } from '../model/project.store';
 import type {
@@ -9,9 +10,7 @@ import type {
   ProjectStatus,
   UpdateProjectInput,
 } from '../model/project.types';
-import {
-  canEditProject,
-} from '../model/project.validation';
+import { canEditProject } from '../model/project.validation';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { EditProjectModal } from './modals/EditProjectModal';
@@ -23,13 +22,18 @@ export function MyProjectsView({
 }) {
   const session = useSession();
   const storedProjects = useProjects();
+  const workspace = useWorkspace();
   const projects = useMemo(
     () =>
       storedProjects.map((project) => ({
         ...project,
         progress: progressByProject[project.id] ?? 0,
+        taskCount: workspace.data?.tasks.filter(
+          (task) =>
+            task.projectId === project.id && task.status !== 'CANCELLED',
+        ).length,
       })),
-    [storedProjects, progressByProject],
+    [storedProjects, progressByProject, workspace.data],
   );
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>(
@@ -93,7 +97,8 @@ export function MyProjectsView({
   }, [projects, search, statusFilter, roleFilter, sortOrder]);
 
   const handleCreateProject = async (input: CreateProjectInput) => {
-    if (session.status !== 'authenticated') throw new Error('Vui lòng đăng nhập lại.');
+    if (session.status !== 'authenticated')
+      throw new Error('Vui lòng đăng nhập lại.');
     const result = await createStoredProject(session.user.id, input);
     showToast(`Đã tạo dự án "${result.name}" thành công.`);
   };
@@ -317,7 +322,9 @@ export function MyProjectsView({
             Không tìm thấy dự án nào
           </h3>
           <p className="mt-1 text-xs text-muted max-w-sm">
-            {projects.length === 0 ? 'Bạn chưa tham gia dự án nào. Tạo dự án để bắt đầu.' : 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái.'}
+            {projects.length === 0
+              ? 'Bạn chưa tham gia dự án nào. Tạo dự án để bắt đầu.'
+              : 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái.'}
           </p>
           {(search || statusFilter !== 'ALL' || roleFilter !== 'ALL') && (
             <button
