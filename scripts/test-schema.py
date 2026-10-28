@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Validate V1/V2 DDL and invariants on a disposable MySQL 8.4 container only.
+"""Validate the complete Flyway DDL chain and invariants on a disposable MySQL 8.4 container only.
 No project .env, shared volume, application database or third-party Python package.
 Optional --service-startup uses a temporary loopback port and the actual built service JARs.
 """
 from auth_secrets import generate_auth_secrets
 from check_uuid_upgrade import check_uuid_upgrade
+from check_collaboration_schema import check_collaboration_schema
+from export_schema_docs import export_schema_docs
 from auth_integration_checks import AuthChecks, check_v2_upgrade
 import re
 import argparse
@@ -109,9 +111,9 @@ def test_work():
     sql("UPDATE time_entries SET ended_at='2026-10-25' WHERE id=1;", 'work', rejects=3819)
     sql("INSERT INTO time_entries(project_id,task_id,user_id,source,started_at,created_by,updated_by) VALUES (1,1,1,'MANUAL','2026-10-26',1,1);", 'work', rejects=3819)
     sql("INSERT INTO time_entry_revisions(time_entry_id,revised_by,before_started_at,after_started_at,reason,revised_at) VALUES (1,1,'2026-10-26','2026-10-26','','2026-10-27');", 'work', rejects=3819)
-    sql("INSERT INTO task_comments(id,project_id,task_id,author_user_id,body) VALUES (1,1,1,1,'Bình luận');", 'work')
+    sql("INSERT INTO task_comments(id,project_id,task_id,author_user_id,body,creation_request_id,request_hash) VALUES (1,1,1,1,'Bình luận',UUID(),UNHEX(SHA2('comment-1',256)));", 'work')
     sql("UPDATE task_comments SET body=REPEAT('a',2001) WHERE id=1;", 'work', rejects=3819)
-    sql("UPDATE task_comments SET deleted_at='2026-10-27',body=NULL WHERE id=1;", 'work')
+    sql("UPDATE task_comments SET deleted_at='2026-10-27',deleted_by=author_user_id,body=NULL WHERE id=1;", 'work')
     alert = "INSERT INTO task_alerts(project_id,task_id,alert_type,raised_at) VALUES (1,1,'RISK','2026-10-27');"
     sql(alert,'work'); sql(alert,'work',rejects=1062)
     sql("INSERT INTO task_alerts(project_id,task_id,alert_type,submission_id,raised_at) VALUES (1,1,'REVIEW_OVERDUE',2,'2026-11-02');", 'work')
@@ -228,10 +230,27 @@ def verify_service_startup(service, port, password):
         auth_checks.clean_fixtures()
 
 
+
+def test_concurrent_quota():
+    global checks
+    sql('UPDATE project_storage_usage SET used_bytes=0,reserved_bytes=524287999 WHERE project_id=1;', 'work')
+    processes = []
+    for _ in range(2):
+        proc = subprocess.Popen(['docker','exec','-i','-e','MYSQL_PWD',container,'mysql','-uroot',DBS['work']], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc.stdin.write('SELECT SLEEP(0.3); UPDATE project_storage_usage SET reserved_bytes=reserved_bytes+1 WHERE project_id=1;')
+        proc.stdin.close(); proc.stdin = None; processes.append(proc)
+    results = [(proc,proc.communicate(timeout=30)) for proc in processes]
+    assert sorted(proc.returncode for proc,_ in results) == [0,1], results
+    assert any('ERROR 3819 ' in stderr for _,(_,stderr) in results), results
+    checks += 1
+    expect('SELECT reserved_bytes FROM project_storage_usage WHERE project_id=1;',524288000,'work')
+    sql('UPDATE project_storage_usage SET reserved_bytes=0 WHERE project_id=1;', 'work')
+
 def main():
     global container
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--service-startup', action='store_true', help='Migrate using built service JARs, validate restart; needs Java 21 and temporary loopback MySQL port')
+    parser.add_argument('--export-docs', action='store_true', help='After passing checks, regenerate tracked physical schema dictionary and DDL snapshot')
     args = parser.parse_args()
     # Pass generated credentials via environment, never in command arguments or project config.
     env = os.environ.copy()
@@ -273,6 +292,10 @@ def main():
                 sql(migration.read_text(),db)
                 print(f'Applied {service}/{migration.name}',flush=True)
         test_identity(); test_work(); test_notification(); test_common(); test_concurrent_timer()
+        check_collaboration_schema(sql, expect)
+        test_concurrent_quota()
+        if args.export_docs:
+            export_schema_docs(ROOT, sql, container)
         for db in DBS:
             print(f'{DBS[db]}: {sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE();",db)} tables')
         print(f'PASS: {checks} constraint, history, transaction and concurrent-write assertions; MySQL {sql("SELECT VERSION();")}')

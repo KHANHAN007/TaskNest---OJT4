@@ -33,6 +33,8 @@ def check_uuid_upgrade(root, query):
         INSERT INTO project_memberships(project_id,user_id,joined_at,added_by) VALUES (1,6,'2026-10-19',6);
         INSERT INTO tasks(id,project_id,name,assignee_user_id,created_by,starts_on,deadline_on,estimated_seconds)
           VALUES (1,1,'Legacy task',6,6,'2026-10-19','2026-11-01',3600);
+        INSERT INTO task_comments(id,project_id,task_id,author_user_id,body,created_at) VALUES (1,1,1,6,'Legacy comment','2026-10-26');
+        INSERT INTO task_comments(id,project_id,task_id,author_user_id,body,created_at,deleted_at) VALUES (2,1,1,6,NULL,'2026-10-26','2026-10-27');
         INSERT INTO time_entries(project_id,task_id,user_id,source,started_at,created_by,updated_by)
           VALUES (1,1,6,'TIMER','2026-10-26',6,6);
     ''', databases['work'])
@@ -50,6 +52,9 @@ def check_uuid_upgrade(root, query):
             if later.name > migration.name:
                 query(later.read_text(), db)
     expected = legacy_uuid(6)
+    assert query("SELECT body FROM task_comments WHERE id=1;", databases['work']) == 'Legacy comment'
+    assert query("SELECT deleted_by FROM task_comments WHERE id=2;", databases['work']) == expected
+    assert query("SELECT COUNT(*) FROM project_storage_usage WHERE project_id=1;", databases['work']) == '1'
     assert query('SELECT id FROM users;', databases['identity']) == expected
     assert query('SELECT user_id FROM auth_sessions;', databases['identity']) == expected
     assert query('SELECT user_id FROM account_tokens;', databases['identity']) == expected

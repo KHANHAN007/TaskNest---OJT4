@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @Import(SecurityConfiguration.class)
 class StatusSecurityTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    vn.tasknest.workservice.application.security.IdentitySessionVerifier verifier;
     @Autowired MockMvc mvc;
     @Test void exposesOnlyScaffoldStatus() throws Exception {
         mvc.perform(get("/api/work/status"))
