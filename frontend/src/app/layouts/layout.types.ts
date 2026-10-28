@@ -1,4 +1,4 @@
-export type LayoutUser = { name: string; initials: string; specialty: string };
+export type LayoutUser = { name: string; initials: string; specialty: string; avatarUrl?: string };
 export type RecentProject = {
   id: string;
   name: string;

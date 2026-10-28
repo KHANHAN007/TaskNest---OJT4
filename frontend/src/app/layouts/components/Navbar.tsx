@@ -30,7 +30,9 @@ export function Navbar({ title = 'Không gian cá nhân', user, unreadCount, tim
           {unreadCount > 0 && <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-canvas">{unreadCount}</span>}
         </a>
         <a href="/profile" aria-label={`Hồ sơ của ${user.name}`} className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
-          <span className="inline-flex size-8 items-center justify-center rounded-full bg-tint text-[11px] font-bold text-accent">{user.initials}</span>
+          {user.avatarUrl
+            ? <img src={user.avatarUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+            : <span className="inline-flex size-8 items-center justify-center rounded-full bg-tint text-[11px] font-bold text-accent">{user.initials}</span>}
           <span className="hidden text-left leading-tight sm:block"><span className="block text-sm font-semibold">{user.name}</span><span className="block text-[11px] text-muted">{user.specialty}</span></span>
         </a>
       </div>

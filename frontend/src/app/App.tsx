@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage, VerifyEmailPage, registerAccount, SessionPage, useSession, LogoutButton } from '../features/auth';
-import { ProfilePage } from '../features/profile';
+import { ProfilePage, useAvatarUrl } from '../features/profile';
 import { DashboardPage } from '../features/dashboard';
 import { TimerPill } from '../features/time-tracking';
 import { usePreviewTimer } from '../features/time-tracking/mocks/usePreviewTimer';
@@ -34,7 +34,9 @@ export default function App() {
 function WorkspacePreview({ pathname }: { pathname: string }) {
   const route = resolveRoute(pathname);
   const session = useSession();
-  const shell = session.status === 'authenticated' ? { ...appPreview.shell, user: { ...appPreview.shell.user, name: session.user.fullName, initials: session.user.fullName.split(/\s+/).map((part) => part[0]).slice(-2).join('').toUpperCase(), specialty: session.user.email } } : appPreview.shell;
+  const sessionUser = session.status === 'authenticated' ? session.user : undefined;
+  const avatarUrl = useAvatarUrl(sessionUser?.id, sessionUser?.hasAvatar, sessionUser?.version);
+  const shell = sessionUser ? { ...appPreview.shell, user: { ...appPreview.shell.user, name: sessionUser.fullName, initials: sessionUser.fullName.split(/\s+/).map((part) => part[0]).slice(-2).join('').toUpperCase(), specialty: sessionUser.email, avatarUrl } } : appPreview.shell;
   const { timer, stopTimer } = usePreviewTimer(createPreviewTimer);
   return (
     <AppLayout data={shell} actions={route.kind === 'profile' ? undefined : <LogoutButton />} timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}>
