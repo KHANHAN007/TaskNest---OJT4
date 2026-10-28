@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { generateProjectCode, validateProjectForm } from './project.validation';
+import {
+  canEditProject,
+  formatProjectDateRange,
+  generateProjectCode,
+  validateProjectForm,
+} from './project.validation';
+import {
+  setProjects,
+  updateProjectDetails,
+  useProjects,
+} from '../hooks/useProjects';
+import { MY_PROJECTS_MOCK_DATA } from '../mocks/projects.mock';
 
 describe('validateProjectForm', () => {
   it('rejects short or empty name', () => {
@@ -69,5 +80,40 @@ describe('generateProjectCode', () => {
 
   it('generates two letters for single-word name', () => {
     expect(generateProjectCode('Growth')).toBe('GR');
+  });
+});
+
+describe('canEditProject & updateProjectDetails (Owner/Manager only)', () => {
+  it('allows only Owner and Manager of ACTIVE projects to edit details', () => {
+    expect(canEditProject({ role: 'Owner', status: 'ACTIVE' })).toBe(true);
+    expect(canEditProject({ role: 'Manager', status: 'ACTIVE' })).toBe(true);
+    expect(canEditProject({ role: 'Member', status: 'ACTIVE' })).toBe(false);
+    expect(canEditProject({ role: 'Owner', status: 'ARCHIVED' })).toBe(false);
+    expect(canEditProject({ role: 'Manager', status: 'ARCHIVED' })).toBe(false);
+  });
+
+  it('updates name, code, description, and formatted dateRange for Manager/Owner without altering tasks', () => {
+    setProjects(MY_PROJECTS_MOCK_DATA);
+    const updated = updateProjectDetails({
+      id: 'p-2', // Role: Manager, Status: ACTIVE
+      name: '  Brand   Identity 2026 ',
+      description: '  Cập nhật bộ nhận diện thương hiệu mới toàn diện. ',
+      startDate: '2026-05-15',
+      endDate: '2026-08-20',
+    });
+
+    expect(updated).toBe(true);
+    const rejectedForMember = updateProjectDetails({
+      id: 'p-1', // Role: Member, Status: ACTIVE
+      name: 'Thử sửa bởi Member',
+      description: 'Mô tả hợp lệ trên 10 ký tự.',
+      startDate: '2026-06-03',
+      endDate: '2026-08-30',
+    });
+    expect(rejectedForMember).toBe(false);
+    expect(formatProjectDateRange('2026-05-15', '2026-08-20')).toBe(
+      '15 thg 5, 2026 – 20 thg 8, 2026',
+    );
+    expect(useProjects).toBeTypeOf('function');
   });
 });

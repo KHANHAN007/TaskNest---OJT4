@@ -1,7 +1,34 @@
-import type { ProjectFormData, ProjectValidationResult } from './project.types';
+import type {
+  MyProjectItem,
+  ProjectFormData,
+  ProjectValidationResult,
+} from './project.types';
 
 export function normalizeProjectName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
+}
+
+export function canEditProject(
+  project: Pick<MyProjectItem, 'role' | 'status'> | null | undefined,
+): boolean {
+  if (!project) return false;
+  return (
+    project.status === 'ACTIVE' &&
+    (project.role === 'Owner' || project.role === 'Manager')
+  );
+}
+
+export function formatProjectDateRange(start?: string, end?: string): string {
+  if (!start && !end) return 'Linh hoạt';
+  const formatDate = (iso: string) => {
+    const parts = iso.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]} thg ${parseInt(parts[1], 10)}, ${parts[0]}`;
+    }
+    return iso;
+  };
+  if (start && end) return `${formatDate(start)} – ${formatDate(end)}`;
+  return formatDate(start || end || '');
 }
 
 export function validateProjectForm(

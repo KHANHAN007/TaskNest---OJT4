@@ -19,8 +19,17 @@ export type {
   ProjectRole,
   ProjectStatus,
   ProjectValidationResult,
+  UpdateProjectInput,
 } from './model/project.types';
 
 export { ProjectDetailPage } from './pages/ProjectDetailPage';
-export { useProjects } from './hooks/useProjects';
+export { useProjects, updateProjectDetails } from './hooks/useProjects';
 export { findProject } from './model/project.navigation';
+export {
+  canEditProject,
+  formatProjectDateRange,
+  generateProjectCode,
+  normalizeProjectName,
+  validateProjectForm,
+} from './model/project.validation';
+export { updateProject } from './api/project.api';

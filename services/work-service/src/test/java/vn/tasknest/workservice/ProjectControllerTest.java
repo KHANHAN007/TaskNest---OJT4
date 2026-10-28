@@ -11,6 +11,7 @@ import vn.tasknest.workservice.api.*;
 import vn.tasknest.workservice.api.project.*;
 import vn.tasknest.workservice.application.*;
 import vn.tasknest.workservice.application.project.CreateProjectService;
+import vn.tasknest.workservice.application.project.UpdateProjectService;
 import vn.tasknest.workservice.application.security.*;
 import vn.tasknest.workservice.config.SecurityConfiguration;
 import vn.tasknest.workservice.domain.project.*;
@@ -27,6 +28,7 @@ class ProjectControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean IdentitySessionVerifier verifier;
     @MockitoBean CreateProjectService creation;
+    @MockitoBean UpdateProjectService updating;
     @BeforeEach void session() { when(verifier.verify("test-token")).thenReturn(new WorkActor(USER, true)); }
     @Test void createsWithSessionPrincipalAndTrimmedInputWithoutCsrfCookie() throws Exception {
         when(creation.create(any(), any())).thenReturn(new ProjectResponse(7L,"TaskNest","Mô tả dự án TaskNest",USER,null,
@@ -77,5 +79,22 @@ class ProjectControllerTest {
         mvc.perform(post("/api/work/projects").header("Authorization","Bearer test-token").contentType("application/json").content(BODY.replace("TaskNest  ","  ")))
             .andExpect(status().isBadRequest());
         verifyNoInteractions(creation);
+    }
+    @Test void updatesProjectDetailsForOwnerOrManagerWithNormalizedWhitespace() throws Exception {
+        String updateBody = "{\"name\":\"  TaskNest   Portal  \",\"description\":\"  Mô tả dự án cập nhật hợp lệ  \",\"startsOn\":\"2026-10-19\",\"endsOn\":\"2026-11-20\",\"version\":2}";
+        when(updating.update(any(), eq(7L), any())).thenReturn(new ProjectResponse(7L,"TaskNest Portal","Mô tả dự án cập nhật hợp lệ",USER,null,
+            ProjectStatus.ACTIVE,ProjectRole.MANAGER,LocalDate.of(2026,10,19),LocalDate.of(2026,11,20),false,3L,Instant.EPOCH,Instant.EPOCH));
+        mvc.perform(put("/api/work/projects/7").header("Authorization","Bearer test-token").contentType("application/json").content(updateBody))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("PROJECT_UPDATED"))
+            .andExpect(jsonPath("$.data.name").value("TaskNest Portal"))
+            .andExpect(jsonPath("$.data.role").value("MANAGER"));
+        verify(updating).update(eq(new WorkActor(USER,true)),eq(7L),argThat(input ->
+            input.name().equals("TaskNest Portal") && input.description().equals("Mô tả dự án cập nhật hợp lệ") && input.version().equals(2L)));
+    }
+    @Test void rejectsUpdateWhenMemberOrInvalidDateRange() throws Exception {
+        String invalidDates = "{\"name\":\"TaskNest Portal\",\"description\":\"Mô tả dự án cập nhật hợp lệ\",\"startsOn\":\"2026-11-20\",\"endsOn\":\"2026-10-19\",\"version\":1}";
+        mvc.perform(put("/api/work/projects/7").header("Authorization","Bearer test-token").contentType("application/json").content(invalidDates))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(updating);
     }
 }

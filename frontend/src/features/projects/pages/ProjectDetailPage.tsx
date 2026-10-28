@@ -6,8 +6,12 @@ import {
   type TaskStatus,
 } from '../../tasks';
 import type { MyProjectItem } from '../model/project.types';
+import { canEditProject } from '../model/project.validation';
 import { ProjectOverviewView } from '../components/overview/ProjectOverviewView';
-import { useProjects, setProjects } from '../hooks/useProjects';
+import {
+  useProjects,
+  updateProjectDetails,
+} from '../hooks/useProjects';
 import { EditProjectModal } from '../components/modals/EditProjectModal';
 import { ProjectAvatar } from '../components/ProjectAvatar';
 
@@ -23,7 +27,16 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
   const [filter, setFilter] = useState<TaskStatus | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const projects = useProjects();
+  const editable = canEditProject(project);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((current) => (current === msg ? null : current));
+    }, 3200);
+  };
   const members = [
     ...new Map(tasks.map((task) => [task.assignee.id, task.assignee])).values(),
   ];
@@ -34,6 +47,16 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
   };
   return (
     <div className="space-y-6">
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink shadow-xl animate-in slide-in-from-bottom-5"
+        >
+          <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
       <a
         href="/my-projects"
         className="inline-flex items-center gap-2 text-sm text-muted hover:text-accent"
@@ -149,8 +172,9 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
                 Thông tin và kế hoạch thực hiện của nhóm.
               </p>
             </div>
-            {!archived && project.role !== 'Member' && (
+            {editable && (
               <button
+                type="button"
                 onClick={() => setEditing(true)}
                 className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
               >
@@ -182,7 +206,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
         </section>
       )}
       <EditProjectModal
-        open={editing && !archived}
+        open={editing && editable}
         project={project}
         onClose={() => setEditing(false)}
         existingActiveProjectNames={projects
@@ -194,21 +218,9 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
           )
           .map((item) => item.name)}
         onSubmit={(updated) => {
-          const formatDate = (date: string) =>
-            new Date(`${date}T00:00:00`).toLocaleDateString('vi-VN');
-          setProjects((previous) =>
-            previous.map((item) =>
-              item.id === project.id
-                ? {
-                    ...item,
-                    ...updated,
-                    dateRange: `${formatDate(updated.startDate)} – ${formatDate(updated.endDate)}`,
-                    updatedAt: 'Vừa cập nhật xong',
-                    updatedAtMs: Date.now(),
-                  }
-                : item,
-            ),
-          );
+          if (updateProjectDetails(updated)) {
+            showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
+          }
           setEditing(false);
         }}
       />

@@ -38,6 +38,13 @@ public class Project {
         p.createdAt = now; p.updatedAt = now;
         return p;
     }
+    public void updateDetails(String name, String description, LocalDate start, LocalDate end, Instant now) {
+        this.name = name;
+        this.description = description;
+        this.startsOn = start;
+        this.endsOn = end;
+        this.updatedAt = now;
+    }
     public Long getId() { return id; }
     public String getOwnerUserId() { return ownerUserId; }
     public String getManagerUserId() { return managerUserId; }

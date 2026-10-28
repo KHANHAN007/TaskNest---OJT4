@@ -5,6 +5,9 @@ public record WorkResponse<T>(boolean success, String message, T data, Object er
     public static <T> WorkResponse<T> created(T data) {
         return new WorkResponse<>(true, "Tạo dự án thành công.", data, null, "PROJECT_CREATED", HttpStatus.CREATED);
     }
+    public static <T> WorkResponse<T> updated(T data) {
+        return new WorkResponse<>(true, "Cập nhật dự án thành công.", data, null, "PROJECT_UPDATED", HttpStatus.OK);
+    }
     public static WorkResponse<Void> error(HttpStatus status, String code, String message, Object errors) {
         return new WorkResponse<>(false, message, null, errors, code, status);
     }

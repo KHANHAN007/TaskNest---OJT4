@@ -1,12 +1,21 @@
 import { useMemo, useState } from 'react';
-import { useProjects, setProjects } from '../hooks/useProjects';
+import {
+  useProjects,
+  setProjects,
+  updateProjectDetails,
+} from '../hooks/useProjects';
 import type {
   CreateProjectInput,
   MyProjectItem,
   ProjectRole,
   ProjectStatus,
+  UpdateProjectInput,
 } from '../model/project.types';
-import { generateProjectCode } from '../model/project.validation';
+import {
+  canEditProject,
+  formatProjectDateRange,
+  generateProjectCode,
+} from '../model/project.validation';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { EditProjectModal } from './modals/EditProjectModal';
@@ -86,19 +95,6 @@ export function MyProjectsView({
       });
   }, [projects, search, statusFilter, roleFilter, sortOrder]);
 
-  const formatDateRange = (start?: string, end?: string): string => {
-    if (!start && !end) return 'Linh hoạt';
-    const formatDate = (iso: string) => {
-      const parts = iso.split('-');
-      if (parts.length === 3) {
-        return `${parts[2]} thg ${parseInt(parts[1], 10)}, ${parts[0]}`;
-      }
-      return iso;
-    };
-    if (start && end) return `${formatDate(start)} – ${formatDate(end)}`;
-    return formatDate(start || end || '');
-  };
-
   const handleCreateProject = (input: CreateProjectInput) => {
     const code = generateProjectCode(input.name);
 
@@ -111,11 +107,12 @@ export function MyProjectsView({
       role: 'Owner',
       startDate: input.startDate,
       endDate: input.endDate,
-      dateRange: formatDateRange(input.startDate, input.endDate),
+      dateRange: formatProjectDateRange(input.startDate, input.endDate),
       progress: 0,
       status: 'ACTIVE',
       updatedAt: 'Vừa tạo xong',
       updatedAtMs: Date.now(),
+      version: 0,
       iconBgClass:
         'bg-indigo-500/15 text-indigo-400 border-indigo-500/25 dark:text-[#818cf8]',
     };
@@ -124,28 +121,13 @@ export function MyProjectsView({
     showToast(`Đã tạo dự án "${input.name}" thành công.`);
   };
 
-  const handleEditProject = (updated: {
-    id: string;
-    name: string;
-    description: string;
-    startDate: string;
-    endDate: string;
-  }) => {
-    setProjects((prev) =>
-      prev.map((p) => {
-        if (p.id !== updated.id) return p;
-        return {
-          ...p,
-          name: updated.name,
-          description: updated.description,
-          startDate: updated.startDate,
-          endDate: updated.endDate,
-          dateRange: formatDateRange(updated.startDate, updated.endDate),
-          updatedAt: 'Vừa cập nhật xong',
-          updatedAtMs: Date.now(),
-        };
-      }),
-    );
+  const handleEditProject = (updated: UpdateProjectInput) => {
+    if (!updateProjectDetails(updated)) {
+      showToast(
+        'Bạn không có quyền chỉnh sửa hoặc dự án không còn ở trạng thái hoạt động.',
+      );
+      return;
+    }
     showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
   };
 
@@ -360,7 +342,11 @@ export function MyProjectsView({
               key={project.id}
               project={project}
               onArchiveToggle={handleArchiveToggle}
-              onEdit={(p) => setEditingProject(p)}
+              onEdit={
+                canEditProject(project)
+                  ? (p) => setEditingProject(p)
+                  : undefined
+              }
             />
           ))}
         </div>

@@ -1,19 +1,22 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
-import type { MyProjectItem, ProjectFormData } from '../../model/project.types';
-import { validateProjectForm } from '../../model/project.validation';
+import type {
+  MyProjectItem,
+  ProjectFormData,
+  UpdateProjectInput,
+} from '../../model/project.types';
+import {
+  canEditProject,
+  formatProjectDateRange,
+  normalizeProjectName,
+  validateProjectForm,
+} from '../../model/project.validation';
 
 export interface EditProjectModalProps {
   open: boolean;
   project: MyProjectItem | null;
   onClose: () => void;
-  onSubmit: (updated: {
-    id: string;
-    name: string;
-    description: string;
-    startDate: string;
-    endDate: string;
-  }) => void;
+  onSubmit: (updated: UpdateProjectInput) => void;
   existingActiveProjectNames?: string[];
 }
 
@@ -44,9 +47,19 @@ function EditProjectForm({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
 
+    if (!canEditProject(project)) {
+      setErrors({
+        form: 'Chỉ Owner hoặc Manager mới được chỉnh sửa dự án đang hoạt động.',
+      });
+      return;
+    }
+
     // Exclude current project's own name from duplicate check
+    const normalizedCurrentName = normalizeProjectName(project.name);
     const otherNames = existingActiveProjectNames.filter(
-      (n) => n.toLowerCase() !== project.name.toLowerCase(),
+      (n) =>
+        normalizeProjectName(n).toLowerCase() !==
+        normalizedCurrentName.toLowerCase(),
     );
 
     const validation = validateProjectForm(
@@ -71,16 +84,22 @@ function EditProjectForm({
     setErrors({});
     onSubmit({
       id: project.id,
-      name: name.trim(),
+      name: normalizeProjectName(name),
       description: description.trim(),
       startDate,
       endDate,
+      version: project.version ?? 0,
     });
     onClose();
   };
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4 text-ink">
+      {errors.form && (
+        <p className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs text-danger" role="alert">
+          {errors.form}
+        </p>
+      )}
       <div>
         <div className="flex items-center justify-between">
           <label htmlFor="edit-project-name" className="block text-xs font-semibold text-ink">
@@ -177,6 +196,7 @@ function EditProjectForm({
             id="edit-project-end-date"
             type="date"
             value={endDate}
+            min={startDate || undefined}
             aria-invalid={Boolean(errors.endDate)}
             aria-describedby={errors.endDate ? 'edit-project-end-error' : undefined}
             onChange={(e) => {
@@ -194,6 +214,24 @@ function EditProjectForm({
           )}
         </div>
       </div>
+
+      <p className="text-[11px] leading-relaxed text-muted">
+        {startDate && endDate ? (
+          <>
+            Lịch dự kiến:{' '}
+            <span className="font-medium text-ink">
+              {formatProjectDateRange(startDate, endDate)}
+            </span>
+            . Ngày bắt đầu được phép trong quá khứ. Thay đổi lịch dự án không tự
+            đổi ngày bắt đầu hoặc deadline nhiệm vụ.
+          </>
+        ) : (
+          <>
+            Ngày bắt đầu được phép trong quá khứ. Thay đổi lịch dự án không tự
+            đổi ngày bắt đầu hoặc deadline nhiệm vụ.
+          </>
+        )}
+      </p>
 
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-line/60">
         <button
@@ -221,7 +259,7 @@ export function EditProjectModal({
   onSubmit,
   existingActiveProjectNames = [],
 }: EditProjectModalProps) {
-  if (!project) return null;
+  if (!project || !canEditProject(project)) return null;
 
   return (
     <Modal
