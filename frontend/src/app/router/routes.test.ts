@@ -4,7 +4,12 @@ import { resolveRoute, requiresSession, safeReturnTo } from './routes';
 describe('route resolution', () => {
   it('keeps welcome separate from unknown URLs', () => {
     expect(resolveRoute('/').kind).toBe('welcome');
-    for (const path of ['/unknown', '/dashboard/unknown', '/projects/a/unknown', '/toString']) {
+    for (const path of [
+      '/unknown',
+      '/dashboard/unknown',
+      '/projects/a/unknown',
+      '/toString',
+    ]) {
       expect(resolveRoute(path).kind).toBe('not-found');
     }
   });
@@ -13,10 +18,22 @@ describe('route resolution', () => {
     expect(resolveRoute('/profile')).toEqual({ kind: 'profile' });
   });
   it('resolves unfinished menu and detail URLs explicitly', () => {
-    for (const path of ['/my-tasks', '/my-projects', '/my-time', '/invitations', '/notifications', '/tasks/new', '/tasks/t1', '/projects/p1']) {
+    for (const path of [
+      '/my-tasks',
+      '/my-projects',
+      '/my-time',
+      '/invitations',
+      '/notifications',
+      '/tasks/new',
+      '/tasks/t1',
+      '/projects/p1',
+    ]) {
       expect(resolveRoute(path).kind).toBe('placeholder');
     }
-    expect(resolveRoute('/tasks/new')).toEqual({ kind: 'placeholder', title: 'Tạo nhiệm vụ' });
+    expect(resolveRoute('/tasks/new')).toEqual({
+      kind: 'placeholder',
+      title: 'Tạo nhiệm vụ',
+    });
   });
 
   it('resolves completed screens independently', () => {
@@ -29,14 +46,51 @@ describe('route resolution', () => {
 
 describe('protected route policy', () => {
   it('protects every business URL including direct links and future routes', () => {
-    for (const path of ['/dashboard', '/my-tasks', '/my-projects', '/my-time', '/profile', '/notifications', '/invitations', '/projects/p1', '/tasks/t1', '/tasks/new', '/auth/session', '/dev/services', '/future-route']) {
+    for (const path of [
+      '/dashboard',
+      '/my-tasks',
+      '/my-projects',
+      '/my-time',
+      '/profile',
+      '/notifications',
+      '/invitations',
+      '/projects/p1',
+      '/tasks/t1',
+      '/tasks/new',
+      '/auth/session',
+      '/dev/services',
+      '/future-route',
+      '/projects',
+      '/tasks',
+      '/my-invitations',
+    ]) {
       expect(requiresSession(path), path).toBe(true);
     }
-    for (const path of ['/', '/login', '/register', '/forgot-password', '/verify-email']) expect(requiresSession(path)).toBe(false);
+    for (const path of [
+      '/',
+      '/login',
+      '/register',
+      '/forgot-password',
+      '/verify-email',
+    ])
+      expect(requiresSession(path)).toBe(false);
   });
   it('returns to valid internal business pages and rejects open redirects/login loops', () => {
-    expect(safeReturnTo('/projects/p1?view=board')).toBe('/projects/p1?view=board');
-    for (const path of [null, 'https://evil.example', '//evil.example', '/\\evil.example', '/login', '/register', '/missing', '/dashboard\n']) {
+    expect(safeReturnTo('/projects/p1?view=board')).toBe(
+      '/projects/p1?view=board',
+    );
+    for (const path of ['/projects', '/tasks', '/my-invitations'])
+      expect(safeReturnTo(path)).toBe(path);
+    for (const path of [
+      null,
+      'https://evil.example',
+      '//evil.example',
+      '/\\evil.example',
+      '/login',
+      '/register',
+      '/missing',
+      '/dashboard\n',
+    ]) {
       expect(safeReturnTo(path)).toBe('/dashboard');
     }
   });
