@@ -8,10 +8,7 @@ import {
 import type { MyProjectItem } from '../model/project.types';
 import { canEditProject } from '../model/project.validation';
 import { ProjectOverviewView } from '../components/overview/ProjectOverviewView';
-import {
-  useProjects,
-  updateProjectDetails,
-} from '../hooks/useProjects';
+import { useProjects } from '../hooks/useProjects';
 import { EditProjectModal } from '../components/modals/EditProjectModal';
 import { ProjectAvatar } from '../components/ProjectAvatar';
 
@@ -218,9 +215,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
           )
           .map((item) => item.name)}
         onSubmit={(updated) => {
-          if (updateProjectDetails(updated)) {
-            showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
-          }
+          showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
           setEditing(false);
         }}
       />

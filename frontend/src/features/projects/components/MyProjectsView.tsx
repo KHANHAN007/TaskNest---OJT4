@@ -1,9 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  useProjects,
-  setProjects,
-  updateProjectDetails,
-} from '../hooks/useProjects';
+import { useProjects, setProjects } from '../hooks/useProjects';
 import type {
   CreateProjectInput,
   MyProjectItem,
@@ -122,12 +118,6 @@ export function MyProjectsView({
   };
 
   const handleEditProject = (updated: UpdateProjectInput) => {
-    if (!updateProjectDetails(updated)) {
-      showToast(
-        'Bạn không có quyền chỉnh sửa hoặc dự án không còn ở trạng thái hoạt động.',
-      );
-      return;
-    }
     showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
   };
 
@@ -400,7 +390,12 @@ export function MyProjectsView({
       {/* 6. Edit Project Modal */}
       <EditProjectModal
         open={Boolean(editingProject)}
-        project={editingProject}
+        project={
+          editingProject
+            ? (projects.find((p) => p.id === editingProject.id) ??
+              editingProject)
+            : null
+        }
         onClose={() => setEditingProject(null)}
         onSubmit={handleEditProject}
         existingActiveProjectNames={existingActiveNames}

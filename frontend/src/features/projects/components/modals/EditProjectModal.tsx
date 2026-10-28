@@ -1,5 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../../../shared/api/client';
 import { Modal } from '../../../../shared/ui/Modal';
+import { useSession } from '../../../auth';
+import { updateProject } from '../../api/project.api';
 import type {
   MyProjectItem,
   ProjectFormData,
@@ -16,15 +19,17 @@ export interface EditProjectModalProps {
   open: boolean;
   project: MyProjectItem | null;
   onClose: () => void;
-  onSubmit: (updated: UpdateProjectInput) => void;
+  onSubmit?: (updated: UpdateProjectInput) => void;
   existingActiveProjectNames?: string[];
+  save?: typeof updateProject;
 }
 
 interface EditProjectFormProps {
   project: MyProjectItem;
   onClose: () => void;
-  onSubmit: EditProjectModalProps['onSubmit'];
+  onSubmit?: EditProjectModalProps['onSubmit'];
   existingActiveProjectNames: string[];
+  save: typeof updateProject;
 }
 
 function EditProjectForm({
@@ -32,11 +37,16 @@ function EditProjectForm({
   onClose,
   onSubmit,
   existingActiveProjectNames,
+  save,
 }: EditProjectFormProps) {
+  const session = useSession();
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [startDate, setStartDate] = useState(project.startDate || '');
   const [endDate, setEndDate] = useState(project.endDate || '');
+  const [version, setVersion] = useState(project.version);
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -44,8 +54,9 @@ function EditProjectForm({
   const startDateRef = useRef<HTMLInputElement>(null);
   const endDateRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy.current) return;
 
     if (!canEditProject(project)) {
       setErrors({
@@ -81,20 +92,68 @@ function EditProjectForm({
       return;
     }
 
+    if (version === undefined) {
+      setErrors({
+        form: 'Không thể tải phiên bản dự án. Vui lòng tải lại trang.',
+      });
+      return;
+    }
+
+    if (session.status !== 'authenticated') {
+      setErrors({
+        form: 'Vui lòng đăng nhập lại trước khi lưu thay đổi.',
+      });
+      return;
+    }
+
+    busy.current = true;
+    setSaving(true);
     setErrors({});
-    onSubmit({
-      id: project.id,
-      name: normalizeProjectName(name),
-      description: description.trim(),
-      startDate,
-      endDate,
-      version: project.version ?? 0,
-    });
-    onClose();
+    try {
+      const normalizedName = normalizeProjectName(name);
+      const trimmedDescription = description.trim();
+      const saved = await save(session.user.id, project.id, {
+        name: normalizedName,
+        description: trimmedDescription,
+        startsOn: startDate,
+        endsOn: endDate,
+        version,
+      });
+      setVersion(saved.version);
+      onSubmit?.({
+        id: project.id,
+        name: saved.name,
+        description: saved.description,
+        startDate: saved.startsOn,
+        endDate: saved.endsOn,
+        version: saved.version,
+      });
+      onClose();
+    } catch (error) {
+      setErrors({
+        form:
+          error instanceof ApiError && error.status === 409
+            ? error.message ||
+              'Dự án đã được cập nhật ở nơi khác. Vui lòng tải lại trang trước khi lưu.'
+            : error instanceof Error
+              ? error.message
+              : 'Không thể cập nhật dự án. Vui lòng thử lại.',
+      });
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 text-ink">
+    <form
+      onSubmit={(e) => {
+        void handleSubmit(e);
+      }}
+      noValidate
+      className="space-y-4 text-ink"
+    >
+      <fieldset disabled={saving} className="min-w-0 space-y-4">
       {errors.form && (
         <p className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs text-danger" role="alert">
           {errors.form}
@@ -237,17 +296,20 @@ function EditProjectForm({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-muted transition hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+          disabled={saving}
+          className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-muted transition hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
         >
           Hủy
         </button>
         <button
           type="submit"
-          className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent shadow-xs transition hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent"
+          disabled={saving}
+          className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent shadow-xs transition hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
         >
-          Lưu thay đổi
+          {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
         </button>
       </div>
+      </fieldset>
     </form>
   );
 }
@@ -258,6 +320,7 @@ export function EditProjectModal({
   onClose,
   onSubmit,
   existingActiveProjectNames = [],
+  save = updateProject,
 }: EditProjectModalProps) {
   if (!project || !canEditProject(project)) return null;
 
@@ -270,11 +333,12 @@ export function EditProjectModal({
       maxWidth="md"
     >
       <EditProjectForm
-        key={project.id}
+        key={`${project.id}-${project.version ?? 'unversioned'}`}
         project={project}
         onClose={onClose}
         onSubmit={onSubmit}
         existingActiveProjectNames={existingActiveProjectNames}
+        save={save}
       />
     </Modal>
   );

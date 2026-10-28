@@ -21,11 +21,22 @@ export function setProjects(update: SetStateAction<MyProjectItem[]>) {
   projects = typeof update === 'function' ? update(projects) : update;
   listeners.forEach((listener) => listener());
 }
-export function updateProjectDetails(updated: UpdateProjectInput): boolean {
+export function updateProjectDetails(
+  updated: UpdateProjectInput,
+  nextVersion?: number,
+): boolean {
   const target = projects.find((item) => item.id === updated.id);
-  if (!canEditProject(target)) {
+  if (!target || !canEditProject(target)) {
     return false;
   }
+  if (
+    typeof updated.version !== 'number' ||
+    target.version === undefined ||
+    target.version !== updated.version
+  ) {
+    return false;
+  }
+  const resolvedVersion = nextVersion ?? updated.version + 1;
   const normalizedName = normalizeProjectName(updated.name);
   const trimmedDescription = updated.description.trim();
   setProjects((previous) =>
@@ -41,7 +52,7 @@ export function updateProjectDetails(updated: UpdateProjectInput): boolean {
             dateRange: formatProjectDateRange(updated.startDate, updated.endDate),
             updatedAt: 'Vừa cập nhật xong',
             updatedAtMs: Date.now(),
-            version: (item.version ?? 0) + 1,
+            version: resolvedVersion,
           }
         : item,
     ),

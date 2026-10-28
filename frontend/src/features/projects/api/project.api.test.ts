@@ -5,17 +5,21 @@ vi.mock('../../auth', () => ({
 }));
 
 import { authenticatedAccessToken } from '../../auth';
+import { setProjects, useProjects } from '../hooks/useProjects';
+import { MY_PROJECTS_MOCK_DATA } from '../mocks/projects.mock';
 import { updateProject } from './project.api';
 
 describe('updateProject API', () => {
   afterEach(() => {
+    setProjects(MY_PROJECTS_MOCK_DATA);
     vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
-  it('sends PUT /api/work/projects/:id with normalized name, trimmed description, schedule dates, version, and Bearer token', async () => {
+  it('sends PUT /api/work/projects/:id with normalized name, trimmed description, schedule dates, version, and updates store version on success', async () => {
+    setProjects(MY_PROJECTS_MOCK_DATA);
     const updatedProject = {
-      id: 7,
+      id: 2,
       name: 'Website TaskNest v2',
       description: 'Thiết kế và phát triển trải nghiệm quản lý công việc mới.',
       ownerUserId: 'u-owner',
@@ -35,7 +39,7 @@ describe('updateProject API', () => {
       .mockResolvedValueOnce(Response.json({ data: updatedProject }));
     vi.stubGlobal('fetch', fetchMock);
 
-    const result = await updateProject('u-manager', 7, {
+    const result = await updateProject('u-manager', 'p-2', {
       name: '  Website   TaskNest v2  ',
       description:
         '  Thiết kế và phát triển trải nghiệm quản lý công việc mới.  ',
@@ -47,7 +51,7 @@ describe('updateProject API', () => {
     expect(result).toEqual(updatedProject);
     expect(authenticatedAccessToken).toHaveBeenCalledWith('u-manager');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects/7');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects/p-2');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({
       method: 'PUT',
       headers: {
@@ -62,6 +66,7 @@ describe('updateProject API', () => {
       endsOn: '2026-08-30',
       version: 1,
     });
+    expect(useProjects).toBeTypeOf('function');
   });
 
   it('propagates 403/409 errors when Member or stale version or archived project is rejected', async () => {

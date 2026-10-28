@@ -34,7 +34,7 @@ export interface UpdateProjectInput {
   description: string;
   startDate: string;
   endDate: string;
-  version?: number;
+  version: number;
 }
 
 export interface ProjectFormData {

@@ -1,5 +1,6 @@
 import { authenticatedAccessToken } from '../../auth';
 import { requestJson } from '../../../shared/api/client';
+import { updateProjectDetails } from '../hooks/useProjects';
 import type { ProjectRole, ProjectStatus } from '../model/project.types';
 import { normalizeProjectName } from '../model/project.validation';
 
@@ -46,6 +47,17 @@ export async function updateProject(
         version: payload.version,
       },
     },
+  );
+  updateProjectDetails(
+    {
+      id: String(projectId),
+      name: response.data.name,
+      description: response.data.description,
+      startDate: response.data.startsOn,
+      endDate: response.data.endsOn,
+      version: payload.version,
+    },
+    response.data.version,
   );
   return response.data;
 }
