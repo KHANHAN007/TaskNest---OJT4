@@ -72,6 +72,10 @@ Vite ở http://localhost:5173 proxy `/api` và `/ws` tới `localhost:8080`. N�
 
 ## Phát triển backend
 
+Sau khi pull code có schema mới, xem [hướng dẫn nâng database cho thành viên](docs/database/TEAM_SCHEMA_UPGRADE.md). Máy đã có stack Docker dùng `python3 scripts/upgrade-local-schema.py` để build, sao lưu/kiểm tra khôi phục và nâng bằng Flyway; giữ nguyên volume và override cục bộ.
+
+Khung nghiệp vụ dự án, API tạo dự án, DTO và cách dùng kiểm tra quyền chung: [hướng dẫn backend dự án](docs/projects/PROJECT_BACKEND_FOUNDATION.md). Tài liệu ghi rõ phần đã triển khai, phần việc bàn giao và cách chạy kiểm thử tích hợp trên MySQL tạm.
+
 Mỗi module có `pom.xml`, main class, cấu hình, Dockerfile và có thể build riêng qua reactor:
 
 ```sh
@@ -81,7 +85,7 @@ Mỗi module có `pom.xml`, main class, cấu hình, Dockerfile và có thể bu
 
 Service dùng các lớp `api`, `application`, `domain`, `infrastructure`, `config`. Chỉ thêm migration mới sau `V1`; không sửa migration đã chạy. Flyway quản lý schema; Hibernate dùng `validate`, không tự tạo/sửa bảng.
 
-Bộ schema toàn dự án nằm trong V2 của ba service: 32 bảng cho Identity, Work và Notification. Xem [thiết kế, ERD và hướng dẫn migration](docs/database/README.md), [từ điển dữ liệu](docs/database/DATA_DICTIONARY.md). Chạy `python3 scripts/test-schema.py` để kiểm tra DDL và ràng buộc trên MySQL 8.4 riêng; sau khi build JAR, thêm `--service-startup` để kiểm tra Flyway và khởi động lại cả ba service. Các lệnh không dùng database của stack local.
+Schema hiện tại gồm 38 bảng ứng dụng: Identity đến V5, Work đến V4 và Notification đến V4, thống nhất theo [RULE v2.0](RULE.md). Xem [thiết kế, ERD và hướng dẫn migration](docs/database/README.md), [từ điển dữ liệu](docs/database/DATA_DICTIONARY.md). Chạy `python3 scripts/test-schema.py` để kiểm tra DDL và ràng buộc trên MySQL 8.4 riêng; thêm `--export-docs` để sinh từ điển và DDL snapshot; sau khi build JAR, thêm `--service-startup` để kiểm tra Flyway và khởi động lại cả ba service. Các lệnh không dùng database của stack local.
 
 Config Server dùng native backend đọc `infra/config-repo/` gắn read-only để local không phụ thuộc GitHub. Thư mục này được quản lý phiên bản trong monorepo. Client import bắt buộc, không dùng `optional:`; Config khởi động độc lập trước Eureka. Cập nhật cấu hình bằng restart/recreate service liên quan; chưa có refresh động/Bus.
 
