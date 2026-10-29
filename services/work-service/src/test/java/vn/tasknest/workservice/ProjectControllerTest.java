@@ -35,6 +35,7 @@ class ProjectControllerTest {
     @MockitoBean IdentitySessionVerifier verifier;
     @MockitoBean CreateProjectService creation;
     @MockitoBean UpdateProjectService updating;
+    @MockitoBean vn.tasknest.workservice.application.project.ArchiveProjectService archiving;
     @MockitoBean ProjectQueryService queries;
     @MockitoBean ReadProjectService reading;
 
@@ -123,6 +124,38 @@ class ProjectControllerTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.data").isArray());
         verify(reading).list(new WorkActor(USER,true));
         verifyNoInteractions(queries);
+    }
+    @Test void archivesAndReopensProjectWithVersionCheckForOwner() throws Exception {
+        when(archiving.archive(any(), eq(7L), any())).thenReturn(new ProjectResponse(7L,"TaskNest","Mô tả dự án TaskNest",USER,null,
+            ProjectStatus.ARCHIVED,ProjectRole.OWNER,LocalDate.of(2026,10,19),LocalDate.of(2026,11,15),false,2L,Instant.EPOCH,Instant.EPOCH));
+        mvc.perform(post("/api/work/projects/7/archive").header("Authorization","Bearer test-token")
+            .contentType("application/json").content("{\"version\":1}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("PROJECT_ARCHIVED"))
+            .andExpect(jsonPath("$.data.status").value("ARCHIVED"))
+            .andExpect(jsonPath("$.data.version").value(2));
+        verify(archiving).archive(eq(new WorkActor(USER,true)), eq(7L), eq(new ProjectStatusChangeRequest(1L)));
+
+        when(archiving.reopen(any(), eq(7L), any())).thenReturn(new ProjectResponse(7L,"TaskNest","Mô tả dự án TaskNest",USER,null,
+            ProjectStatus.ACTIVE,ProjectRole.OWNER,LocalDate.of(2026,10,19),LocalDate.of(2026,11,15),false,3L,Instant.EPOCH,Instant.EPOCH));
+        mvc.perform(post("/api/work/projects/7/reopen").header("Authorization","Bearer test-token")
+            .contentType("application/json").content("{\"version\":2}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("PROJECT_REOPENED"))
+            .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.data.version").value(3));
+        verify(archiving).reopen(eq(new WorkActor(USER,true)), eq(7L), eq(new ProjectStatusChangeRequest(2L)));
+    }
+    @Test void rejectsArchiveWhenProjectHasRunningTimerOrMissingVersion() throws Exception {
+        mvc.perform(post("/api/work/projects/7/archive").header("Authorization","Bearer test-token")
+            .contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(archiving);
+
+        when(archiving.archive(any(), eq(7L), any())).thenThrow(new WorkException(
+            org.springframework.http.HttpStatus.CONFLICT, "PROJECT_HAS_RUNNING_TIMER",
+            "Không thể lưu trữ dự án khi vẫn còn phiên ghi giờ đang chạy. Vui lòng dừng tất cả phiên ghi giờ trước."));
+        mvc.perform(post("/api/work/projects/7/archive").header("Authorization","Bearer test-token")
+            .contentType("application/json").content("{\"version\":1}"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PROJECT_HAS_RUNNING_TIMER"));
     }
 
     @Test void listsParticipatingProjectsWithDefaultsAndPagination20() throws Exception {

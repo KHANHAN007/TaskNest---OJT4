@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSession } from '../../auth';
+import { useWorkspace } from '../../workspace';
 import { ProjectMembersView } from '../components/members/ProjectMembersView';
 import {
   CreateTaskModal,
@@ -7,7 +9,17 @@ import {
   type TaskStatus,
 } from '../../tasks';
 import type { MyProjectItem } from '../model/project.types';
-import { canEditProject } from '../model/project.validation';
+import {
+  canArchiveOrReopenProject,
+  canEditProject,
+  hasRunningTimerInProject,
+  validateProjectArchiveAction,
+} from '../model/project.validation';
+import {
+  archiveStoredProject,
+  loadProjects,
+  reopenStoredProject,
+} from '../model/project.store';
 import { ProjectOverviewView } from '../components/overview/ProjectOverviewView';
 import { useProjects } from '../hooks/useProjects';
 import { EditProjectModal } from '../components/modals/EditProjectModal';
@@ -24,9 +36,17 @@ export function ProjectDetailPage({ project, tasks }: Props) {
   const [filter, setFilter] = useState<TaskStatus | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const session = useSession();
+  const workspace = useWorkspace();
   const projects = useProjects();
   const editable = canEditProject(project);
+  const canArchiveOrReopen = canArchiveOrReopenProject(project);
+  const hasRunningTimer = hasRunningTimerInProject(
+    project.id,
+    workspace.data?.timeEntries,
+  );
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -38,6 +58,50 @@ export function ProjectDetailPage({ project, tasks }: Props) {
   const openTasks = (status?: TaskStatus) => {
     setFilter(status);
     setTab('tasks');
+  };
+
+  const handleArchiveToggle = async () => {
+    if (session.status !== 'authenticated') {
+      showToast('Vui lòng đăng nhập lại.');
+      return;
+    }
+    const validationError = validateProjectArchiveAction(
+      project,
+      workspace.data?.timeEntries,
+    );
+    if (validationError) {
+      showToast(validationError);
+      return;
+    }
+    setIsArchiving(true);
+    try {
+      if (project.status === 'ACTIVE') {
+        const result = await archiveStoredProject(
+          session.user.id,
+          project.id,
+          project.version!,
+        );
+        showToast(`Đã lưu trữ dự án "${result.name}".`);
+      } else {
+        const result = await reopenStoredProject(
+          session.user.id,
+          project.id,
+          project.version!,
+        );
+        showToast(`Đã khôi phục dự án "${result.name}".`);
+      }
+      await workspace.refresh();
+    } catch (err) {
+      await loadProjects(session.user.id);
+      await workspace.refresh();
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Không thể cập nhật trạng thái lưu trữ dự án.',
+      );
+    } finally {
+      setIsArchiving(false);
+    }
   };
   return (
     <div className="space-y-6">
@@ -88,13 +152,25 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         </span>
       </header>
       {archived && (
-        <p
+        <div
           role="status"
-          className="rounded-xl border border-line bg-panel p-4 text-sm text-muted"
+          className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-panel p-4 text-sm text-muted sm:flex-row sm:items-center"
         >
-          Dự án đã được lưu trữ. Bạn có thể xem dữ liệu; khôi phục dự án để tạo
-          nhiệm vụ mới.
-        </p>
+          <p>
+            Dự án đã được lưu trữ. Bạn có thể xem dữ liệu; khôi phục dự án để
+            tạo nhiệm vụ mới hoặc chỉnh sửa thông tin.
+          </p>
+          {canArchiveOrReopen && (
+            <button
+              type="button"
+              disabled={isArchiving}
+              onClick={() => void handleArchiveToggle()}
+              className="shrink-0 rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-field disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isArchiving ? 'Đang xử lý...' : 'Khôi phục dự án'}
+            </button>
+          )}
+        </div>
       )}
       <nav
         aria-label="Nội dung dự án"
@@ -143,15 +219,36 @@ export function ProjectDetailPage({ project, tasks }: Props) {
                 Thông tin và kế hoạch thực hiện của nhóm.
               </p>
             </div>
-            {editable && (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
-              >
-                Chỉnh sửa
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+                >
+                  Chỉnh sửa
+                </button>
+              )}
+              {canArchiveOrReopen && (
+                <button
+                  type="button"
+                  disabled={isArchiving || (!archived && hasRunningTimer)}
+                  onClick={() => void handleArchiveToggle()}
+                  title={
+                    !archived && hasRunningTimer
+                      ? 'Không thể lưu trữ dự án khi vẫn còn phiên ghi giờ đang chạy (PRJ-07)'
+                      : undefined
+                  }
+                  className="rounded-xl border border-line bg-field px-4 py-2 text-sm font-semibold text-ink transition hover:bg-panel disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isArchiving
+                    ? 'Đang xử lý...'
+                    : archived
+                      ? 'Khôi phục dự án'
+                      : 'Lưu trữ dự án'}
+                </button>
+              )}
+            </div>
           </div>
           <dl className="mt-6 grid gap-6 sm:grid-cols-2">
             {[

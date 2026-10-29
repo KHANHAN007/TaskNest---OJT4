@@ -409,6 +409,8 @@ def main(workspace=False):
             last = request(gateway, path='/api/work/projects?q=Catalog&page=1')[1]['data']
             assert len(last['content']) == 5 and last['totalElements'] == 25
             print('PASS: full catalog >20 projects, authenticated index isolation, direct detail outside first page and paginated queries.', flush=True)
+            from project_archive_checks import run as check_project_archive
+            check_project_archive(request, sql, gateway, payload, OWNER, OTHER)
             print('PASS: direct Eureka registration and qualified load-balanced Identity lookup.')
             print('PASS: scoped list/detail, removed membership exclusion, saved version persistence and stale update rejection.')
             print('PASS: Gateway + Work authentication boundary, validation, owner assignment, case-insensitive uniqueness, concurrent creation and transaction rollback.')

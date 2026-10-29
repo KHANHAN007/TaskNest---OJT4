@@ -46,6 +46,15 @@ Controller nhận DTO, xác định actor qua `@AuthenticationPrincipal`, gọi 
 
 Không thêm role vào `project_memberships`: Owner/Manager lấy từ `projects.owner_user_id`/`manager_user_id`, người còn lại là MEMBER. Chức danh chuyên môn không cấp quyền.
 
+## Lưu trữ và khôi phục dự án
+
+- `POST /api/work/projects/{id}/archive` và `POST /api/work/projects/{id}/reopen` nhận `{ "version": 0 }`; trả `ProjectResponse` cùng phiên bản mới để cập nhật cache dùng chung.
+- Chỉ Owner có membership ACTIVE được thực hiện. Backend khóa hàng dự án trước khi kiểm tra quyền, phiên bản và timer, cùng thứ tự khóa với thao tác bắt đầu ghi giờ.
+- Lưu trữ bị từ chối nếu bất kỳ thành viên nào còn timer đang chạy trong dự án. Manager cũng không được lưu trữ hoặc khôi phục. Giao diện có thể cảnh báo từ timer hiện thấy, nhưng backend kiểm tra toàn dự án.
+- Khôi phục kiểm tra tên trùng với các dự án ACTIVE của cùng Owner, xóa `archived_at`/`archived_by`, giữ nguyên nhiệm vụ và lịch sử. Lưu trữ/khôi phục tăng version và ghi activity trong cùng transaction.
+- Danh sách giữ phân trang 10/20/50 và catalog đầy đủ từ `/index`; tab Nhiệm vụ tiếp tục dùng Kanban/Danh sách. Trạng thái lưu trữ cập nhật qua project store để khóa/mở thao tác trên giao diện.
+- Bài kiểm thử `scripts/project_archive_checks.py` được gọi bởi cả `python3 scripts/test-project-foundation.py` và `python3 scripts/test-workspace-data.py`. Chạy trên MySQL riêng, qua gateway và Identity stub; kiểm tra quyền, timer của thành viên khác, trùng tên khi mở lại, metadata/lịch sử, phiên bản cũ và cuộc đua lưu trữ/bắt đầu timer. Không đọc `.env` hoặc sửa database đang dùng.
+
 ## Xác thực và kiểm tra quyền
 
 Trình duyệt → Gateway → Work Service. Cả Gateway và Work kiểm tra phiên qua `GET /api/identity/auth/session`, dùng chính Authorization Bearer của yêu cầu. Identity đang chịu trách nhiệm kiểm tra chữ ký/thuật toán JWT, issuer, audience, hạn token và trạng thái phiên. Work đọc UUID/emailVerified từ phản hồi hợp lệ; không tự giải mã rồi tin JWT chưa xác minh, không tin X-User-Id/X-Role và không cache kết quả phiên.

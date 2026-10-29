@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import vn.tasknest.workservice.api.ApiDataResponse;
 import vn.tasknest.workservice.api.PageResponse;
 import vn.tasknest.workservice.api.WorkResponse;
+import vn.tasknest.workservice.application.project.ArchiveProjectService;
 import vn.tasknest.workservice.application.project.CreateProjectService;
 import vn.tasknest.workservice.application.project.ProjectQueryService;
 import vn.tasknest.workservice.application.project.ReadProjectService;
@@ -21,10 +22,12 @@ import vn.tasknest.workservice.application.security.WorkActor;
 public class ProjectController {
     private final CreateProjectService creation;
     private final UpdateProjectService updating;
+    private final ArchiveProjectService archiving;
     private final ProjectQueryService queries;
     private final ReadProjectService reading;
 
-    public ProjectController(CreateProjectService creation, UpdateProjectService updating, ProjectQueryService queries, ReadProjectService reading) {
+    public ProjectController(CreateProjectService creation, UpdateProjectService updating, ProjectQueryService queries, ReadProjectService reading, ArchiveProjectService archiving) {
+        this.archiving = archiving;
         this.creation = creation;
         this.updating = updating;
         this.queries = queries;
@@ -77,5 +80,17 @@ public class ProjectController {
             @PathVariable Long projectId, @Valid @RequestBody UpdateProjectRequest request) {
         ProjectResponse result = updating.update(actor, projectId, request);
         return ResponseEntity.ok(WorkResponse.updated(result));
+    }
+    @PostMapping("/{projectId}/archive")
+    public ResponseEntity<WorkResponse<ProjectResponse>> archive(@AuthenticationPrincipal WorkActor actor,
+            @PathVariable Long projectId, @Valid @RequestBody ProjectStatusChangeRequest request) {
+        ProjectResponse result = archiving.archive(actor, projectId, request);
+        return ResponseEntity.ok(WorkResponse.archived(result));
+    }
+    @PostMapping("/{projectId}/reopen")
+    public ResponseEntity<WorkResponse<ProjectResponse>> reopen(@AuthenticationPrincipal WorkActor actor,
+            @PathVariable Long projectId, @Valid @RequestBody ProjectStatusChangeRequest request) {
+        ProjectResponse result = archiving.reopen(actor, projectId, request);
+        return ResponseEntity.ok(WorkResponse.reopened(result));
     }
 }

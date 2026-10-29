@@ -72,6 +72,43 @@ export async function updateProject(
   return response.data;
 }
 
+export async function archiveProject(
+  userId: string,
+  projectId: string | number,
+  version: number,
+): Promise<ProjectApiResponse> {
+  requireProjectId(projectId);
+  const accessToken = await authenticatedAccessToken(userId);
+  const response = await requestJson<{ data: ProjectApiResponse }>(
+    `/api/work/projects/${encodeURIComponent(String(projectId))}/archive`,
+    {
+      method: 'POST',
+      accessToken,
+      body: { version },
+    },
+  );
+  return response.data;
+}
+
+export async function reopenProject(
+  userId: string,
+  projectId: string | number,
+  version: number,
+): Promise<ProjectApiResponse> {
+  requireProjectId(projectId);
+  const accessToken = await authenticatedAccessToken(userId);
+  const response = await requestJson<{ data: ProjectApiResponse }>(
+    `/api/work/projects/${encodeURIComponent(String(projectId))}/reopen`,
+    {
+      method: 'POST',
+      accessToken,
+      body: { version },
+    },
+  );
+  return response.data;
+}
+
+
 export function requireProjectId(id: string | number) {
   if (!/^[1-9][0-9]*$/.test(String(id))) {
     throw new Error('ID dự án không hợp lệ. Vui lòng tải lại danh sách dự án.');

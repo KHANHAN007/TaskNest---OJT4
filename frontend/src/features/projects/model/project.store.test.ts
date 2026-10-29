@@ -1,7 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-vi.mock('../api/project.api', () => ({ listProjects: vi.fn(), createProject: vi.fn() }));
-import { listProjects, type ProjectApiResponse } from '../api/project.api';
-import { acceptProject, clearProjects, getProjectSnapshot, loadProjects } from './project.store';
+vi.mock('../api/project.api', () => ({
+  listProjects: vi.fn(),
+  createProject: vi.fn(),
+  archiveProject: vi.fn(),
+  reopenProject: vi.fn(),
+}));
+import {
+  archiveProject,
+  listProjects,
+  reopenProject,
+  type ProjectApiResponse,
+} from '../api/project.api';
+import {
+  acceptProject,
+  archiveStoredProject,
+  clearProjects,
+  getProjectSnapshot,
+  loadProjects,
+  reopenStoredProject,
+} from './project.store';
 const project = (id: number, version = 0): ProjectApiResponse => ({ id, version, name: 'Dự án thật', description: 'Mô tả dự án thật', ownerUserId: 'user-a', managerUserId: null, status: 'ACTIVE', role: 'OWNER', startsOn: '2026-10-19', endsOn: '2026-11-15', hasAvatar: false, createdAt: '2026-10-19T00:00:00Z', updatedAt: '2026-10-19T00:00:00Z' });
 afterEach(() => { clearProjects(); vi.resetAllMocks(); });
 describe('project server cache', () => {
@@ -43,5 +60,19 @@ describe('project server cache', () => {
     expect(getProjectSnapshot().projects).toEqual([]);
     await request;
     expect(getProjectSnapshot()).toMatchObject({ status: 'error', projects: [] });
+  });
+  it('archives and reopens stored projects with version and updates the snapshot', async () => {
+    vi.mocked(listProjects).mockResolvedValue([project(7, 1)]);
+    await loadProjects('user-a');
+
+    vi.mocked(archiveProject).mockResolvedValue({ ...project(7, 2), status: 'ARCHIVED' });
+    await archiveStoredProject('user-a', '7', 1);
+    expect(archiveProject).toHaveBeenCalledWith('user-a', '7', 1);
+    expect(getProjectSnapshot().projects[0]).toMatchObject({ id: '7', status: 'ARCHIVED', version: 2 });
+
+    vi.mocked(reopenProject).mockResolvedValue({ ...project(7, 3), status: 'ACTIVE' });
+    await reopenStoredProject('user-a', '7', 2);
+    expect(reopenProject).toHaveBeenCalledWith('user-a', '7', 2);
+    expect(getProjectSnapshot().projects[0]).toMatchObject({ id: '7', status: 'ACTIVE', version: 3 });
   });
 });

@@ -45,6 +45,18 @@ public class Project {
         this.endsOn = end;
         this.updatedAt = now;
     }
+    public void archive(String actorId, Instant now) {
+        this.status = ProjectStatus.ARCHIVED;
+        this.archivedAt = now;
+        this.archivedBy = actorId;
+        this.updatedAt = now;
+    }
+    public void reopen(Instant now) {
+        this.status = ProjectStatus.ACTIVE;
+        this.archivedAt = null;
+        this.archivedBy = null;
+        this.updatedAt = now;
+    }
     public Long getId() { return id; }
     public String getOwnerUserId() { return ownerUserId; }
     public String getManagerUserId() { return managerUserId; }
@@ -53,6 +65,8 @@ public class Project {
     public LocalDate getStartsOn() { return startsOn; }
     public LocalDate getEndsOn() { return endsOn; }
     public ProjectStatus getStatus() { return status; }
+    public Instant getArchivedAt() { return archivedAt; }
+    public String getArchivedBy() { return archivedBy; }
     public Long getVersion() { return version; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
