@@ -40,6 +40,8 @@ export function resolveRoute(pathname: string): Route {
     ? placeholders[pathname]
     : undefined;
   if (title) return { kind: 'placeholder', title };
+  if (/^\/join\/[0-9a-f]{64}$/.test(pathname))
+    return { kind: 'placeholder', title: 'Yêu cầu tham gia dự án' };
   if (/^\/projects\/[^/]+$/.test(pathname))
     return { kind: 'placeholder', title: 'Chi tiết dự án' };
   if (/^\/tasks\/[^/]+$/.test(pathname))

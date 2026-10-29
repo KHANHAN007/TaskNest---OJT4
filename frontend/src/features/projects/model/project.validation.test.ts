@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { generateProjectCode, validateProjectForm } from './project.validation';
-
+import {
+  canArchiveOrReopenProject,
+  canEditProject,
+  formatProjectDateRange,
+  generateProjectCode,
+  hasRunningTimerInProject,
+  validateProjectArchiveAction,
+  validateProjectForm,
+} from './project.validation';
 describe('validateProjectForm', () => {
   it('rejects short or empty name', () => {
     const result = validateProjectForm({
@@ -69,5 +76,67 @@ describe('generateProjectCode', () => {
 
   it('generates two letters for single-word name', () => {
     expect(generateProjectCode('Growth')).toBe('GR');
+  });
+});
+
+describe('canEditProject & updateProjectDetails (Owner/Manager only)', () => {
+  it('allows only Owner and Manager of ACTIVE projects to edit details', () => {
+    expect(canEditProject({ role: 'Owner', status: 'ACTIVE' })).toBe(true);
+    expect(canEditProject({ role: 'Manager', status: 'ACTIVE' })).toBe(true);
+    expect(canEditProject({ role: 'Member', status: 'ACTIVE' })).toBe(false);
+    expect(canEditProject({ role: 'Owner', status: 'ARCHIVED' })).toBe(false);
+    expect(canEditProject({ role: 'Manager', status: 'ARCHIVED' })).toBe(false);
+  });
+
+  it('formats schedule dates', () => {
+    expect(formatProjectDateRange('2026-05-15', '2026-08-20')).toBe('15 thg 5, 2026 – 20 thg 8, 2026');
+  });
+
+  it('enforces Owner-only archive/reopen, version requirement, and blocks archiving when a timer is running', () => {
+    expect(canArchiveOrReopenProject({ role: 'Owner' })).toBe(true);
+    expect(canArchiveOrReopenProject({ role: 'Manager' })).toBe(false);
+    expect(canArchiveOrReopenProject({ role: 'Member' })).toBe(false);
+
+    const entriesWithRunningTimer = [
+      { projectId: 7, endedAt: null },
+      { projectId: 8, endedAt: '2026-10-20T10:00:00Z' },
+    ];
+    expect(hasRunningTimerInProject('7', entriesWithRunningTimer)).toBe(true);
+    expect(hasRunningTimerInProject('8', entriesWithRunningTimer)).toBe(false);
+
+    expect(
+      validateProjectArchiveAction(
+        { id: '7', role: 'Manager', status: 'ACTIVE', version: 1 },
+        [],
+      ),
+    ).toContain('Chỉ Owner');
+
+    expect(
+      validateProjectArchiveAction(
+        { id: '7', role: 'Owner', status: 'ACTIVE', version: undefined },
+        [],
+      ),
+    ).toContain('Phiên bản dự án');
+
+    expect(
+      validateProjectArchiveAction(
+        { id: '7', role: 'Owner', status: 'ACTIVE', version: 1 },
+        entriesWithRunningTimer,
+      ),
+    ).toContain('phiên ghi giờ đang chạy');
+
+    expect(
+      validateProjectArchiveAction(
+        { id: '7', role: 'Owner', status: 'ACTIVE', version: 1 },
+        [{ projectId: 7, endedAt: '2026-10-20T10:00:00Z' }],
+      ),
+    ).toBeUndefined();
+
+    expect(
+      validateProjectArchiveAction(
+        { id: '7', role: 'Owner', status: 'ARCHIVED', version: 2 },
+        entriesWithRunningTimer,
+      ),
+    ).toBeUndefined();
   });
 });

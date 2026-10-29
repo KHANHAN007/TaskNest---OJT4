@@ -1,113 +1,174 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Modal } from '../../../../shared/ui/Modal';
-
-export interface ShareProjectModalProps {
-  open: boolean;
-  projectName: string;
-  projectCode: string;
-  onClose: () => void;
-}
-
+import {
+  changeProjectShareLink,
+  getProjectShareLink,
+  projectJoinUrl,
+} from '../../api/project-members.api';
+import type { ProjectShareLink } from '../../model/project-member.types';
 export function ShareProjectModal({
   open,
+  userId,
+  projectId,
   projectName,
-  projectCode,
   onClose,
-}: ShareProjectModalProps) {
+}: {
+  open: boolean;
+  userId: string;
+  projectId: string;
+  projectName: string;
+  onClose: () => void;
+}) {
+  const [link, setLink] = useState<ProjectShareLink | null>();
+  const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const inviteUrl = `${window.location.origin}/join/${projectCode.toLowerCase()}-invite-98234`;
-
-  const handleCopy = () => {
-    void navigator.clipboard.writeText(inviteUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getProjectShareLink(userId, projectId)
+      .then((value) => {
+        if (active) {
+          setLink(value);
+          setError('');
+          setCopied(false);
+        }
+      })
+      .catch((cause) => {
+        if (active)
+          setError(
+            cause instanceof Error ? cause.message : 'Không thể tải liên kết.',
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, userId, projectId]);
+  const url = link ? projectJoinUrl(window.location.origin, link.code) : '';
+  const update = async (action: 'CREATE' | 'ROTATE' | 'DISABLE') => {
+    if (busy.current) return;
+    if (
+      action !== 'CREATE' &&
+      !window.confirm(
+        action === 'ROTATE'
+          ? 'Tạo lại sẽ vô hiệu hóa link và QR cũ. Tiếp tục?'
+          : 'Tắt link và QR hiện tại?',
+      )
+    )
+      return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    try {
+      setLink(await changeProjectShareLink(userId, projectId, action));
+      setCopied(false);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Không thể cập nhật liên kết.',
+      );
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
   };
-
   return (
-    <Modal open={open} onClose={onClose} title="Chia sẻ liên kết & QR">
-      <div className="space-y-5 text-center">
-        <p className="text-xs text-muted">
-          Bất kỳ ai có liên kết hoặc mã QR này đều có thể gửi yêu cầu tham gia dự án{' '}
-          <strong className="text-ink">{projectName}</strong>.
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!busy.current) onClose();
+      }}
+      title="Chia sẻ link / QR"
+    >
+      <div className="space-y-5">
+        <p className="text-sm leading-6 text-muted">
+          Người mở link hoặc quét QR có thể gửi yêu cầu tham gia{' '}
+          <strong className="text-ink">{projectName}</strong>. Owner hoặc
+          Manager cần duyệt trước khi họ trở thành thành viên.
         </p>
-
-        {/* QR Code Container */}
-        <div className="mx-auto flex size-44 items-center justify-center rounded-2xl border border-line/80 bg-white p-3 shadow-inner">
-          <svg
-            className="size-full text-slate-900"
-            viewBox="0 0 100 100"
-            fill="currentColor"
-          >
-            {/* Realistic SVG QR Pattern */}
-            <rect x="0" y="0" width="30" height="30" rx="3" />
-            <rect x="5" y="5" width="20" height="20" fill="white" rx="1" />
-            <rect x="10" y="10" width="10" height="10" />
-
-            <rect x="70" y="0" width="30" height="30" rx="3" />
-            <rect x="75" y="5" width="20" height="20" fill="white" rx="1" />
-            <rect x="80" y="10" width="10" height="10" />
-
-            <rect x="0" y="70" width="30" height="30" rx="3" />
-            <rect x="5" y="75" width="20" height="20" fill="white" rx="1" />
-            <rect x="10" y="80" width="10" height="10" />
-
-            {/* Pattern Dots */}
-            <rect x="38" y="10" width="8" height="8" />
-            <rect x="50" y="10" width="8" height="8" />
-            <rect x="38" y="24" width="8" height="8" />
-            <rect x="10" y="38" width="8" height="8" />
-            <rect x="24" y="38" width="8" height="8" />
-            <rect x="42" y="42" width="16" height="16" rx="2" fill="#4f46e5" />
-            <rect x="68" y="38" width="8" height="8" />
-            <rect x="82" y="38" width="8" height="8" />
-            <rect x="38" y="68" width="8" height="8" />
-            <rect x="54" y="68" width="8" height="8" />
-            <rect x="68" y="68" width="8" height="8" />
-            <rect x="82" y="68" width="8" height="8" />
-            <rect x="68" y="82" width="8" height="8" />
-          </svg>
-        </div>
-
-        {/* Copy Link Input */}
-        <div>
-          <label className="block text-left text-xs font-semibold text-ink">
-            Liên kết mời trực tiếp
-          </label>
-          <div className="mt-1.5 flex gap-2">
-            <input
-              type="text"
-              readOnly
-              value={inviteUrl}
-              className="w-full truncate rounded-xl border border-line bg-surface px-3 py-2 text-xs text-muted focus:outline-none"
-            />
+        {error && (
+          <p role="alert" className="text-sm text-red-500">
+            {error}
+          </p>
+        )}
+        {link ? (
+          <>
+            <div className="mx-auto w-fit rounded-2xl bg-white p-4">
+              <QRCodeSVG
+                value={url}
+                size={200}
+                level="M"
+                marginSize={4}
+                title={`Yêu cầu tham gia ${projectName}`}
+              />
+            </div>
+            <label className="block text-sm font-semibold">
+              Liên kết yêu cầu tham gia
+              <input
+                readOnly
+                value={url}
+                className="mt-2 w-full rounded-xl border border-line bg-field p-3 text-xs font-normal text-ink"
+              />
+            </label>
             <button
-              type="button"
-              onClick={handleCopy}
-              className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                copied
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-accent text-on-accent hover:bg-accent-hover'
-              }`}
+              disabled={pending}
+              className="w-full rounded-xl bg-accent p-3 text-sm font-semibold text-on-accent disabled:opacity-50"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setCopied(true);
+                  setError('');
+                } catch {
+                  setError(
+                    'Không thể sao chép. Bạn có thể chọn và sao chép liên kết thủ công.',
+                  );
+                }
+              }}
             >
-              {copied ? 'Đã chép!' : 'Sao chép'}
+              {copied ? 'Đã sao chép' : 'Sao chép liên kết'}
+            </button>
+            <p className="text-xs leading-5 text-muted">
+              Tạo bởi {link.creatorName ?? link.createdBy}. Link/QR không tự hết
+              hạn. Tắt hoặc tạo lại không hủy các yêu cầu đã gửi.
+            </p>
+            <div className="flex gap-3">
+              <button
+                disabled={pending}
+                onClick={() => void update('ROTATE')}
+                className="flex-1 rounded-xl border border-line p-2 text-sm disabled:opacity-50"
+              >
+                Tạo lại link / QR
+              </button>
+              <button
+                disabled={pending}
+                onClick={() => void update('DISABLE')}
+                className="rounded-xl border border-line p-2 text-sm text-red-500 disabled:opacity-50"
+              >
+                Tắt liên kết
+              </button>
+            </div>
+          </>
+        ) : link === null ? (
+          <div className="rounded-xl border border-dashed border-line p-6 text-center">
+            <p className="mb-4 text-sm text-muted">
+              Chưa có liên kết đang hoạt động.
+            </p>
+            <button
+              disabled={pending}
+              onClick={() => void update('CREATE')}
+              className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
+            >
+              {pending ? 'Đang tạo…' : 'Tạo link / QR'}
             </button>
           </div>
-        </div>
-
-        <div className="flex items-center justify-between rounded-xl border border-line/60 bg-field/50 px-3.5 py-2.5 text-xs text-muted">
-          <span>Thời hạn liên kết</span>
-          <span className="font-medium text-ink">Có hiệu lực trong 7 ngày</span>
-        </div>
-
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full rounded-xl border border-line bg-surface py-2 text-xs font-semibold text-ink transition-colors hover:bg-tint"
-          >
-            Đóng
-          </button>
-        </div>
+        ) : (
+          !error && (
+            <p role="status" className="text-sm text-muted">
+              Đang tải liên kết…
+            </p>
+          )
+        )}
       </div>
     </Modal>
   );

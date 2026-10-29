@@ -3,7 +3,6 @@ package vn.tasknest.workservice.api.project;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
-/** Contract for the teammate implementing update; no endpoint is enabled until implemented. */
 public record UpdateProjectRequest(
     @NotBlank @Size(min = 3, max = 100) String name,
     @NotBlank @Size(min = 10, max = 500) String description,
@@ -11,7 +10,7 @@ public record UpdateProjectRequest(
     @NotNull @PositiveOrZero Long version
 ) {
     public UpdateProjectRequest {
-        name = name == null ? null : name.strip();
+        name = name == null ? null : name.strip().replaceAll("\\s+", " ");
         description = description == null ? null : description.strip();
     }
     @AssertTrue(message = "Ngày kết thúc không được trước ngày bắt đầu.")

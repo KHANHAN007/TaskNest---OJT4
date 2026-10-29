@@ -1,7 +1,83 @@
-import type { ProjectFormData, ProjectValidationResult } from './project.types';
+import type {
+  MyProjectItem,
+  ProjectFormData,
+  ProjectValidationResult,
+} from './project.types';
 
 export function normalizeProjectName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
+}
+
+export function canEditProject(
+  project: Pick<MyProjectItem, 'role' | 'status'> | null | undefined,
+): boolean {
+  if (!project) return false;
+  return (
+    project.status === 'ACTIVE' &&
+    (project.role === 'Owner' || project.role === 'Manager')
+  );
+}
+
+export function canArchiveOrReopenProject(
+  project: Pick<MyProjectItem, 'role'> | null | undefined,
+): boolean {
+  if (!project) return false;
+  return project.role === 'Owner';
+}
+
+export function hasRunningTimerInProject(
+  projectId: string | number,
+  timeEntries?: ReadonlyArray<{
+    projectId: number | string;
+    endedAt: string | null;
+  }>,
+): boolean {
+  if (!timeEntries || timeEntries.length === 0) return false;
+  const targetId = String(projectId);
+  return timeEntries.some(
+    (entry) => String(entry.projectId) === targetId && entry.endedAt === null,
+  );
+}
+
+export function validateProjectArchiveAction(
+  project:
+    | Pick<MyProjectItem, 'id' | 'role' | 'status' | 'version'>
+    | null
+    | undefined,
+  timeEntries?: ReadonlyArray<{
+    projectId: number | string;
+    endedAt: string | null;
+  }>,
+): string | undefined {
+  if (!project) {
+    return 'Không tìm thấy thông tin dự án.';
+  }
+  if (!canArchiveOrReopenProject(project)) {
+    return 'Chỉ Owner mới có quyền lưu trữ hoặc mở lại dự án.';
+  }
+  if (project.version === undefined || project.version === null) {
+    return 'Phiên bản dự án không xác định. Vui lòng tải lại trang và thử lại.';
+  }
+  if (
+    project.status === 'ACTIVE' &&
+    hasRunningTimerInProject(project.id, timeEntries)
+  ) {
+    return 'Không thể lưu trữ dự án khi vẫn còn phiên ghi giờ đang chạy. Vui lòng dừng tất cả phiên ghi giờ trước.';
+  }
+  return undefined;
+}
+
+export function formatProjectDateRange(start?: string, end?: string): string {
+  if (!start && !end) return 'Linh hoạt';
+  const formatDate = (iso: string) => {
+    const parts = iso.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]} thg ${parseInt(parts[1], 10)}, ${parts[0]}`;
+    }
+    return iso;
+  };
+  if (start && end) return `${formatDate(start)} – ${formatDate(end)}`;
+  return formatDate(start || end || '');
 }
 
 export function validateProjectForm(

@@ -1,467 +1,427 @@
-import { useState } from 'react';
-import type {
-  ProjectMember,
-  ProjectRole,
-  SentInvitation,
-  ProjectJoinRequest,
-  ProjectMemberTab,
-} from '../../model/project-member.types';
+import { useRef, useState } from 'react';
+import { useSession } from '../../../auth';
+import { useWorkspace } from '../../../workspace';
+import { useProjectMembers } from '../../hooks/useProjectMembers';
 import {
-  INITIAL_PROJECT_MEMBERS,
-  INITIAL_SENT_INVITATIONS,
-  INITIAL_PROJECT_JOIN_REQUESTS,
-} from '../../mocks/project-members.mock';
+  cancelProjectInvitation,
+  decideProjectRequest,
+  inviteProjectMember,
+  removeProjectMember,
+  setProjectMemberRole,
+} from '../../api/project-members.api';
+import type { ProjectMemberTab } from '../../model/project-member.types';
+import type { MyProjectItem } from '../../model/project.types';
 import { InviteMemberModal } from '../modals/InviteMemberModal';
 import { ShareProjectModal } from '../modals/ShareProjectModal';
-
+const statuses: Record<string, string> = {
+  ACTIVE: 'Đang tham gia',
+  PENDING: 'Chờ phản hồi',
+  ACCEPTED: 'Đã chấp nhận',
+  REJECTED: 'Đã từ chối',
+  CANCELLED: 'Đã hủy',
+  EXPIRED: 'Hết hạn',
+  CLOSED: 'Đã đóng',
+};
+const roles: Record<string, string> = {
+  Owner: 'Chủ dự án',
+  Manager: 'Quản lý',
+  Member: 'Thành viên',
+};
+const date = (value: string) =>
+  new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 export interface ProjectMembersViewProps {
-  projectName: string;
-  projectCode: string;
-  currentUserRole?: ProjectRole;
+  project: MyProjectItem;
 }
+export function ProjectMembersView({ project }: ProjectMembersViewProps) {
+  const session = useSession();
+  return session.status === 'authenticated' ? (
+    <Members
+      key={`${session.user.id}/${project.id}`}
+      project={project}
+      userId={session.user.id}
+    />
+  ) : null;
+}
+function Members({
+  project,
+  userId,
+}: {
+  project: MyProjectItem;
+  userId: string;
+}) {
+  const [tab, setTab] = useState<ProjectMemberTab>('members');
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState('');
+  const busy = useRef(false);
+  const workspace = useWorkspace();
 
-export function ProjectMembersView({
-  projectName,
-  projectCode,
-  currentUserRole = 'Manager',
-}: ProjectMembersViewProps) {
-  const [activeTab, setActiveTab] = useState<ProjectMemberTab>('invitations');
-  const [members, setMembers] = useState<ProjectMember[]>(INITIAL_PROJECT_MEMBERS);
-  const [invitations, setInvitations] = useState<SentInvitation[]>(INITIAL_SENT_INVITATIONS);
-  const [requests, setRequests] = useState<ProjectJoinRequest[]>(INITIAL_PROJECT_JOIN_REQUESTS);
-
-  const [inviteModalOpen, setInviteModalOpen] = useState(false);
-  const [shareModalOpen, setShareModalOpen] = useState(false);
-
-  // Handle revoking invitation
-  const handleRevokeInvitation = (invitationId: string) => {
-    setInvitations((prev) => prev.filter((item) => item.id !== invitationId));
+  const {
+    data,
+    error: loadError,
+    refresh,
+  } = useProjectMembers(userId, project.id, tab, page, size);
+  const manager = !!data && data.role !== 'MEMBER';
+  const editable = manager && !data?.archived && project.status !== 'ARCHIVED';
+  const owner = data?.role === 'OWNER' && editable;
+  const reload = async () => {
+    await Promise.all([refresh(), workspace.refresh()]);
   };
-
-  // Handle accepting join request
-  const handleAcceptRequest = (request: ProjectJoinRequest) => {
-    const newMember: ProjectMember = {
-      id: `mem-${Date.now()}`,
-      name: request.name,
-      email: request.email,
-      role: 'Member',
-      avatarText: request.avatarText,
-      avatarColor: request.avatarColor,
-      joinedAt: 'Vừa xong',
-    };
-    setMembers((prev) => [...prev, newMember]);
-    setRequests((prev) => prev.filter((r) => r.id !== request.id));
+  const action = async (operation: () => Promise<unknown>, message: string) => {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    setFeedback('');
+    try {
+      await operation();
+      setFeedback(message);
+      await reload();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Không thể thực hiện thao tác.',
+      );
+      await refresh();
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
   };
-
-  // Handle rejecting join request
-  const handleRejectRequest = (requestId: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== requestId));
-  };
-
-  // Handle sending new invitation
-  const handleSendInvite = (email: string, role: ProjectRole) => {
-    const initials = email.slice(0, 2).toUpperCase();
-    const colors = [
-      'bg-indigo-600/30 text-indigo-300 ring-1 ring-indigo-500/30',
-      'bg-pink-600/30 text-pink-300 ring-1 ring-pink-500/30',
-      'bg-cyan-600/30 text-cyan-300 ring-1 ring-cyan-500/30',
-    ];
-    const newInvite: SentInvitation = {
-      id: `inv-send-${Date.now()}`,
-      email,
-      invitedByName: 'An Linh',
-      invitedAt: 'Vừa xong',
-      role,
-      status: 'PENDING',
-      avatarText: initials,
-      avatarColor: colors[Math.floor(Math.random() * colors.length)],
-    };
-    setInvitations((prev) => [newInvite, ...prev]);
-  };
-
-  // Handle role change
-  const handleChangeRole = (memberId: string, newRole: ProjectRole) => {
-    setMembers((prev) =>
-      prev.map((m) => (m.id === memberId ? { ...m, role: newRole } : m)),
-    );
-  };
-
-  // Handle remove member
-  const handleRemoveMember = (memberId: string) => {
-    setMembers((prev) => prev.filter((m) => m.id !== memberId));
-  };
-
+  const tabs = manager
+    ? (['members', 'invitations', 'requests'] as const)
+    : (['members'] as const);
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Top Action & Sub-header Bar (Matching Figma screenshot) */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-ink">Thành viên & lời mời</h2>
-          <p className="mt-1 text-xs text-muted">
-            {members.length} thành viên đang tham gia dự án.
+          <h2 className="text-xl font-bold text-ink">Thành viên & lời mời</h2>
+          <p className="mt-1 text-sm text-muted">
+            Quản lý người tham gia và các yêu cầu vào dự án.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Manager status pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-medium text-indigo-400">
-            <span className="size-1.5 rounded-full bg-indigo-400 animate-pulse" />
-            <span>{currentUserRole} · Đang hoạt động</span>
+        {editable && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShareOpen(true)}
+              className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold"
+            >
+              Chia sẻ link / QR
+            </button>
+            <button
+              onClick={() => setInviteOpen(true)}
+              className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent"
+            >
+              Mời thành viên
+            </button>
           </div>
-
-          {/* Share QR / Link Button */}
-          <button
-            type="button"
-            onClick={() => setShareModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface/80 px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-tint hover:border-line/80 dark:border-[#22293d] dark:bg-[#151a27]"
-          >
-            <svg
-              className="size-4 text-muted"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
-              />
-            </svg>
-            <span>Chia sẻ link / QR</span>
-          </button>
-
-          {/* Invite Member Primary Button */}
-          <button
-            type="button"
-            onClick={() => setInviteModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent shadow-sm transition-all hover:bg-accent-hover hover:shadow"
-          >
-            <svg
-              className="size-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4v16m8-8H4"
-              />
-            </svg>
-            <span>Mời thành viên</span>
-          </button>
-        </div>
+        )}
       </div>
-
-      {/* Sub-Tabs: Thành viên / Lời mời đã gửi / Yêu cầu tham gia */}
-      <div className="flex items-center gap-2 border-b border-line/60 pb-3 dark:border-[#22293d]">
-        <button
-          type="button"
-          onClick={() => setActiveTab('members')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-            activeTab === 'members'
-              ? 'bg-field text-ink shadow-2xs dark:bg-[#1e2538]'
-              : 'text-muted hover:text-ink hover:bg-field/40'
-          }`}
-        >
-          <span>Thành viên</span>
-          <span
-            className={`rounded-full px-1.5 py-0.2 text-[11px] font-bold ${
-              activeTab === 'members'
-                ? 'bg-accent/15 text-accent'
-                : 'bg-field text-muted dark:bg-[#252e44]'
-            }`}
+      <div
+        className="flex gap-2 overflow-x-auto border-b border-line pb-3"
+        aria-label="Danh sách thành viên và lời mời"
+      >
+        {tabs.map((value) => (
+          <button
+            key={value}
+            aria-pressed={tab === value}
+            onClick={() => {
+              setTab(value);
+              setPage(0);
+              setError('');
+              setFeedback('');
+            }}
+            className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === value ? 'bg-tint text-accent' : 'text-muted hover:text-ink'}`}
           >
-            {members.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('invitations')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-            activeTab === 'invitations'
-              ? 'bg-field text-ink shadow-2xs dark:bg-[#1e2538]'
-              : 'text-muted hover:text-ink hover:bg-field/40'
-          }`}
-        >
-          <span>Lời mời đã gửi</span>
-          <span
-            className={`rounded-full px-1.5 py-0.2 text-[11px] font-bold ${
-              activeTab === 'invitations'
-                ? 'bg-accent/15 text-accent'
-                : 'bg-field text-muted dark:bg-[#252e44]'
-            }`}
-          >
-            {invitations.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('requests')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-            activeTab === 'requests'
-              ? 'bg-field text-ink shadow-2xs dark:bg-[#1e2538]'
-              : 'text-muted hover:text-ink hover:bg-field/40'
-          }`}
-        >
-          <span>Yêu cầu tham gia</span>
-          <span
-            className={`rounded-full px-1.5 py-0.2 text-[11px] font-bold ${
-              activeTab === 'requests'
-                ? 'bg-accent/15 text-accent'
-                : 'bg-field text-muted dark:bg-[#252e44]'
-            }`}
-          >
-            {requests.length}
-          </span>
-        </button>
+            {value === 'members'
+              ? 'Thành viên'
+              : value === 'invitations'
+                ? 'Lời mời đã gửi'
+                : 'Yêu cầu tham gia'}
+          </button>
+        ))}
       </div>
-
-      {/* Tab 2: Lời mời đã gửi (Matching Screenshot UI) */}
-      {activeTab === 'invitations' && (
-        <div className="overflow-hidden rounded-2xl border border-line/80 bg-surface/90 shadow-2xs dark:border-[#22293d] dark:bg-[#151a27]">
-          {invitations.length > 0 ? (
-            <div className="divide-y divide-line/60 dark:divide-[#22293d]">
-              {invitations.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-field/30 dark:hover:bg-[#1a2133]"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <span
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${inv.avatarColor}`}
-                    >
-                      {inv.avatarText}
-                    </span>
-                    <div>
-                      <h4 className="text-sm font-semibold text-ink">{inv.email}</h4>
-                      <p className="mt-0.5 text-xs text-muted">
-                        Được mời bởi {inv.invitedByName} · {inv.invitedAt}
+      {(error || loadError) && (
+        <p
+          role="alert"
+          className="rounded-xl border border-line bg-surface p-4 text-sm text-red-500"
+        >
+          {error || loadError}
+          <button className="ml-3 underline" onClick={() => void refresh()}>
+            Tải lại
+          </button>
+        </p>
+      )}
+      {feedback && (
+        <p role="status" className="rounded-xl bg-tint p-3 text-sm text-ink">
+          {feedback}
+        </p>
+      )}
+      {!data && !loadError && (
+        <p role="status" className="py-10 text-center text-sm text-muted">
+          Đang tải dữ liệu…
+        </p>
+      )}
+      {data && (
+        <>
+          <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+            {!data.items.length && (
+              <p className="p-10 text-center text-sm text-muted">
+                {tab === 'members'
+                  ? 'Chưa có thành viên.'
+                  : tab === 'invitations'
+                    ? 'Chưa có lời mời đã gửi.'
+                    : 'Chưa có yêu cầu tham gia.'}
+              </p>
+            )}
+            {data.items.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tint text-xs font-bold text-accent">
+                    {item.name
+                      .trim()
+                      .split(/\s+/)
+                      .slice(-2)
+                      .map((part) => part[0])
+                      .join('')
+                      .toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-ink">
+                      {item.name}
+                      {item.userId === userId && (
+                        <span className="ml-2 text-xs text-accent">Bạn</span>
+                      )}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      {tab === 'members'
+                        ? 'Tham gia'
+                        : tab === 'invitations'
+                          ? `Mời bởi ${item.actorName ?? item.actorId} ·`
+                          : 'Gửi lúc'}{' '}
+                      {date(item.createdAt)}
+                    </p>
+                    {item.reason && (
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">
+                        {item.reason}
                       </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4 self-end sm:self-auto">
-                    {/* Status badge: Đang chờ */}
-                    <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-400 border border-amber-500/20">
-                      Đang chờ
-                    </span>
-
-                    {/* Revoke button: Thu hồi */}
-                    <button
-                      type="button"
-                      onClick={() => handleRevokeInvitation(inv.id)}
-                      className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted hover:text-red-400 transition-colors"
-                    >
-                      Thu hồi
-                    </button>
+                    )}
+                    {item.expiresAt && (
+                      <p className="mt-1 text-xs text-muted">
+                        Hết hạn: {date(item.expiresAt)}
+                      </p>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="py-12 text-center">
-              <svg
-                className="mx-auto size-10 text-muted/50"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.5}
-                  d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                />
-              </svg>
-              <p className="mt-3 text-sm font-medium text-ink">Chưa có lời mời nào đang chờ</p>
-              <p className="mt-1 text-xs text-muted">
-                Bạn có thể gửi lời mời tham gia dự án bằng nút &quot;Mời thành viên&quot;.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tab 1: Thành viên đang tham gia (12 thành viên) */}
-      {activeTab === 'members' && (
-        <div className="overflow-hidden rounded-2xl border border-line/80 bg-surface/90 shadow-2xs dark:border-[#22293d] dark:bg-[#151a27]">
-          <div className="divide-y divide-line/60 dark:divide-[#22293d]">
-            {members.map((member) => (
-              <div
-                key={member.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-field/30 dark:hover:bg-[#1a2133]"
-              >
-                <div className="flex items-center gap-3.5">
-                  <span
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${member.avatarColor}`}
-                  >
-                    {member.avatarText}
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-semibold text-ink">{member.name}</h4>
-                      {member.isCurrentUser && (
-                        <span className="rounded-full bg-accent/10 px-2 py-0.2 text-[10px] font-semibold text-accent">
-                          Bạn
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+                  {tab === 'members' ? (
+                    <>
+                      {owner && item.role !== 'Owner' ? (
+                        <label className="text-xs text-muted">
+                          Vai trò
+                          <select
+                            aria-label={`Vai trò của ${item.name}`}
+                            disabled={pending}
+                            value={item.role}
+                            onChange={(event) => {
+                              const role = event.target.value as
+                                | 'Member'
+                                | 'Manager';
+                              if (
+                                window.confirm(
+                                  role === 'Manager'
+                                    ? 'Chỉ định Manager mới sẽ đưa Manager hiện tại về Member. Tiếp tục?'
+                                    : 'Đổi thành viên này về vai trò Member?',
+                                )
+                              )
+                                void action(
+                                  () =>
+                                    setProjectMemberRole(
+                                      userId,
+                                      project.id,
+                                      item.userId,
+                                      role,
+                                    ),
+                                  'Đã cập nhật vai trò.',
+                                );
+                            }}
+                            className="ml-2 rounded-lg border border-line bg-field p-2 text-sm text-ink"
+                          >
+                            <option value="Manager">Quản lý</option>
+                            <option value="Member">Thành viên</option>
+                          </select>
+                        </label>
+                      ) : (
+                        <span className="rounded-full bg-tint px-3 py-1 text-xs text-accent">
+                          {roles[item.role]}
                         </span>
                       )}
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted">{member.email}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4 self-end sm:self-auto">
-                  <span className="hidden text-xs text-muted md:inline">
-                    Tham gia {member.joinedAt}
-                  </span>
-
-                  {/* Role selector or badge */}
-                  {currentUserRole === 'Owner' && !member.isCurrentUser ? (
-                    <select
-                      value={member.role}
-                      onChange={(e) =>
-                        handleChangeRole(member.id, e.target.value as ProjectRole)
-                      }
-                      className="rounded-xl border border-line bg-field/60 px-2.5 py-1 text-xs font-medium text-ink focus:border-accent focus:outline-none dark:bg-[#1f2638]"
-                    >
-                      <option value="Manager">Quản lý (Manager)</option>
-                      <option value="Member">Thành viên (Member)</option>
-                    </select>
+                      {owner && item.role !== 'Owner' && (
+                        <button
+                          disabled={pending}
+                          className="text-xs font-semibold text-red-500 disabled:opacity-50"
+                          onClick={() => {
+                            if (window.confirm(`Xóa ${item.name} khỏi dự án?`))
+                              void action(
+                                () =>
+                                  removeProjectMember(
+                                    userId,
+                                    project.id,
+                                    item.userId,
+                                  ),
+                                'Đã xóa thành viên.',
+                              );
+                          }}
+                        >
+                          Xóa khỏi dự án
+                        </button>
+                      )}
+                    </>
                   ) : (
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        member.role === 'Owner'
-                          ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20'
-                          : member.role === 'Manager'
-                            ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                            : 'bg-field text-muted dark:bg-[#1f2638]'
-                      }`}
-                    >
-                      {member.role}
-                    </span>
-                  )}
-
-                  {/* Action button if manager / owner */}
-                  {!member.isCurrentUser && member.role !== 'Owner' && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveMember(member.id)}
-                      className="rounded-lg p-1 text-muted hover:text-red-400 transition-colors"
-                      title="Xóa khỏi dự án"
-                    >
-                      <svg
-                        className="size-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                        />
-                      </svg>
-                    </button>
+                    <>
+                      <span className="rounded-full bg-tint px-3 py-1 text-xs text-ink">
+                        {tab === 'requests' && item.status === 'PENDING'
+                          ? 'Chờ duyệt'
+                          : (statuses[item.status] ?? item.status)}
+                      </span>
+                      {editable &&
+                        item.status === 'PENDING' &&
+                        (tab === 'invitations' ? (
+                          item.actorId === userId && (
+                            <button
+                              disabled={pending}
+                              className="text-xs font-semibold text-red-500 disabled:opacity-50"
+                              onClick={() =>
+                                void action(
+                                  () =>
+                                    cancelProjectInvitation(
+                                      userId,
+                                      project.id,
+                                      item.id,
+                                    ),
+                                  'Đã thu hồi lời mời.',
+                                )
+                              }
+                            >
+                              Thu hồi
+                            </button>
+                          )
+                        ) : (
+                          <>
+                            <button
+                              disabled={pending}
+                              className="rounded-lg border border-line px-3 py-2 text-xs disabled:opacity-50"
+                              onClick={() =>
+                                void action(
+                                  () =>
+                                    decideProjectRequest(
+                                      userId,
+                                      project.id,
+                                      item.id,
+                                      false,
+                                    ),
+                                  'Đã từ chối yêu cầu.',
+                                )
+                              }
+                            >
+                              Từ chối
+                            </button>
+                            <button
+                              disabled={pending}
+                              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-on-accent disabled:opacity-50"
+                              onClick={() =>
+                                void action(
+                                  () =>
+                                    decideProjectRequest(
+                                      userId,
+                                      project.id,
+                                      item.id,
+                                      true,
+                                    ),
+                                  'Đã thêm thành viên vào dự án.',
+                                )
+                              }
+                            >
+                              Chấp nhận
+                            </button>
+                          </>
+                        ))}
+                    </>
                   )}
                 </div>
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Tab 3: Yêu cầu tham gia (3 yêu cầu) */}
-      {activeTab === 'requests' && (
-        <div className="overflow-hidden rounded-2xl border border-line/80 bg-surface/90 shadow-2xs dark:border-[#22293d] dark:bg-[#151a27]">
-          {requests.length > 0 ? (
-            <div className="divide-y divide-line/60 dark:divide-[#22293d]">
-              {requests.map((req) => (
-                <div
-                  key={req.id}
-                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-field/30 dark:hover:bg-[#1a2133]"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <span
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${req.avatarColor}`}
-                    >
-                      {req.avatarText}
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-semibold text-ink">{req.name}</h4>
-                        <span className="text-xs text-muted">({req.email})</span>
-                      </div>
-                      <p className="mt-1 text-xs text-muted font-normal italic">
-                        &quot;{req.message}&quot;
-                      </p>
-                      <span className="mt-1 block text-[11px] text-muted/70">
-                        Gửi lúc: {req.requestedAt}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 self-end sm:self-auto">
-                    <button
-                      type="button"
-                      onClick={() => handleRejectRequest(req.id)}
-                      className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:text-red-400 hover:border-red-400/30 transition-colors"
-                    >
-                      Từ chối
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAcceptRequest(req)}
-                      className="rounded-xl bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover transition-colors"
-                    >
-                      Chấp nhận
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="py-12 text-center">
-              <svg
-                className="mx-auto size-10 text-muted/50"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
+            <span>
+              {data.total} kết quả · Trang {page + 1}/
+              {Math.max(1, Math.ceil(data.total / size))}
+            </span>
+            <div className="flex items-center gap-3">
+              <select
+                aria-label="Số kết quả mỗi trang"
+                value={size}
+                onChange={(event) => {
+                  setSize(Number(event.target.value));
+                  setPage(0);
+                }}
+                className="rounded-lg border border-line bg-surface p-2 text-ink"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.5}
-                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <p className="mt-3 text-sm font-medium text-ink">Không có yêu cầu tham gia nào</p>
-              <p className="mt-1 text-xs text-muted">
-                Khi có người xin vào dự án qua liên kết hoặc mã QR, yêu cầu sẽ xuất hiện tại đây.
-              </p>
+                {[10, 20, 50].map((value) => (
+                  <option key={value} value={value}>
+                    {value} / trang
+                  </option>
+                ))}
+              </select>
+              <button
+                disabled={page === 0 || pending}
+                onClick={() => setPage((value) => value - 1)}
+                className="disabled:opacity-40"
+              >
+                Trước
+              </button>
+              <button
+                disabled={(page + 1) * size >= data.total || pending}
+                onClick={() => setPage((value) => value + 1)}
+                className="disabled:opacity-40"
+              >
+                Sau
+              </button>
             </div>
-          )}
-        </div>
+          </div>
+        </>
       )}
-
-      {/* Modals */}
-      <InviteMemberModal
-        open={inviteModalOpen}
-        onClose={() => setInviteModalOpen(false)}
-        onInvite={handleSendInvite}
-      />
-
-      <ShareProjectModal
-        open={shareModalOpen}
-        projectName={projectName}
-        projectCode={projectCode}
-        onClose={() => setShareModalOpen(false)}
-      />
-    </div>
+      {editable && (
+        <>
+          <InviteMemberModal
+            open={inviteOpen}
+            onClose={() => setInviteOpen(false)}
+            onInvite={async (email) => {
+              await inviteProjectMember(userId, project.id, email);
+              setFeedback(
+                'Đã tạo lời mời. Email đang được xử lý trong hàng đợi.',
+              );
+              await reload();
+            }}
+          />
+          <ShareProjectModal
+            key={shareOpen ? 'open' : 'closed'}
+            open={shareOpen}
+            userId={userId}
+            projectId={project.id}
+            projectName={project.name}
+            onClose={() => setShareOpen(false)}
+          />
+        </>
+      )}
+    </section>
   );
 }

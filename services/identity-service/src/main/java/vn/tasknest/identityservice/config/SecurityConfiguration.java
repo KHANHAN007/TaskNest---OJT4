@@ -43,7 +43,7 @@ public class SecurityConfiguration {
         return http
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/identity/auth/session").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/identity/auth/session", "/internal/identity/profiles", "/internal/identity/invitation-recipient").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/identity/profile").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/identity/profile/avatar").authenticated()
                 // Endpoint GET công khai

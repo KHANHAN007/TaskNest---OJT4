@@ -1,272 +1,280 @@
 import { useState } from 'react';
+import { useSession } from '../../auth';
+import { useWorkspace } from '../../workspace';
+import { ProjectMembersView } from '../components/members/ProjectMembersView';
 import {
   CreateTaskModal,
   TaskBoard,
-  updateTaskStatus,
   type Task,
   type TaskStatus,
 } from '../../tasks';
 import type { MyProjectItem } from '../model/project.types';
+import {
+  canArchiveOrReopenProject,
+  canEditProject,
+  hasRunningTimerInProject,
+  validateProjectArchiveAction,
+} from '../model/project.validation';
+import {
+  archiveStoredProject,
+  loadProjects,
+  reopenStoredProject,
+} from '../model/project.store';
 import { ProjectOverviewView } from '../components/overview/ProjectOverviewView';
-import { ProjectMembersView } from '../components/members/ProjectMembersView';
-import { useProjects, setProjects } from '../hooks/useProjects';
+import { useProjects } from '../hooks/useProjects';
 import { EditProjectModal } from '../components/modals/EditProjectModal';
 import { ProjectAvatar } from '../components/ProjectAvatar';
 
 interface Props {
   project: MyProjectItem;
   tasks: Task[];
-  onCreateTask: (task: Task) => void;
 }
-
-export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
-  // State for active tab, default to 'tasks' if coming directly from tasks screenshot, or 'overview'
-  const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'members' | 'settings'>('tasks');
+export function ProjectDetailPage({ project, tasks }: Props) {
+  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'settings'>(
+    'overview',
+  );
   const [filter, setFilter] = useState<TaskStatus | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
-  const [createStatus, setCreateStatus] = useState<TaskStatus | undefined>();
   const [editing, setEditing] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const session = useSession();
+  const workspace = useWorkspace();
   const projects = useProjects();
-  const archived = project.status === 'ARCHIVED';
+  const editable = canEditProject(project);
+  const canArchiveOrReopen = canArchiveOrReopenProject(project);
+  const hasRunningTimer = hasRunningTimerInProject(
+    project.id,
+    workspace.data?.timeEntries,
+  );
 
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((current) => (current === msg ? null : current));
+    }, 3200);
+  };
+  const archived = project.status === 'ARCHIVED';
   const openTasks = (status?: TaskStatus) => {
     setFilter(status);
-    setActiveTab('tasks');
+    setTab('tasks');
   };
 
+  const handleArchiveToggle = async () => {
+    if (session.status !== 'authenticated') {
+      showToast('Vui lòng đăng nhập lại.');
+      return;
+    }
+    const validationError = validateProjectArchiveAction(
+      project,
+      workspace.data?.timeEntries,
+    );
+    if (validationError) {
+      showToast(validationError);
+      return;
+    }
+    setIsArchiving(true);
+    try {
+      if (project.status === 'ACTIVE') {
+        const result = await archiveStoredProject(
+          session.user.id,
+          project.id,
+          project.version!,
+        );
+        showToast(`Đã lưu trữ dự án "${result.name}".`);
+      } else {
+        const result = await reopenStoredProject(
+          session.user.id,
+          project.id,
+          project.version!,
+        );
+        showToast(`Đã khôi phục dự án "${result.name}".`);
+      }
+      await workspace.refresh();
+    } catch (err) {
+      await loadProjects(session.user.id);
+      await workspace.refresh();
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Không thể cập nhật trạng thái lưu trữ dự án.',
+      );
+    } finally {
+      setIsArchiving(false);
+    }
+  };
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Project Header Banner (Matching Figma screenshot) */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-line/60 pb-5 dark:border-[#22293d]">
-        <div className="flex items-center gap-3.5">
+    <div className="space-y-6">
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink shadow-xl animate-in slide-in-from-bottom-5"
+        >
+          <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+      <a
+        href="/my-projects"
+        className="inline-flex items-center gap-2 text-sm text-muted hover:text-accent"
+      >
+        ← Dự án của tôi
+      </a>
+      <header className="flex flex-col justify-between gap-5 rounded-2xl border border-line bg-surface p-6 shadow-sm sm:flex-row sm:items-center">
+        <div className="flex min-w-0 items-start gap-4">
           <ProjectAvatar
             code={project.code}
             name={project.name}
             colorClass={project.iconBgClass}
             imageUrl={project.imageUrl}
-            className="size-11 rounded-xl font-bold text-sm select-none"
+            className="size-12"
           />
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-              DỰ ÁN
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-accent">
+              Không gian dự án
+            </p>
+            <h1 className="mt-1 break-words text-2xl font-bold tracking-tight">
               {project.name}
             </h1>
+            <p className="mt-2 max-w-2xl break-words text-sm leading-6 text-muted">
+              {project.description}
+            </p>
+            <p className="mt-3 text-xs text-muted">
+              {project.dateRange} · {project.role}
+            </p>
           </div>
         </div>
-
-        {/* Right side: Member avatars stack & Thành viên action button */}
-        <div className="flex items-center gap-3">
-          <div className="flex -space-x-2">
-            <span
-              title="An Linh"
-              className="flex size-8 items-center justify-center rounded-full bg-violet-600/30 text-xs font-bold text-violet-300 ring-2 ring-canvas dark:ring-[#0b0f19] select-none"
-            >
-              AL
-            </span>
-            <span
-              title="Khánh Linh"
-              className="flex size-8 items-center justify-center rounded-full bg-emerald-600/30 text-xs font-bold text-emerald-300 ring-2 ring-canvas dark:ring-[#0b0f19] select-none"
-            >
-              KL
-            </span>
-            <span
-              title="Quang Huy"
-              className="flex size-8 items-center justify-center rounded-full bg-sky-600/30 text-xs font-bold text-sky-300 ring-2 ring-canvas dark:ring-[#0b0f19] select-none"
-            >
-              QH
-            </span>
-            <span className="flex size-8 items-center justify-center rounded-full bg-panel text-[10px] font-semibold text-muted ring-2 ring-canvas dark:bg-[#1a2133] dark:ring-[#0b0f19] select-none">
-              +9
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('members')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/90 px-3.5 py-1.5 text-xs font-semibold text-muted transition hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent dark:bg-[#151a27] dark:border-[#22293d]"
-          >
-            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"
-              />
-            </svg>
-            <span>Thành viên</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Archived Notice Banner */}
-      {archived && (
-        <p
-          role="status"
-          className="rounded-xl border border-line bg-panel p-4 text-sm text-muted"
+        <span
+          className={`self-start whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${archived ? 'bg-panel text-muted' : 'bg-success-soft text-success'}`}
         >
-          Dự án đã được lưu trữ. Bạn có thể xem dữ liệu; khôi phục dự án để tạo nhiệm vụ mới.
-        </p>
+          {archived ? 'Đã lưu trữ' : 'Đang hoạt động'}
+        </span>
+      </header>
+      {archived && (
+        <div
+          role="status"
+          className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-panel p-4 text-sm text-muted sm:flex-row sm:items-center"
+        >
+          <p>
+            Dự án đã được lưu trữ. Bạn có thể xem dữ liệu; khôi phục dự án để
+            tạo nhiệm vụ mới hoặc chỉnh sửa thông tin.
+          </p>
+          {canArchiveOrReopen && (
+            <button
+              type="button"
+              disabled={isArchiving}
+              onClick={() => void handleArchiveToggle()}
+              className="shrink-0 rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-field disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isArchiving ? 'Đang xử lý...' : 'Khôi phục dự án'}
+            </button>
+          )}
+        </div>
       )}
-
-      {/* Project Navigation Tabs */}
       <nav
         aria-label="Nội dung dự án"
-        className="flex space-x-6 sm:space-x-8 border-b border-line/60 dark:border-[#22293d]"
+        className="flex gap-6 overflow-x-auto border-b border-line"
       >
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('overview');
-            setFilter(undefined);
-          }}
-          className={`border-b-2 py-3 text-xs font-semibold transition ${
-            activeTab === 'overview'
-              ? 'border-accent text-ink'
-              : 'border-transparent text-muted hover:border-line hover:text-ink'
-          }`}
-        >
-          Tổng quan
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('tasks');
-            setFilter(undefined);
-          }}
-          className={`flex items-center gap-2 border-b-2 py-3 text-xs font-semibold transition ${
-            activeTab === 'tasks'
-              ? 'border-accent text-ink'
-              : 'border-transparent text-muted hover:border-line hover:text-ink'
-          }`}
-        >
-          <span>Nhiệm vụ</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-              activeTab === 'tasks' ? 'bg-accent/20 text-accent' : 'bg-field text-muted dark:bg-[#1a2133]'
-            }`}
+        {(
+          [
+            { key: 'overview', label: 'Tổng quan' },
+            { key: 'tasks', label: `Nhiệm vụ (${tasks.length})` },
+            { key: 'members', label: 'Thành viên' },
+            { key: 'settings', label: 'Thông tin dự án' },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.key}
+            aria-current={tab === item.key ? 'page' : undefined}
+            onClick={() => {
+              setTab(item.key);
+              setFilter(undefined);
+            }}
+            className={`whitespace-nowrap border-b-2 px-1 pb-3 text-sm font-semibold ${tab === item.key ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink'}`}
           >
-            {tasks.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('members');
-            setFilter(undefined);
-          }}
-          className={`border-b-2 py-3 text-xs font-semibold transition ${
-            activeTab === 'members'
-              ? 'border-accent text-ink'
-              : 'border-transparent text-muted hover:border-line hover:text-ink'
-          }`}
-        >
-          Thành viên
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('settings');
-            setFilter(undefined);
-          }}
-          className={`border-b-2 py-3 text-xs font-semibold transition ${
-            activeTab === 'settings'
-              ? 'border-accent text-ink'
-              : 'border-transparent text-muted hover:border-line hover:text-ink'
-          }`}
-        >
-          Cài đặt
-        </button>
+            {item.label}
+          </button>
+        ))}
       </nav>
-
-      {/* Tab 1: Tổng quan dự án (Overview View) */}
-      {activeTab === 'overview' && (
-        <ProjectOverviewView
-          tasks={tasks}
-          onNavigateToTasks={openTasks}
-        />
-      )}
-
-      {/* Tab 2: Nhiệm vụ (TaskBoard with Kanban + Table toggle) */}
-      {activeTab === 'tasks' && (
+      {tab === 'overview' ? (
+        <ProjectOverviewView tasks={tasks} onNavigateToTasks={openTasks} />
+      ) : tab === 'tasks' ? (
         <TaskBoard
+          key={filter ?? 'ALL'}
           tasks={tasks}
+          role={project.role}
+          archived={archived}
           initialStatus={filter}
-          onOpenCreateModal={
-            archived
-              ? undefined
-              : (status) => {
-                  setCreateStatus(status);
-                  setModalOpen(true);
-                }
-          }
-          onUpdateTaskStatus={updateTaskStatus}
+          onOpenCreateModal={archived ? undefined : () => setModalOpen(true)}
         />
-      )}
-
-      {/* Tab 3: Thành viên & Lời mời */}
-      {activeTab === 'members' && (
-        <ProjectMembersView
-          projectName={project.name}
-          projectCode={project.code}
-          currentUserRole={project.role as 'Owner' | 'Manager' | 'Member'}
-        />
-      )}
-
-      {/* Tab 4: Cài đặt / Thông tin dự án */}
-      {activeTab === 'settings' && (
-        <section className="rounded-2xl border border-line bg-surface/90 p-6 shadow-xs dark:bg-[#151a27] dark:border-[#22293d]">
+      ) : tab === 'members' ? (
+        <ProjectMembersView project={project} />
+      ) : (
+        <section className="rounded-2xl border border-line bg-surface p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-base font-bold text-ink">Thông tin dự án</h2>
-              <p className="mt-1 text-xs text-muted">
-                Cấu hình thông tin và kế hoạch thực hiện của dự án.
+              <h2 className="font-semibold">Thông tin dự án</h2>
+              <p className="mt-1 text-sm text-muted">
+                Thông tin và kế hoạch thực hiện của nhóm.
               </p>
             </div>
-            {!archived && project.role !== 'Member' && (
-              <button
-                onClick={() => setEditing(true)}
-                className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover"
-              >
-                Chỉnh sửa thông tin
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+                >
+                  Chỉnh sửa
+                </button>
+              )}
+              {canArchiveOrReopen && (
+                <button
+                  type="button"
+                  disabled={isArchiving || (!archived && hasRunningTimer)}
+                  onClick={() => void handleArchiveToggle()}
+                  title={
+                    !archived && hasRunningTimer
+                      ? 'Không thể lưu trữ dự án khi vẫn còn phiên ghi giờ đang chạy (PRJ-07)'
+                      : undefined
+                  }
+                  className="rounded-xl border border-line bg-field px-4 py-2 text-sm font-semibold text-ink transition hover:bg-panel disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isArchiving
+                    ? 'Đang xử lý...'
+                    : archived
+                      ? 'Khôi phục dự án'
+                      : 'Lưu trữ dự án'}
+                </button>
+              )}
+            </div>
           </div>
-
           <dl className="mt-6 grid gap-6 sm:grid-cols-2">
             {[
               { label: 'Tên dự án', value: project.name },
               { label: 'Vai trò của bạn', value: project.role },
-              { label: 'Thời gian thực hiện', value: project.dateRange },
+              { label: 'Thời gian', value: project.dateRange },
               {
                 label: 'Trạng thái',
                 value: archived ? 'Đã lưu trữ' : 'Đang hoạt động',
               },
             ].map((item) => (
-              <div key={item.label} className="rounded-xl border border-line/40 bg-field/50 p-4 dark:border-[#22293d] dark:bg-[#101522]">
+              <div key={item.label}>
                 <dt className="text-xs text-muted">{item.label}</dt>
-                <dd className="mt-1.5 break-words text-sm font-semibold text-ink">
+                <dd className="mt-2 break-words text-sm font-medium">
                   {item.value}
                 </dd>
               </div>
             ))}
           </dl>
-
-          <div className="mt-6 border-t border-line/60 pt-4 dark:border-[#22293d]">
-            <dt className="text-xs text-muted">Mô tả dự án</dt>
-            <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
-              {project.description}
-            </p>
-          </div>
+          <p className="mt-6 whitespace-pre-wrap break-words border-t border-line pt-5 text-sm leading-6 text-muted">
+            {project.description}
+          </p>
         </section>
       )}
-
-      {/* Edit Project Modal */}
       <EditProjectModal
-        open={editing && !archived}
+        open={editing && editable}
         project={project}
         onClose={() => setEditing(false)}
         existingActiveProjectNames={projects
@@ -278,33 +286,16 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
           )
           .map((item) => item.name)}
         onSubmit={(updated) => {
-          const formatDate = (date: string) =>
-            new Date(`${date}T00:00:00`).toLocaleDateString('vi-VN');
-          setProjects((previous) =>
-            previous.map((item) =>
-              item.id === project.id
-                ? {
-                    ...item,
-                    ...updated,
-                    dateRange: `${formatDate(updated.startDate)} – ${formatDate(updated.endDate)}`,
-                    updatedAt: 'Vừa cập nhật xong',
-                    updatedAtMs: Date.now(),
-                  }
-                : item,
-            ),
-          );
+          showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
           setEditing(false);
         }}
       />
-
-      {/* Create Task Modal */}
       <CreateTaskModal
         open={modalOpen && !archived}
         projectId={project.id}
         role={project.role}
-        initialStatus={createStatus}
         onClose={() => setModalOpen(false)}
-        onCreated={onCreateTask}
+        onCreated={() => showToast('Đã tạo nhiệm vụ thành công.')}
       />
     </div>
   );

@@ -3,11 +3,9 @@ import { findProject } from './project.navigation';
 import { MY_PROJECTS_MOCK_DATA } from '../mocks/projects.mock';
 
 describe('project navigation', () => {
-  it('resolves existing sidebar links and canonical IDs to the same project', () => {
-    expect(findProject(MY_PROJECTS_MOCK_DATA, 'p1')).toBe(
-      findProject(MY_PROJECTS_MOCK_DATA, 'p-1'),
-    );
-    expect(findProject(MY_PROJECTS_MOCK_DATA, 'brand-refresh')?.id).toBe('p-2');
+  it('does not map old mock aliases to another project', () => {
+    expect(findProject(MY_PROJECTS_MOCK_DATA, 'p1')).toBeUndefined();
+    expect(findProject(MY_PROJECTS_MOCK_DATA, 'brand-refresh')).toBeUndefined();
   });
   it('uses IDs even when two projects have identical names containing TaskNest', () => {
     const projects = [

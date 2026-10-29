@@ -1,46 +1,18 @@
-export type TimeEntryStatus =
-  | 'RUNNING'
-  | 'SAVED'
-  | 'UNSYNCED'
-  | 'COMPLETED_READONLY';
-
-export interface TimeEntry {
-  id: string;
-  dateLabel: string;
-  taskCode: string;
+export interface ManualTimeInput {
+  startedAt: string;
+  endedAt: string;
+  reason: string;
+}
+export interface TimeRevision {
+  id: number;
+  entryId: number;
+  taskId: number;
   taskTitle: string;
   projectName: string;
-  startTime: string;
-  endTime: string;
-  durationFormatted: string;
-  durationSeconds: number;
-  status: TimeEntryStatus;
-  statusLabel: string;
-  canEdit?: boolean;
-}
-
-export interface TimeSummaryStats {
-  todayFormatted: string;
-  thisWeekFormatted: string;
-  thisMonthFormatted: string;
-}
-
-export interface TimeAuditLogEntry {
-  id: string;
-  actorName: string;
-  actorInitials: string;
-  actionTitle: string;
+  beforeStartedAt: string;
+  beforeEndedAt: string;
+  afterStartedAt: string;
+  afterEndedAt: string;
   reason: string;
-  oldValue: string;
-  newValue: string;
-  timestamp: string;
-}
-
-export interface ManualTimeInput {
-  projectId: string;
-  taskId: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  reason: string;
+  revisedAt: string;
 }

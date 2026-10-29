@@ -14,6 +14,7 @@ export const MY_PROJECTS_MOCK_DATA: MyProjectItem[] = [
     status: 'ACTIVE',
     updatedAt: 'Cập nhật 12 phút trước',
     updatedAtMs: 4,
+    version: 1,
     iconBgClass:
       'bg-indigo-500/15 text-indigo-400 border-indigo-500/25 dark:bg-[#1e2538] dark:text-[#818cf8] dark:border-[#2e3854]',
   },
@@ -30,6 +31,7 @@ export const MY_PROJECTS_MOCK_DATA: MyProjectItem[] = [
     status: 'ACTIVE',
     updatedAt: 'Cập nhật hôm qua',
     updatedAtMs: 3,
+    version: 1,
     iconBgClass:
       'bg-rose-500/15 text-rose-400 border-rose-500/25 dark:bg-[#2f1f26] dark:text-[#fb7185] dark:border-[#4a2833]',
   },
@@ -46,6 +48,7 @@ export const MY_PROJECTS_MOCK_DATA: MyProjectItem[] = [
     status: 'ACTIVE',
     updatedAt: 'Cập nhật 18 thg 6',
     updatedAtMs: 2,
+    version: 1,
     iconBgClass:
       'bg-emerald-500/15 text-emerald-400 border-emerald-500/25 dark:bg-[#162a22] dark:text-[#4ade80] dark:border-[#224836]',
   },
@@ -62,6 +65,7 @@ export const MY_PROJECTS_MOCK_DATA: MyProjectItem[] = [
     status: 'ARCHIVED',
     updatedAt: 'Lưu trữ 06 thg 1',
     updatedAtMs: 1,
+    version: 1,
     iconBgClass:
       'bg-slate-500/15 text-slate-400 border-slate-500/25 dark:bg-[#1e2330] dark:text-[#94a3b8] dark:border-[#2e374d]',
   },
