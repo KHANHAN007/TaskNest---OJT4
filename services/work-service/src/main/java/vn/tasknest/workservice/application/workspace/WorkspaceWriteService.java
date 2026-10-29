@@ -57,13 +57,6 @@ public class WorkspaceWriteService {
         if(rows.isEmpty()) throw notFound();
         return rows.getFirst();
     }
-    @Transactional public void startTask(WorkActor actor, Long projectId, Long taskId, long version) {
-        var task=task(actor,projectId,taskId);
-        if(!actor.userId().equals(task.get("assignee_user_id"))) throw forbidden();
-        if(((Number)task.get("version")).longValue()!=version || !"TODO".equals(task.get("status"))) throw conflict("Nhiệm vụ đã thay đổi. Vui lòng tải lại.");
-        db.update("UPDATE tasks SET status='IN_PROGRESS',version=version+1,updated_at=? WHERE id=?",now(),taskId);
-        audit(projectId,taskId,actor.userId(),"TASK_STARTED","TODO","IN_PROGRESS");
-    }
     @Transactional public Long startTimer(WorkActor actor, Long projectId, Long taskId) {
         var task=task(actor,projectId,taskId);
         if(!actor.userId().equals(task.get("assignee_user_id"))) throw forbidden();

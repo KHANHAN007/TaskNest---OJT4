@@ -9,13 +9,24 @@ import vn.tasknest.workservice.application.workspace.WorkspaceWriteService;
 @RestController @RequestMapping("/api/work/projects/{projectId}")
 public class WorkspaceWriteController {
     private final WorkspaceWriteService writing;
-    public WorkspaceWriteController(WorkspaceWriteService writing) { this.writing=writing; }
+    private final vn.tasknest.workservice.application.workspace.TaskWorkflowService workflow;
+    public WorkspaceWriteController(WorkspaceWriteService writing, vn.tasknest.workservice.application.workspace.TaskWorkflowService workflow) { this.writing=writing; this.workflow=workflow; }
     @PostMapping("/tasks") @ResponseStatus(org.springframework.http.HttpStatus.CREATED) public WorkResponse<Long> create(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@Valid @RequestBody CreateTaskRequest request) {
         return WorkResponse.created("Tạo nhiệm vụ thành công.",writing.createTask(actor,projectId,request));
     }
     public record Version(@NotNull @PositiveOrZero Long version) {}
     @PutMapping("/tasks/{taskId}/start") public WorkResponse<Void> start(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId,@Valid @RequestBody Version request) {
-        writing.startTask(actor,projectId,taskId,request.version()); return WorkResponse.ok("Thao tác thành công.",null);
+        workflow.transition(actor,projectId,taskId,request.version(),"IN_PROGRESS",null,false); return WorkResponse.ok("Thao tác thành công.",null);
+    }
+    @GetMapping("/tasks/{taskId}/submission") public WorkResponse<vn.tasknest.workservice.application.workspace.TaskWorkflowService.Submission> submission(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId) {
+        return WorkResponse.ok("Đã tải kết quả lần nộp gần nhất.",workflow.latestSubmission(actor,projectId,taskId));
+    }
+    public record Transition(@NotNull @PositiveOrZero Long version,
+        @NotNull @Pattern(regexp="IN_PROGRESS|REVIEW|DONE|CANCELLED") String status,
+        @Size(max=4000) String note, boolean confirmed) {}
+    @PutMapping("/tasks/{taskId}/status") public WorkResponse<Void> transition(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId,@Valid @RequestBody Transition request) {
+        workflow.transition(actor,projectId,taskId,request.version(),request.status(),request.note(),request.confirmed());
+        return WorkResponse.ok("Đã cập nhật trạng thái nhiệm vụ.",null);
     }
     @PostMapping("/tasks/{taskId}/timer") @ResponseStatus(org.springframework.http.HttpStatus.CREATED) public WorkResponse<Long> timer(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId) {
         return WorkResponse.created("Đã bắt đầu ghi giờ.",writing.startTimer(actor,projectId,taskId));
