@@ -4,6 +4,8 @@ import http.client
 import http.cookies
 import json
 import threading
+from types import SimpleNamespace
+from rate_limit_checks import check_in_one_window
 
 
 class AuthChecks:
@@ -73,14 +75,16 @@ class AuthChecks:
         assert self.query("SELECT COUNT(*) FROM auth_sessions WHERE revocation_reason='REFRESH_TOKEN_REUSE';", 'identity') == '1'
         self.checks += 3
 
-        self.query('DELETE FROM auth_rate_limit_buckets;', 'identity')
-        statuses = []
-        for _ in range(12):
-            result = self.request('/api/identity/auth/login', {'email': self.email.upper(), 'password': 'wrong-password'})
-            statuses.append(result[0])
-            if result[0] == 429:
-                assert int(result[2]['Retry-After']) > 0
-        assert statuses == [401] * 10 + [429] * 2, statuses
+        budget_fixture = SimpleNamespace(sql=self.query)
+        def login_account_budget():
+            statuses = []
+            for _ in range(12):
+                result = self.request('/api/identity/auth/login', {'email': self.email.upper(), 'password': 'wrong-password'})
+                statuses.append(result[0])
+                if result[0] == 429:
+                    assert int(result[2]['Retry-After']) > 0
+            assert statuses == [401] * 10 + [429] * 2, statuses
+        check_in_one_window(budget_fixture, 'LOGIN', 'ACCOUNT', login_account_budget)
         self.checks += 1
         # Fresh scenarios; this is the disposable fixture database, never an application connection.
         self.query('DELETE FROM auth_rate_limit_buckets;', 'identity')
@@ -98,12 +102,13 @@ class AuthChecks:
         assert self.query("SELECT COUNT(*) FROM auth_sessions WHERE revocation_reason='REFRESH_TOKEN_REUSE';", 'identity') == '2'
         self.checks += 2
 
-        self.query('DELETE FROM auth_rate_limit_buckets;', 'identity')
-        self.expect_status(self.login(), 200)
-        # test-schema sets refresh-session-attempts=3 only in its isolated test process.
-        for _ in range(3):
-            self.expect_status(self.request('/api/identity/auth/refresh-token', {}), 200)
-        self.expect_status(self.request('/api/identity/auth/refresh-token', {}), 429)
+        def refresh_session_budget():
+            self.expect_status(self.login(), 200)
+            # test-schema sets refresh-session-attempts=3 only in its isolated test process.
+            for _ in range(3):
+                self.expect_status(self.request('/api/identity/auth/refresh-token', {}), 200)
+            self.expect_status(self.request('/api/identity/auth/refresh-token', {}), 429)
+        check_in_one_window(budget_fixture, 'REFRESH', 'SESSION', refresh_session_budget)
         self.query('DELETE FROM auth_rate_limit_buckets;', 'identity')
 
         resend_email = 'resend-regression@example.test'

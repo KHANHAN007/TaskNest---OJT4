@@ -95,7 +95,7 @@ public class TaskWorkflowService {
             var users = new TreeSet<>(db.queryForList("SELECT DISTINCT user_id FROM time_entries WHERE project_id=? AND task_id=? AND ended_at IS NULL", String.class, projectId, taskId));
             users.add((String) task.get("assignee_user_id"));
             for (String user : users) {
-                db.update("INSERT IGNORE INTO time_entry_locks(user_id) VALUES(?)", user);
+                db.update("INSERT INTO time_entry_locks(user_id) VALUES(?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)", user);
                 db.queryForList("SELECT user_id FROM time_entry_locks WHERE user_id=? FOR UPDATE", user);
             }
             db.update("UPDATE time_entries SET ended_at=?,updated_at=?,updated_by=?,version=version+1 WHERE project_id=? AND task_id=? AND ended_at IS NULL", now, now, actor.userId(), projectId, taskId);

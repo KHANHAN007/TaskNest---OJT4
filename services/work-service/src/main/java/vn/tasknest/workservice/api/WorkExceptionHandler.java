@@ -42,6 +42,12 @@ public class WorkExceptionHandler {
                 "Kiểm tra dữ liệu và định dạng tham số yêu cầu.", null));
     }
 
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    ResponseEntity<WorkResponse<Void>> contention(org.springframework.dao.ConcurrencyFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(WorkResponse.error(HttpStatus.CONFLICT,
+                "WRITE_CONFLICT", "Dữ liệu đang được cập nhật ở nơi khác. Vui lòng tải lại rồi thử lại thao tác.", null));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<WorkResponse<Void>> conflict(DataIntegrityViolationException ex) {
         boolean duplicateName = ex.getMostSpecificCause().getMessage() != null

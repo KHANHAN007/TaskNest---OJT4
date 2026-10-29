@@ -241,7 +241,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
         userId={sessionUser.id}
       />
     ) : pathname === '/my-time' ? (
-      <MyTimePage now={now} />
+      <MyTimePage now={now} timer={timer} onStopTimer={stopTimer} />
     ) : pathname === '/tasks/new' ? (
       <NewTaskPage />
     ) : /^\/tasks\/[^/]+$/.test(pathname) ? (

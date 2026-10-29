@@ -61,7 +61,7 @@ public class WorkspaceWriteService {
         var task=task(actor,projectId,taskId);
         if(!actor.userId().equals(task.get("assignee_user_id"))) throw forbidden();
         if(!"IN_PROGRESS".equals(task.get("status"))) throw conflict("Chỉ ghi giờ khi nhiệm vụ đang thực hiện.");
-        db.update("INSERT IGNORE INTO time_entry_locks(user_id) VALUES(?)",actor.userId());
+        db.update("INSERT INTO time_entry_locks(user_id) VALUES(?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)",actor.userId());
         db.queryForList("SELECT user_id FROM time_entry_locks WHERE user_id=? FOR UPDATE",actor.userId());
         if(!db.queryForList("SELECT id FROM time_entries WHERE user_id=? AND ended_at IS NULL",actor.userId()).isEmpty()) throw conflict("Bạn đang có phiên ghi giờ khác. Hãy dừng phiên đó trước.");
         KeyHolder key=new GeneratedKeyHolder();
@@ -76,7 +76,7 @@ public class WorkspaceWriteService {
     }
     @Transactional public void stopTimer(WorkActor actor, Long projectId, Long entryId) {
         permissions.requireWritable(projectId,actor);
-        db.update("INSERT IGNORE INTO time_entry_locks(user_id) VALUES(?)",actor.userId());
+        db.update("INSERT INTO time_entry_locks(user_id) VALUES(?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)",actor.userId());
         db.queryForList("SELECT user_id FROM time_entry_locks WHERE user_id=? FOR UPDATE",actor.userId());
         var rows=db.queryForList("SELECT * FROM time_entries WHERE id=? AND project_id=? AND user_id=? FOR UPDATE",entryId,projectId,actor.userId());
         if(rows.isEmpty()) throw notFound();

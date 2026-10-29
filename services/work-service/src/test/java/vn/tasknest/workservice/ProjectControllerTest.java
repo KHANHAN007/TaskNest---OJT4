@@ -264,4 +264,10 @@ class ProjectControllerTest {
             .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         verifyNoInteractions(queries);
     }
+    @Test void databaseContentionReturnsConflictWithoutLeakingDetailsOrReportingLogout() throws Exception {
+        when(creation.create(any(), any())).thenThrow(new org.springframework.dao.CannotAcquireLockException("private SQL details"));
+        mvc.perform(post("/api/work/projects").header("Authorization","Bearer test-token").contentType("application/json").content(BODY))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("WRITE_CONFLICT"))
+            .andExpect(jsonPath("$.message").value("Dữ liệu đang được cập nhật ở nơi khác. Vui lòng tải lại rồi thử lại thao tác."));
+    }
 }

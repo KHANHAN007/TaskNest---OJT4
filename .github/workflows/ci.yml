@@ -33,23 +33,27 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Prepare disposable Compose environment
+        id: env_prepare
+        run: python3 scripts/setup-local.py
       - run: ./mvnw -B verify
       - name: Scan packaged Java dependencies against OSV
         run: python3 scripts/check-java-dependencies.py
-      - name: Auth and mail security regressions on disposable services
+      - name: Fixed-window regression helper checks
+        run: python3 -m unittest discover -s scripts -p 'test_rate_limit_checks.py'
+      - name: Auth, mail and member security regressions on disposable services
         run: python3 scripts/test-project-members.py
       - name: Workspace and notification regressions on isolated databases
         run: python3 scripts/test-workspace-data.py
       - name: Validate domain schema on isolated MySQL
         run: python3 scripts/test-schema.py --service-startup
-      - run: python3 scripts/setup-local.py
       - run: scripts/compose.sh config --quiet
       - run: scripts/compose.sh up -d --build --wait --wait-timeout 300
       - run: python3 scripts/smoke-test.py
       - run: python3 scripts/check-infrastructure.py
       - name: Container health summary
-        if: always()
+        if: ${{ always() && steps.env_prepare.outcome == 'success' }}
         run: scripts/compose.sh ps
       - name: Clean disposable CI environment
-        if: always()
+        if: ${{ always() && steps.env_prepare.outcome == 'success' }}
         run: scripts/compose.sh down --volumes --remove-orphans
