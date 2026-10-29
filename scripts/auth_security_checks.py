@@ -3,6 +3,7 @@ import datetime
 import json
 import time
 import uuid
+from rate_limit_checks import check_in_one_window
 
 
 def check_security_regressions(auth, schema, env, rabbit, command, wait_for):
@@ -15,26 +16,29 @@ def check_security_regressions(auth, schema, env, rabbit, command, wait_for):
     auth.expect_status(auth.request('/api/identity/auth/login', {'email': 'a' * 65 + '@example.test', 'password': auth.password}), 400)
     auth.expect_status(register('long-ascii@example.test', 'a' * 73), 400)
     auth.expect_status(register('long-unicode@example.test', 'ậ' * 25), 400)
-    schema.sql('DELETE FROM auth_rate_limit_buckets;', 'identity')
-    for i in range(100):
-        auth.expect_status(auth.request('/api/identity/auth/login', {'email': f'unknown-{i}@example.test',
-            'password': 'wrong-password'}, extra_headers=forwarded('192.0.2.1')), 401)
-    auth.expect_status(auth.request('/api/identity/auth/login', {'email': auth.email, 'password': auth.password},
-        extra_headers=forwarded('192.0.2.1')), 429)
-    auth.expect_status(auth.request('/api/identity/auth/login', {'email': auth.email, 'password': auth.password},
-        extra_headers=forwarded('192.0.2.2')), 200)
+    def login_ip_budget():
+        for i in range(100):
+            auth.expect_status(auth.request('/api/identity/auth/login', {'email': f'unknown-{i}@example.test',
+                'password': 'wrong-password'}, extra_headers=forwarded('192.0.2.1')), 401)
+        auth.expect_status(auth.request('/api/identity/auth/login', {'email': auth.email, 'password': auth.password},
+            extra_headers=forwarded('192.0.2.1')), 429)
+        auth.expect_status(auth.request('/api/identity/auth/login', {'email': auth.email, 'password': auth.password},
+            extra_headers=forwarded('192.0.2.2')), 200)
+    check_in_one_window(schema, 'LOGIN', 'IP', login_ip_budget)
     # Cheap duplicate-account requests consume a durable registration budget before hashing/DB writes.
-    schema.sql('DELETE FROM auth_rate_limit_buckets;', 'identity')
-    for _ in range(10): auth.expect_status(register(auth.email), 409)
-    limited = auth.expect_status(register(auth.email), 429)
-    assert int(limited[2].get('Retry-After', limited[2].get('retry-after', 0))) > 0
+    def registration_budget():
+        for _ in range(10): auth.expect_status(register(auth.email), 409)
+        limited = auth.expect_status(register(auth.email), 429)
+        assert int(limited[2].get('Retry-After', limited[2].get('retry-after', 0))) > 0
+    check_in_one_window(schema, 'REGISTER', 'IP', registration_budget)
     # Global budget spans different source IPs and both mail-producing operations.
-    schema.sql('DELETE FROM auth_rate_limit_buckets;', 'identity')
-    for i in range(12):
+    def global_mail_budget():
+        for i in range(12):
+            auth.expect_status(auth.request('/api/identity/auth/resend-verification', {'email': 'absent@example.test'},
+                extra_headers=forwarded(f'198.51.100.{i+1}')), 404)
         auth.expect_status(auth.request('/api/identity/auth/resend-verification', {'email': 'absent@example.test'},
-            extra_headers=forwarded(f'198.51.100.{i+1}')), 404)
-    auth.expect_status(auth.request('/api/identity/auth/resend-verification', {'email': 'absent@example.test'},
-        extra_headers=forwarded('198.51.100.100')), 429)
+            extra_headers=forwarded('198.51.100.100')), 429)
+    check_in_one_window(schema, 'MAIL', 'GLOBAL', global_mail_budget)
     print('PASS: proxy IP budgets isolated, register/global mail throttled, consistent email and BCrypt limits', flush=True)
 
     def enqueue(expires):
