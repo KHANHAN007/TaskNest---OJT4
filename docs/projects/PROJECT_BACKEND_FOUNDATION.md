@@ -5,7 +5,11 @@
 Work Service có entity/repository dự án và thành viên, DTO dùng chung, kiểm tra quyền hiện tại và API tạo, đọc danh sách/chi tiết, sửa thông tin dự án. Dùng schema Flyway hiện tại đến Work V4; không sửa migration cũ, không tạo lại database và Work V4 bổ sung dữ liệu tài nguyên/bình luận theo RULE v2.0; API tạo khởi tạo hàng hạn mức 500 MiB cùng transaction.
 
 - `POST /api/work/projects` tạo dự án ACTIVE, bản ghi thành viên ACTIVE của Owner , hàng project_storage_usage và lịch sử PROJECT_CREATED trong cùng transaction. Lỗi bất kỳ bước nào hoàn tác toàn bộ.
-- `GET /api/work/projects` trả mảng dự án có membership ACTIVE của người đăng nhập, gồm cả dự án đã lưu trữ; sắp xếp updatedAt rồi ID giảm dần. Bản tích hợp hiện lọc/tìm kiếm/sắp xếp trên frontend; chưa áp dụng hợp đồng phân trang bên dưới.
+- `GET /api/work/projects` trả `data: { content, page, size, totalElements, totalPages }`; hỗ trợ q/status/role/sort và phân trang 10/20/50. Offset vượt giới hạn JPA trả 400. Vai trò trên API là OWNER/MANAGER/MEMBER.
+- `GET /api/work/projects/index` trả mảng đầy đủ các dự án có membership ACTIVE của người đăng nhập, gồm dự án đã lưu trữ. Endpoint dùng cùng kiểm tra phiên/email đã xác nhận và membership; không công khai dữ liệu dự án ngoài quyền.
+- Frontend `listProjects` lấy `/index` cho cache dùng chung của dashboard, điều hướng, tên dự án và kiểm tra tên trùng; `listProjectPage` là hợp đồng phân trang riêng, không gắn metadata vào mảng và không thay cache bằng một trang kết quả.
+- Giao diện Dự án của tôi lọc/tìm kiếm/sắp xếp trên catalog đầy đủ rồi mới chia trang 10/20/50, giữ sắp xếp theo tiến độ dựa trên workspace thật. Đổi điều kiện hoặc kích thước trang đưa về trang đầu; thống kê tổng thể không bị giới hạn bởi trang đang hiển thị.
+- Trang chi tiết gọi API theo ID độc lập với catalog. Có trạng thái tải, 404 thực và lỗi có thể thử lại; cache rỗng hoặc chưa tải xong không đồng nghĩa dự án không tồn tại. Phản hồi cũ bị bỏ khi đổi dự án/tài khoản.
 - `GET /api/work/projects/{id}` kiểm tra membership hiện tại, trả 404 cho người ngoài hoặc thành viên bị xóa.
 - `PUT /api/work/projects/{id}` chỉ cho Owner/Manager của dự án ACTIVE; kiểm tra version, tăng version và ghi lịch sử cùng transaction. Phiên bản cũ trả 409 và không ghi đè.
 - Owner lấy từ phiên được Identity xác thực, không nhận owner/role từ request. ID tài khoản là UUID; ID dự án tiếp tục là BIGINT/Long.
