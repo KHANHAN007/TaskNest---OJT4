@@ -4,7 +4,10 @@ import { replaceTo } from './location';
 
 export function ProtectedRoute({ pathname, children }: { pathname: string; children: ReactNode }) {
   const session = useSession();
+  const isDev = import.meta.env.DEV;
+
   useEffect(() => {
+    if (isDev) return;
     void checkSession();
     const recheck = () => { void checkSession(); };
     const visible = () => { if (document.visibilityState === 'visible') recheck(); };
@@ -20,23 +23,35 @@ export function ProtectedRoute({ pathname, children }: { pathname: string; child
       document.removeEventListener('visibilitychange', visible);
       window.clearInterval(poll); channel?.close();
     };
-  }, [pathname]);
+  }, [pathname, isDev]);
+
   useEffect(() => {
     if (session.status !== 'authenticated') return;
     const timer = window.setTimeout(() => { void checkSession(); }, Math.max(1, session.refreshAt - Date.now()));
     return () => window.clearTimeout(timer);
   }, [session]);
+
   useEffect(() => {
+    if (isDev) return;
     if (session.status === 'guest') {
       const destination = window.location.pathname + window.location.search;
       replaceTo('/login?returnTo=' + encodeURIComponent(destination));
     }
-  }, [session.status, pathname]);
-  if (session.status === 'authenticated') return children;
-  return <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
-    <section role="status" className="max-w-md space-y-4 rounded-2xl border border-line bg-surface p-8 text-center">
-      <p>{session.status === 'error' ? session.message : 'Đang kiểm tra phiên đăng nhập…'}</p>
-      {session.status === 'error' && <button onClick={() => void checkSession()} className="rounded-xl bg-accent px-5 py-3 text-on-accent">Thử lại</button>}
-    </section>
-  </main>;
+  }, [session.status, pathname, isDev]);
+
+  // Trong chế độ phát triển (npm run dev), cho phép xem trực tiếp toàn bộ giao diện mà không bị chặn bởi backend/phiên đăng nhập
+  if (session.status === 'authenticated' || isDev) return <>{children}</>;
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
+      <section role="status" className="max-w-md space-y-4 rounded-2xl border border-line bg-surface p-8 text-center">
+        <p>{session.status === 'error' ? session.message : 'Đang kiểm tra phiên đăng nhập…'}</p>
+        {session.status === 'error' && (
+          <button onClick={() => void checkSession()} className="rounded-xl bg-accent px-5 py-3 text-on-accent">
+            Thử lại
+          </button>
+        )}
+      </section>
+    </main>
+  );
 }

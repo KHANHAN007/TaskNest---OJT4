@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useState, useRef, useEffect, type DragEvent } from 'react';
 import type { Task, TaskPriority, TaskStatus } from '../model/task.types';
 import { TaskTable } from './TaskTable';
 
@@ -37,6 +37,21 @@ export function TaskBoard({
   const [deadlineFilter, setDeadlineFilter] = useState<string>('ALL');
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
 
+  // Active dropdown popover
+  const [openDropdown, setOpenDropdown] = useState<'assignee' | 'status' | 'priority' | 'deadline' | null>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (toolbarRef.current && !toolbarRef.current.contains(event.target as Node)) {
+        setOpenDropdown(null);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   // Extract unique assignees from tasks for the filter
   const assignees = [
     ...new Map(tasks.map((t) => [t.assignee.id, t.assignee])).values(),
@@ -66,7 +81,17 @@ export function TaskBoard({
     }
     // 5. Deadline filter
     if (deadlineFilter === 'TODAY') {
-      if (!task.deadline?.includes('Hôm nay')) return false;
+      const isToday =
+        task.deadline?.includes('Hôm nay') ||
+        task.deadlineStatus?.includes('Hôm nay');
+      if (!isToday) return false;
+    }
+    if (deadlineFilter === 'OVERDUE') {
+      const isOverdue =
+        task.deadline?.toLowerCase().includes('quá hạn') ||
+        task.deadlineStatus?.toLowerCase().includes('quá hạn') ||
+        task.riskBadge?.toLowerCase().includes('quá hạn');
+      if (!isOverdue) return false;
     }
     return true;
   });
@@ -121,6 +146,25 @@ export function TaskBoard({
     }
   };
 
+  // Helpers to format active filter labels
+  const selectedAssignee = assignees.find((a) => a.id === assigneeFilter);
+  const statusLabels: Record<string, string> = {
+    TODO: 'Chưa bắt đầu',
+    IN_PROGRESS: 'Đang thực hiện',
+    REVIEW: 'Chờ duyệt',
+    DONE: 'Hoàn thành',
+    CANCELLED: 'Đã hủy',
+  };
+  const priorityLabels: Record<string, string> = {
+    HIGH: 'Cao',
+    MEDIUM: 'Trung bình',
+    LOW: 'Thấp',
+  };
+  const deadlineLabels: Record<string, string> = {
+    TODAY: 'Hôm nay',
+    OVERDUE: 'Quá hạn',
+  };
+
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
       {/* 1. Header Row: Title & Create Task Button */}
@@ -154,125 +198,327 @@ export function TaskBoard({
         )}
       </div>
 
-      {/* 2. Filter & View Switcher Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/60 pb-3 dark:border-[#22293d]">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
-          {/* Search Input */}
-          <div className="relative min-w-[220px] max-w-xs flex-1">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo tên hoặc mã..."
-              aria-label="Tìm kiếm nhiệm vụ"
-              className="w-full rounded-xl border border-line bg-surface/90 py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-muted/60 transition focus:border-accent focus:outline-hidden dark:bg-[#151a27] dark:border-[#22293d]"
+      {/* 2. Filter & View Switcher Bar (Matching Figma) */}
+      <div
+        ref={toolbarRef}
+        className="rounded-2xl border border-line/80 bg-surface/80 p-2 sm:p-2.5 shadow-xs backdrop-blur-xs flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 dark:border-[#22293d] dark:bg-[#0f1422]/90"
+      >
+        {/* Search Input on the Left */}
+        <div className="relative flex-1 min-w-[220px]">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm theo tên hoặc mã..."
+            aria-label="Tìm kiếm nhiệm vụ"
+            className="w-full rounded-xl border border-line bg-canvas/80 py-2 pl-9 pr-3 text-xs text-ink placeholder:text-muted/60 transition focus:border-accent focus:outline-hidden dark:bg-[#141926] dark:border-[#22293d]"
+          />
+          <svg
+            className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted pointer-events-none"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
             />
-            <svg
-              className="absolute left-2.5 top-2 size-3.5 text-muted"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-
-          {/* Filter: Người phụ trách */}
-          <div className="relative">
-            <select
-              value={assigneeFilter}
-              onChange={(e) => setAssigneeFilter(e.target.value)}
-              aria-label="Lọc người phụ trách"
-              className="rounded-xl border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-muted transition hover:border-accent/40 focus:border-accent focus:outline-hidden dark:bg-[#151a27] dark:border-[#22293d]"
-            >
-              <option value="ALL">👤 Người phụ trách</option>
-              {assignees.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Filter: Trạng thái */}
-          <div className="relative">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Lọc trạng thái"
-              className="rounded-xl border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-muted transition hover:border-accent/40 focus:border-accent focus:outline-hidden dark:bg-[#151a27] dark:border-[#22293d]"
-            >
-              <option value="ALL">Trạng thái</option>
-              <option value="TODO">Chưa bắt đầu</option>
-              <option value="IN_PROGRESS">Đang thực hiện</option>
-              <option value="REVIEW">Chờ duyệt</option>
-              <option value="DONE">Hoàn thành</option>
-              <option value="CANCELLED">Đã hủy</option>
-            </select>
-          </div>
-
-          {/* Filter: Ưu tiên */}
-          <div className="relative">
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              aria-label="Lọc độ ưu tiên"
-              className="rounded-xl border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-muted transition hover:border-accent/40 focus:border-accent focus:outline-hidden dark:bg-[#151a27] dark:border-[#22293d]"
-            >
-              <option value="ALL">Ưu tiên</option>
-              <option value="HIGH">Cao</option>
-              <option value="MEDIUM">Trung bình</option>
-              <option value="LOW">Thấp</option>
-            </select>
-          </div>
-
-          {/* Filter: Deadline */}
-          <div className="relative">
-            <select
-              value={deadlineFilter}
-              onChange={(e) => setDeadlineFilter(e.target.value)}
-              aria-label="Lọc hạn chót"
-              className="rounded-xl border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-muted transition hover:border-accent/40 focus:border-accent focus:outline-hidden dark:bg-[#151a27] dark:border-[#22293d]"
-            >
-              <option value="ALL">Deadline</option>
-              <option value="TODAY">Hôm nay</option>
-            </select>
-          </div>
+          </svg>
         </div>
 
-        {/* View Mode Toggle: Danh sách / Kanban */}
-        <div className="flex items-center rounded-xl border border-line bg-surface/90 p-0.5 shadow-xs dark:bg-[#151a27] dark:border-[#22293d]">
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            aria-pressed={viewMode === 'list'}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-              viewMode === 'list'
-                ? 'bg-field text-ink shadow-xs dark:bg-[#1f2638]'
-                : 'text-muted hover:text-ink'
-            }`}
-          >
-            <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-            </svg>
-            Danh sách
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('kanban')}
-            aria-pressed={viewMode === 'kanban'}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-              viewMode === 'kanban'
-                ? 'bg-field text-ink shadow-xs dark:bg-[#1f2638]'
-                : 'text-muted hover:text-ink'
-            }`}
-          >
-            <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.5-15h15a1.5 1.5 0 011.5 1.5v12a1.5 1.5 0 01-1.5 1.5h-15a1.5 1.5 0 01-1.5-1.5v-12a1.5 1.5 0 011.5-1.5z" />
-            </svg>
-            Kanban
-          </button>
+        {/* Right side: Filters & View Switcher */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Filter 1: Người phụ trách */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenDropdown(openDropdown === 'assignee' ? null : 'assignee')}
+              aria-expanded={openDropdown === 'assignee'}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition select-none ${
+                assigneeFilter !== 'ALL'
+                  ? 'border-accent/40 bg-accent/10 text-accent font-semibold'
+                  : 'border-line bg-canvas/80 text-muted hover:border-line-hover hover:text-ink dark:border-[#22293d] dark:bg-[#141926] dark:text-slate-300 dark:hover:border-[#323d57] dark:hover:text-white'
+              }`}
+            >
+              {/* Funnel/Filter icon */}
+              <svg
+                className="size-3.5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z"
+                />
+              </svg>
+              <span>{selectedAssignee ? selectedAssignee.name : 'Người phụ trách'}</span>
+            </button>
+
+            {openDropdown === 'assignee' && (
+              <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-line bg-surface p-1.5 shadow-xl z-30 animate-in fade-in zoom-in-95 duration-150 dark:border-[#22293d] dark:bg-[#151a27]">
+                <div className="px-2 py-1 text-[11px] font-semibold text-muted">Lọc theo người phụ trách</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssigneeFilter('ALL');
+                    setOpenDropdown(null);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                    assigneeFilter === 'ALL'
+                      ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                      : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                  }`}
+                >
+                  <span>Tất cả</span>
+                  {assigneeFilter === 'ALL' && <span>✓</span>}
+                </button>
+                <div className="my-1 border-t border-line/50 dark:border-[#22293d]" />
+                {assignees.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setAssigneeFilter(m.id);
+                      setOpenDropdown(null);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition ${
+                      assigneeFilter === m.id
+                        ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                        : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                    }`}
+                  >
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-violet-600/30 text-[9px] font-bold text-violet-300">
+                      {m.avatarText || m.name.slice(0, 2).toUpperCase()}
+                    </span>
+                    <span className="flex-1 text-left truncate">{m.name}</span>
+                    {assigneeFilter === m.id && <span>✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Filter 2: Trạng thái */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenDropdown(openDropdown === 'status' ? null : 'status')}
+              aria-expanded={openDropdown === 'status'}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition select-none ${
+                statusFilter !== 'ALL'
+                  ? 'border-accent/40 bg-accent/10 text-accent font-semibold'
+                  : 'border-line bg-canvas/80 text-muted hover:border-line-hover hover:text-ink dark:border-[#22293d] dark:bg-[#141926] dark:text-slate-300 dark:hover:border-[#323d57] dark:hover:text-white'
+              }`}
+            >
+              <span>{statusFilter !== 'ALL' ? statusLabels[statusFilter] || statusFilter : 'Trạng thái'}</span>
+            </button>
+
+            {openDropdown === 'status' && (
+              <div className="absolute right-0 top-full mt-1.5 w-44 rounded-xl border border-line bg-surface p-1.5 shadow-xl z-30 animate-in fade-in zoom-in-95 duration-150 dark:border-[#22293d] dark:bg-[#151a27]">
+                <div className="px-2 py-1 text-[11px] font-semibold text-muted">Lọc theo trạng thái</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('ALL');
+                    setOpenDropdown(null);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                    statusFilter === 'ALL'
+                      ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                      : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                  }`}
+                >
+                  <span>Tất cả trạng thái</span>
+                  {statusFilter === 'ALL' && <span>✓</span>}
+                </button>
+                <div className="my-1 border-t border-line/50 dark:border-[#22293d]" />
+                {[
+                  { key: 'TODO', label: 'Chưa bắt đầu', dot: 'bg-slate-400' },
+                  { key: 'IN_PROGRESS', label: 'Đang thực hiện', dot: 'bg-sky-400' },
+                  { key: 'REVIEW', label: 'Chờ duyệt', dot: 'bg-violet-400' },
+                  { key: 'DONE', label: 'Hoàn thành', dot: 'bg-emerald-400' },
+                  { key: 'CANCELLED', label: 'Đã hủy', dot: 'bg-rose-400' },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(item.key);
+                      setOpenDropdown(null);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition ${
+                      statusFilter === item.key
+                        ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                        : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                    }`}
+                  >
+                    <span className={`size-2 rounded-full ${item.dot}`} />
+                    <span className="flex-1 text-left">{item.label}</span>
+                    {statusFilter === item.key && <span>✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Filter 3: Ưu tiên */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenDropdown(openDropdown === 'priority' ? null : 'priority')}
+              aria-expanded={openDropdown === 'priority'}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition select-none ${
+                priorityFilter !== 'ALL'
+                  ? 'border-accent/40 bg-accent/10 text-accent font-semibold'
+                  : 'border-line bg-canvas/80 text-muted hover:border-line-hover hover:text-ink dark:border-[#22293d] dark:bg-[#141926] dark:text-slate-300 dark:hover:border-[#323d57] dark:hover:text-white'
+              }`}
+            >
+              <span>{priorityFilter !== 'ALL' ? priorityLabels[priorityFilter] || priorityFilter : 'Ưu tiên'}</span>
+            </button>
+
+            {openDropdown === 'priority' && (
+              <div className="absolute right-0 top-full mt-1.5 w-40 rounded-xl border border-line bg-surface p-1.5 shadow-xl z-30 animate-in fade-in zoom-in-95 duration-150 dark:border-[#22293d] dark:bg-[#151a27]">
+                <div className="px-2 py-1 text-[11px] font-semibold text-muted">Lọc theo độ ưu tiên</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPriorityFilter('ALL');
+                    setOpenDropdown(null);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                    priorityFilter === 'ALL'
+                      ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                      : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                  }`}
+                >
+                  <span>Tất cả</span>
+                  {priorityFilter === 'ALL' && <span>✓</span>}
+                </button>
+                <div className="my-1 border-t border-line/50 dark:border-[#22293d]" />
+                {[
+                  { key: 'HIGH', label: 'Cao', color: 'text-rose-400' },
+                  { key: 'MEDIUM', label: 'Trung bình', color: 'text-amber-400' },
+                  { key: 'LOW', label: 'Thấp', color: 'text-slate-400' },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setPriorityFilter(item.key);
+                      setOpenDropdown(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                      priorityFilter === item.key
+                        ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                        : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                    }`}
+                  >
+                    <span className={item.color}>{item.label}</span>
+                    {priorityFilter === item.key && <span>✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Filter 4: Deadline */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenDropdown(openDropdown === 'deadline' ? null : 'deadline')}
+              aria-expanded={openDropdown === 'deadline'}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition select-none ${
+                deadlineFilter !== 'ALL'
+                  ? 'border-accent/40 bg-accent/10 text-accent font-semibold'
+                  : 'border-line bg-canvas/80 text-muted hover:border-line-hover hover:text-ink dark:border-[#22293d] dark:bg-[#141926] dark:text-slate-300 dark:hover:border-[#323d57] dark:hover:text-white'
+              }`}
+            >
+              <span>{deadlineFilter !== 'ALL' ? deadlineLabels[deadlineFilter] || deadlineFilter : 'Deadline'}</span>
+            </button>
+
+            {openDropdown === 'deadline' && (
+              <div className="absolute right-0 top-full mt-1.5 w-40 rounded-xl border border-line bg-surface p-1.5 shadow-xl z-30 animate-in fade-in zoom-in-95 duration-150 dark:border-[#22293d] dark:bg-[#151a27]">
+                <div className="px-2 py-1 text-[11px] font-semibold text-muted">Lọc theo hạn chót</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeadlineFilter('ALL');
+                    setOpenDropdown(null);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                    deadlineFilter === 'ALL'
+                      ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                      : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                  }`}
+                >
+                  <span>Tất cả</span>
+                  {deadlineFilter === 'ALL' && <span>✓</span>}
+                </button>
+                <div className="my-1 border-t border-line/50 dark:border-[#22293d]" />
+                {[
+                  { key: 'TODAY', label: 'Hôm nay' },
+                  { key: 'OVERDUE', label: 'Quá hạn' },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setDeadlineFilter(item.key);
+                      setOpenDropdown(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                      deadlineFilter === item.key
+                        ? 'bg-field text-ink font-semibold dark:bg-[#1f2638] dark:text-white'
+                        : 'text-muted hover:bg-field hover:text-ink dark:text-slate-300 dark:hover:bg-[#1f2638] dark:hover:text-white'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {deadlineFilter === item.key && <span>✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* View Mode Toggle: Danh sách / Kanban */}
+          <div className="flex items-center rounded-xl border border-line bg-canvas/80 p-1 gap-1 dark:bg-[#141926] dark:border-[#22293d]">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                viewMode === 'list'
+                  ? 'border border-[#2e3a54] bg-[#1e2638] text-white shadow-xs'
+                  : 'text-muted hover:text-ink dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              <svg className="size-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM7.5 6.75h12.75M7.5 12h12.75M7.5 17.25h12.75" />
+              </svg>
+              <span>Danh sách</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('kanban')}
+              aria-pressed={viewMode === 'kanban'}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                viewMode === 'kanban'
+                  ? 'border border-[#2e3a54] bg-[#1e2638] text-white shadow-xs'
+                  : 'text-muted hover:text-ink dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              <svg className="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3.5" y="4.5" width="7" height="15" rx="1.5" />
+                <rect x="13.5" y="4.5" width="7" height="10" rx="1.5" />
+              </svg>
+              <span>Kanban</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -457,6 +703,7 @@ export function TaskBoard({
         /* List / Table Mode */
         <TaskTable
           tasks={filteredTasks}
+          hideToolbar={true}
           initialStatus={statusFilter}
           onOpenCreateModal={onOpenCreateModal}
         />
