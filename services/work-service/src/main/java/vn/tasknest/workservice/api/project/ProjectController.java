@@ -2,6 +2,7 @@ package vn.tasknest.workservice.api.project;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -11,6 +12,7 @@ import vn.tasknest.workservice.api.PageResponse;
 import vn.tasknest.workservice.api.WorkResponse;
 import vn.tasknest.workservice.application.project.CreateProjectService;
 import vn.tasknest.workservice.application.project.ProjectQueryService;
+import vn.tasknest.workservice.application.project.ReadProjectService;
 import vn.tasknest.workservice.application.project.UpdateProjectService;
 import vn.tasknest.workservice.application.security.WorkActor;
 
@@ -20,11 +22,13 @@ public class ProjectController {
     private final CreateProjectService creation;
     private final UpdateProjectService updating;
     private final ProjectQueryService queries;
+    private final ReadProjectService reading;
 
-    public ProjectController(CreateProjectService creation, UpdateProjectService updating, ProjectQueryService queries) {
+    public ProjectController(CreateProjectService creation, UpdateProjectService updating, ProjectQueryService queries, ReadProjectService reading) {
         this.creation = creation;
         this.updating = updating;
         this.queries = queries;
+        this.reading = reading;
     }
 
     @PostMapping
@@ -47,6 +51,11 @@ public class ProjectController {
                 .errors(null)
                 .httpStatus(HttpStatus.OK)
                 .build());
+    }
+
+    @GetMapping("/index")
+    public WorkResponse<List<ProjectResponse>> index(@AuthenticationPrincipal WorkActor actor) {
+        return WorkResponse.read(reading.list(actor));
     }
 
     @GetMapping("/{projectId}")

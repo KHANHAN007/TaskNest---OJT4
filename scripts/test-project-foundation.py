@@ -390,6 +390,23 @@ def main(workspace=False):
                 assert request(notification_port,path=inbox_path)[1]['unreadCount'] == 0
                 assert request(notification_port,'valid-other',path=inbox_path)[1]['items'] == []
                 print('PASS: workspace isolation, real task creation, member roles, persistent timer, invitation acceptance, private time totals and notification read ownership.')
+            # The complete catalog and direct detail must remain usable beyond the first page.
+            for index in range(25):
+                result = request(gateway, body=payload(f'Catalog regression {index:02}'))
+                assert result[0] == 201, result
+            catalog = request(gateway, path='/api/work/projects/index')
+            assert catalog[0] == 200 and len(catalog[1]['data']) == 27, catalog
+            assert len(request(gateway)[1]['data']['content']) == 20
+            assert p1_id in [project['id'] for project in catalog[1]['data']]
+            assert p1_id not in [project['id'] for project in request(gateway)[1]['data']['content']]
+            assert request(gateway, path=f'/api/work/projects/{p1_id}')[0] == 200
+            assert request(gateway, 'valid-outsider', path='/api/work/projects/index')[1]['data'] == []
+            assert request(gateway, None, path='/api/work/projects/index')[0] == 401
+            assert request(gateway, 'unverified', path='/api/work/projects/index')[0] == 403
+            assert len(request(gateway, path='/api/work/projects?q=Catalog')[1]['data']['content']) == 20
+            last = request(gateway, path='/api/work/projects?q=Catalog&page=1')[1]['data']
+            assert len(last['content']) == 5 and last['totalElements'] == 25
+            print('PASS: full catalog >20 projects, authenticated index isolation, direct detail outside first page and paginated queries.', flush=True)
             print('PASS: direct Eureka registration and qualified load-balanced Identity lookup.')
             print('PASS: scoped list/detail, removed membership exclusion, saved version persistence and stale update rejection.')
             print('PASS: Gateway + Work authentication boundary, validation, owner assignment, case-insensitive uniqueness, concurrent creation and transaction rollback.')

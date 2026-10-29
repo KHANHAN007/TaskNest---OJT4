@@ -11,13 +11,13 @@ import {
   LogoutButton,
 } from '../features/auth';
 import { JoinProjectPage } from '../features/projects/pages/JoinProjectPage';
+import { ProjectDetailRoute } from '../features/projects/pages/ProjectDetailRoute';
 import { ProfilePage, useAvatarUrl } from '../features/profile';
 import { DashboardPage, buildDashboard } from '../features/dashboard';
 import { ProtectedRoute } from './router/ProtectedRoute';
 import {
   MyProjectsPage,
   MyInvitationsPage,
-  ProjectDetailPage,
   useProjectCollection,
   loadProjects,
   findProject,
@@ -193,6 +193,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     pathname === '/my-projects' ||
     pathname === '/projects';
   const content =
+    !projectMatch &&
     (projectRoute ||
       (route.kind !== 'profile' && pathname !== '/notifications')) &&
     collection.status !== 'ready' ? (
@@ -253,15 +254,11 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
         <RouteNoticePage notFound />
       )
     ) : projectMatch ? (
-      project ? (
-        <ProjectDetailPage
-          key={project.id}
-          project={project}
-          tasks={selectProjectTasks(tasks, project.id)}
-        />
-      ) : (
-        <RouteNoticePage notFound />
-      )
+      <ProjectDetailRoute
+        key={`${sessionUser?.id}/${projectMatch[1]}`}
+        projectId={projectMatch[1]}
+        tasks={selectProjectTasks(tasks, projectMatch[1])}
+      />
     ) : pathname === '/invitations' || pathname === '/my-invitations' ? (
       <MyInvitationsPage />
     ) : pathname === '/my-tasks' || pathname === '/tasks' ? (

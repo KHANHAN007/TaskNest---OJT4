@@ -14,6 +14,7 @@ import vn.tasknest.workservice.api.project.*;
 import vn.tasknest.workservice.application.*;
 import vn.tasknest.workservice.application.project.CreateProjectService;
 import vn.tasknest.workservice.application.project.ProjectQueryService;
+import vn.tasknest.workservice.application.project.ReadProjectService;
 import vn.tasknest.workservice.application.project.UpdateProjectService;
 import vn.tasknest.workservice.application.security.*;
 import vn.tasknest.workservice.config.SecurityConfiguration;
@@ -35,6 +36,7 @@ class ProjectControllerTest {
     @MockitoBean CreateProjectService creation;
     @MockitoBean UpdateProjectService updating;
     @MockitoBean ProjectQueryService queries;
+    @MockitoBean ReadProjectService reading;
 
     @BeforeEach void session() { when(verifier.verify("test-token")).thenReturn(new WorkActor(USER, true)); }
 
@@ -113,6 +115,14 @@ class ProjectControllerTest {
         mvc.perform(put("/api/work/projects/7").header("Authorization","Bearer test-token").contentType("application/json").content(invalidDates))
             .andExpect(status().isBadRequest());
         verifyNoInteractions(updating);
+    }
+
+    @Test void readsCompleteProjectIndexThroughDedicatedService() throws Exception {
+        when(reading.list(new WorkActor(USER,true))).thenReturn(List.of());
+        mvc.perform(get("/api/work/projects/index").header("Authorization","Bearer test-token"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data").isArray());
+        verify(reading).list(new WorkActor(USER,true));
+        verifyNoInteractions(queries);
     }
 
     @Test void listsParticipatingProjectsWithDefaultsAndPagination20() throws Exception {
