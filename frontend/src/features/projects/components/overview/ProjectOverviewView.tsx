@@ -9,7 +9,7 @@ const statuses: { key: TaskStatus; label: string; color: string }[] = [
   { key: 'IN_PROGRESS', label: 'Đang thực hiện', color: 'bg-accent' },
   { key: 'REVIEW', label: 'Chờ duyệt', color: 'bg-review' },
   { key: 'DONE', label: 'Hoàn thành', color: 'bg-success' },
-  { key: 'BLOCKED', label: 'Bị chặn', color: 'bg-danger' },
+  { key: 'CANCELLED', label: 'Đã hủy', color: 'bg-muted' },
 ];
 
 export function ProjectOverviewView({
@@ -17,6 +17,7 @@ export function ProjectOverviewView({
   onNavigateToTasks,
 }: ProjectOverviewViewProps) {
   const { completed, progress, estimated, logged } = summarizeTasks(tasks);
+  const eligible = tasks.filter((task) => task.status !== 'CANCELLED').length;
   const members = [
     ...new Map(tasks.map((task) => [task.assignee.id, task.assignee])).values(),
   ];
@@ -61,16 +62,18 @@ export function ProjectOverviewView({
           <div className="mt-6 flex flex-col items-center gap-7 sm:flex-row">
             <div
               role="img"
-              aria-label={`Hoàn thành ${progress}%`}
+              aria-label={`Hoàn thành ${eligible ? `${progress}%` : 'Chưa có nhiệm vụ'}`}
               className="relative flex size-40 shrink-0 items-center justify-center rounded-full"
               style={{
-                background: `conic-gradient(var(--success) ${progress}%, var(--panel) 0)`,
+                background: `conic-gradient(var(--success) ${eligible ? `${progress}%` : 'Chưa có nhiệm vụ'}, var(--panel) 0)`,
               }}
             >
               <div className="flex size-32 flex-col items-center justify-center rounded-full bg-surface">
-                <strong className="text-3xl">{progress}%</strong>
+                <strong className="text-3xl">
+                  {eligible ? `${progress}%` : 'Chưa có nhiệm vụ'}
+                </strong>
                 <span className="mt-1 text-xs text-muted">
-                  {completed}/{tasks.length} nhiệm vụ
+                  {completed}/{eligible} nhiệm vụ
                 </span>
               </div>
             </div>
@@ -142,9 +145,10 @@ export function ProjectOverviewView({
             </p>
           </div>
           <div>
-            <span className="text-xs text-muted">Đã ghi nhận</span>
+            <span className="text-xs text-muted">Giờ làm được phép xem</span>
             <p className="mt-1 text-2xl font-semibold">
-              {logged} <span className="text-sm text-muted">giờ</span>
+              {logged.toFixed(2)}{' '}
+              <span className="text-sm text-muted">giờ</span>
             </p>
           </div>
         </div>

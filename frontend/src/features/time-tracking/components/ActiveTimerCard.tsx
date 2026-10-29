@@ -6,7 +6,7 @@ type ActiveTimerCardProps = {
 };
 
 export function ActiveTimerCard({ timer, onStop }: ActiveTimerCardProps) {
-  const ratio = timer.estimateSeconds > 0 ? Math.min(timer.elapsedSeconds / timer.estimateSeconds, 1) : 0;
+  const ratio = timer.estimateSeconds > 0 ? Math.min((timer.spentSeconds ?? timer.elapsedSeconds) / timer.estimateSeconds, 1) : 0;
 
   return (
     <section
@@ -29,7 +29,7 @@ export function ActiveTimerCard({ timer, onStop }: ActiveTimerCardProps) {
         <div className="flex items-center gap-5">
           <div className="text-right">
             <p className="font-mono text-xl font-bold tabular-nums">{formatDuration(timer.elapsedSeconds)}</p>
-            <p className="text-[11px] opacity-75">đã dùng / {formatDuration(timer.estimateSeconds)} ước tính</p>
+            <p className="text-[11px] opacity-75">phiên hiện tại · {formatDuration(timer.estimateSeconds)} ước tính nhiệm vụ</p>
           </div>
           <div
             role="progressbar"

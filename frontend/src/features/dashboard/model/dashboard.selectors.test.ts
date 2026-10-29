@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { buildDashboard } from './dashboard.selectors';
+import type { Task } from '../../tasks';
+import type { MyProjectItem } from '../../projects';
+const project: MyProjectItem = {
+  id: '7',
+  name: 'Dự án thật',
+  code: 'DA',
+  description: '',
+  role: 'Owner',
+  status: 'ACTIVE',
+  progress: 0,
+  dateRange: '',
+  updatedAt: '',
+  updatedAtMs: 0,
+  iconBgClass: '',
+};
+const task = (
+  id: string,
+  status: Task['status'],
+  deadline = '2026-10-28',
+): Task => ({
+  id,
+  code: id,
+  projectId: '7',
+  title: id,
+  description: '',
+  assignee: { id: 'u', name: 'Người dùng', role: 'Owner', isCurrentUser: true },
+  priority: 'MEDIUM',
+  status,
+  deadline,
+  estimatedHours: 1,
+  createdAt: '',
+});
+describe('dashboard from persisted data', () => {
+  it('uses Vietnam dates and excludes review from overdue execution', () => {
+    const data = buildDashboard(
+      'Tên thật',
+      [
+        task('late', 'IN_PROGRESS'),
+        task('review', 'REVIEW'),
+        task('soon', 'TODO', '2026-11-01'),
+        {
+          ...task('other', 'TODO'),
+          assignee: { id: 'other', name: 'Other', role: 'Member' },
+        },
+      ],
+      [project],
+      [],
+      Date.parse('2026-10-28T18:00:00Z'),
+    );
+    expect(data.userName).toBe('Tên thật');
+    expect(data.stats).toEqual([
+      { key: 'in_progress', count: 1 },
+      { key: 'due_soon', count: 1 },
+      { key: 'overdue', count: 1 },
+      { key: 'awaiting_review', count: 1 },
+    ]);
+    expect(data.attentionTasks.map((task) => task.id)).toEqual(['late']);
+  });
+  it('excludes cancelled tasks from completion and calculates warning thresholds', () => {
+    const data = buildDashboard(
+      'User',
+      [
+        task('done', 'DONE'),
+        task('cancelled', 'CANCELLED'),
+        {
+          ...task('risk', 'IN_PROGRESS', '2026-11-30'),
+          spentHours: 0.8,
+          isBlocked: true,
+        },
+        { ...task('over', 'IN_PROGRESS', '2026-11-30'), spentHours: 1.1 },
+      ],
+      [project],
+      [],
+      Date.parse('2026-10-28T00:00:00Z'),
+    );
+    expect(data.activeProjects[0]).toMatchObject({
+      completedTasks: 1,
+      eligibleTasks: 3,
+    });
+    expect(data.attentionTasks[0].reasons).toEqual([
+      'blocked',
+      'estimate_risk',
+    ]);
+    expect(data.attentionTasks[1].reasons).toEqual(['over_estimate']);
+  });
+  it('shows an empty real workspace without a fabricated running timer or task', () => {
+    const data = buildDashboard('New user', [], [], [], 0);
+    expect(data.stats.every((stat) => stat.count === 0)).toBe(true);
+    expect(data.activeProjects).toEqual([]);
+    expect(data.attentionTasks).toEqual([]);
+  });
+});

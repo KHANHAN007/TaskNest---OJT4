@@ -30,6 +30,12 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
           Hoàn thành
         </span>
       );
+    case 'CANCELLED':
+      return (
+        <span className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
+          Đã hủy
+        </span>
+      );
     case 'BLOCKED':
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 text-xs font-semibold text-rose-400">
@@ -47,7 +53,11 @@ export function TaskPriorityBadge({ priority }: { priority: TaskPriority }) {
     case 'MEDIUM':
       return <span className="text-xs text-ink/80">Trung bình</span>;
     case 'HIGH':
-      return <span className="text-xs font-medium text-amber-500 dark:text-amber-400">Cao</span>;
+      return (
+        <span className="text-xs font-medium text-amber-500 dark:text-amber-400">
+          Cao
+        </span>
+      );
     case 'URGENT':
       return <span className="text-xs font-bold text-rose-500">Khẩn cấp</span>;
   }

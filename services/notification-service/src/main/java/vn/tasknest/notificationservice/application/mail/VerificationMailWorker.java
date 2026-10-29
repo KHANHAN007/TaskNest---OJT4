@@ -33,7 +33,7 @@ public class VerificationMailWorker {
     private final String keyId, senderEmail, senderName, publicOrigin;
     private final String worker=UUID.randomUUID().toString();
 
-    public VerificationMailWorker(JdbcTemplate jdbc, TransactionTemplate tx, RestClient brevo,
+    public VerificationMailWorker(JdbcTemplate jdbc, TransactionTemplate tx, @org.springframework.beans.factory.annotation.Qualifier("brevoClient") RestClient brevo,
         @Value("${tasknest.mail.key-base64}") String encodedKey, @Value("${tasknest.mail.key-id}") String keyId,
         @Value("${tasknest.mail.from-email}") String email, @Value("${tasknest.mail.from-name:TaskNest}") String name,
         @Value("${tasknest.mail.public-origin}") String origin) {
@@ -71,7 +71,7 @@ public class VerificationMailWorker {
         for(int i=0;i<10;i++) {
             Map<String,Object> job=tx.execute(status -> {
                 var rows=jdbc.queryForList("""
-                    SELECT * FROM email_jobs WHERE status='QUEUED' AND purpose='EMAIL_VERIFICATION'
+                    SELECT * FROM email_jobs WHERE status='QUEUED' AND purpose IN ('EMAIL_VERIFICATION','PROJECT_EVENT')
                     AND next_attempt_at<=UTC_TIMESTAMP(6) AND expires_at>UTC_TIMESTAMP(6)
                     ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
                     """);
@@ -95,7 +95,18 @@ public class VerificationMailWorker {
     private void send(Map<String,Object> job) {
         String recipient;
         String link;
+        String subject="Xác nhận tài khoản TaskNest";
+        String content;
         try {
+            if ("PROJECT_EVENT".equals(job.get("purpose"))) {
+                if (!"project-invitation".equals(job.get("template_key"))) throw new IllegalStateException();
+                var data=json.readTree(job.get("template_data").toString());
+                recipient=job.get("recipient_email").toString();
+                if(!recipient.contains("@")) throw new IllegalStateException();
+                link=publicOrigin+"/invitations";
+                subject="Lời mời tham gia dự án TaskNest";
+                content="Bạn được mời tham gia dự án "+data.path("projectName").asText()+".\n\nĐăng nhập đúng tài khoản nhận thư và chọn Chấp nhận hoặc Từ chối tại:\n"+link+"\n\nLời mời có hiệu lực 7 ngày. Mở liên kết không tự động tham gia dự án.";
+            } else {
             if(!keyId.equals(job.get("encryption_key_id"))) throw new IllegalStateException();
             byte[] encrypted=(byte[])job.get("sensitive_data");
             Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
@@ -104,14 +115,16 @@ public class VerificationMailWorker {
             recipient=data.path("email").asText(); String token=data.path("token").asText();
             if(!recipient.contains("@") || !token.matches("[A-Za-z0-9_-]{32,200}")) throw new IllegalStateException();
             link=publicOrigin+"/verify-email?token="+URLEncoder.encode(token,StandardCharsets.UTF_8);
+            content="Chào bạn,\n\nXác nhận tài khoản TaskNest bằng liên kết sau:\n"+link+
+                "\n\nLiên kết có hiệu lực 24 giờ và chỉ dùng một lần. Nếu không đăng ký, bạn có thể bỏ qua email này.";
+            }
         } catch(Exception ex) { finish(job,"FAILED","PERMANENT_FAILURE","INVALID_ENCRYPTED_PAYLOAD",null,null); return; }
         String messageId;
         try {
             var response=brevo.post().uri("/smtp/email").contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("sender",Map.of("email",senderEmail,"name",senderName),
-                    "to",List.of(Map.of("email",recipient)),"subject","Xác nhận tài khoản TaskNest",
-                    "textContent","Chào bạn,\n\nXác nhận tài khoản TaskNest bằng liên kết sau:\n"+link+
-                        "\n\nLiên kết có hiệu lực 24 giờ và chỉ dùng một lần. Nếu không đăng ký, bạn có thể bỏ qua email này."))
+                    "to",List.of(Map.of("email",recipient)),"subject",subject,
+                    "textContent",content))
                 .retrieve().body(String.class);
             messageId=json.readTree(response).path("messageId").asText();
             if(messageId.isBlank()) throw new IllegalStateException();

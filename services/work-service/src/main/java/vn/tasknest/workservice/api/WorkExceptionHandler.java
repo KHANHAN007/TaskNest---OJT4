@@ -30,6 +30,9 @@ public class WorkExceptionHandler {
     ResponseEntity<WorkResponse<Void>> conflict(DataIntegrityViolationException ex) {
         boolean duplicateName = ex.getMostSpecificCause().getMessage() != null
             && ex.getMostSpecificCause().getMessage().contains("uq_project_active_name");
+        if (ex.getMostSpecificCause().getMessage() != null && ex.getMostSpecificCause().getMessage().contains("uq_task_name"))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(WorkResponse.error(HttpStatus.CONFLICT,
+                "TASK_NAME_EXISTS", "Tên nhiệm vụ đã tồn tại trong dự án.", null));
         return ResponseEntity.status(HttpStatus.CONFLICT).body(WorkResponse.error(HttpStatus.CONFLICT,
             duplicateName ? "PROJECT_NAME_EXISTS" : "DATA_CONFLICT",
             duplicateName ? "Bạn đã có dự án đang hoạt động cùng tên." : "Dữ liệu đã thay đổi hoặc vi phạm điều kiện nghiệp vụ.", null));

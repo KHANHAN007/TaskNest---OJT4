@@ -62,7 +62,7 @@ class FakeBrevo(http.server.BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({'messageId':'<fake-'+uuid.uuid4().hex+'@example.test>'} if status==201 else {'code':'fake_failure'}).encode())
 
 
-def main():
+def main(members=False):
     containers=[]; processes=[]; logs=[]
     fake=http.server.ThreadingHTTPServer(('127.0.0.1',0), FakeBrevo)
     threading.Thread(target=fake.serve_forever,daemon=True).start()
@@ -174,6 +174,9 @@ def main():
         print('PASS: 429 retry, permanent failure, ambiguous delivery held without automatic duplicate send, and encrypted payload cleanup',flush=True)
         from auth_security_checks import check_security_regressions
         check_security_regressions(auth, schema, env, rabbit, command, wait_for)
+        if members:
+            from project_members_checks import check_project_members
+            check_project_members(auth, schema, start, identity_port, notification_port, FakeBrevo, wait_for)
 
     finally:
         for proc in reversed(processes):

@@ -19,16 +19,21 @@ export type {
   ProjectRole,
   ProjectStatus,
   ProjectValidationResult,
+  UpdateProjectInput,
 } from './model/project.types';
 
 export { ProjectDetailPage } from './pages/ProjectDetailPage';
-export { ProjectMembersView } from './components/members/ProjectMembersView';
-export type { ProjectMembersViewProps } from './components/members/ProjectMembersView';
-export type {
-  ProjectMember,
-  SentInvitation,
-  ProjectJoinRequest,
-  ProjectMemberTab,
-} from './model/project-member.types';
-export { useProjects } from './hooks/useProjects';
+export { useProjects, useProjectCollection } from './hooks/useProjects';
 export { findProject } from './model/project.navigation';
+export {
+  canEditProject,
+  formatProjectDateRange,
+  generateProjectCode,
+  normalizeProjectName,
+  validateProjectForm,
+} from './model/project.validation';
+export { updateProject } from './api/project.api';
+
+export { loadProjects } from './model/project.store';
+
+export { ProjectMembersView } from './components/members/ProjectMembersView';
