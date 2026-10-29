@@ -1,4 +1,7 @@
-import type { InvitationStatus, JoinRequestStatus } from '../model/invitation.types';
+import type {
+  InvitationStatus,
+  JoinRequestStatus,
+} from '../model/invitation.types';
 
 type AnyStatus = JoinRequestStatus | InvitationStatus;
 
@@ -10,6 +13,7 @@ const statusConfig: Record<
   AnyStatus,
   { label: string; badgeClasses: string; dotClass?: string }
 > = {
+  CLOSED: { label: 'Đã đóng', badgeClasses: 'border-line bg-panel text-muted' },
   PENDING: {
     label: 'Chờ duyệt',
     badgeClasses:
@@ -58,7 +62,10 @@ export function StatusBadge({ status }: StatusBadgeProps) {
       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tracking-wide transition select-none ${config.badgeClasses}`}
     >
       {config.dotClass && (
-        <span className={`size-1.5 rounded-full ${config.dotClass}`} aria-hidden="true" />
+        <span
+          className={`size-1.5 rounded-full ${config.dotClass}`}
+          aria-hidden="true"
+        />
       )}
       {config.label}
     </span>

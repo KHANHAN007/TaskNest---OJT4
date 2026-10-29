@@ -13,4 +13,6 @@ public record ProjectListQuery(@Size(max = 100) String q, ProjectStatus status, 
     }
     @AssertTrue(message = "Kích thước trang phải là 10, 20 hoặc 50.")
     public boolean isSizeValid() { return size == 10 || size == 20 || size == 50; }
+    @AssertTrue(message = "Tham số phân trang vượt quá giới hạn cho phép.")
+    public boolean isPageOffsetValid() { return page < 0 || size <= 0 || (long) page * size <= Integer.MAX_VALUE; }
 }

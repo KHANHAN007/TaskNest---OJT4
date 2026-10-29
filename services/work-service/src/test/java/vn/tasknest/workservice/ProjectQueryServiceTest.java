@@ -151,26 +151,32 @@ class ProjectQueryServiceTest {
         assertEquals(ProjectRole.MANAGER, service.getDetail(new WorkActor(MANAGER, true), 10L).role());
         assertEquals(ProjectRole.MEMBER, service.getDetail(new WorkActor(MEMBER, true), 10L).role());
 
-        // When manager is changed/demoted on project, detail immediately reflects
-        // MEMBER role (ROLE-04, ROLE-05)
         when(project.getManagerUserId()).thenReturn(null);
         assertEquals(ProjectRole.MEMBER, service.getDetail(new WorkActor(MANAGER, true), 10L).role());
 
-        // Outsider (not in project_memberships) cannot view project data (GEN-03,
-        // SEC-03)
         WorkException outsiderEx = assertThrows(
                 WorkException.class,
                 () -> service.getDetail(new WorkActor(OUTSIDER, true), 10L));
         assertEquals("PROJECT_NOT_FOUND", outsiderEx.code());
         assertEquals(404, outsiderEx.status().value());
 
-        // Removed member immediately loses read access to project detail (MEM-03)
         when(memberships.existsByIdAndStatus(new MembershipId(10L, MEMBER), MembershipStatus.ACTIVE)).thenReturn(false);
         WorkException removedEx = assertThrows(
                 WorkException.class,
                 () -> service.getDetail(new WorkActor(MEMBER, true), 10L));
         assertEquals("PROJECT_NOT_FOUND", removedEx.code());
         assertEquals(404, removedEx.status().value());
+    }
+
+    @Test
+    void rejectsExcessivePageOffsetWithBadRequest() {
+        WorkException ex = assertThrows(
+                WorkException.class,
+                () -> service.list(new WorkActor(MEMBER, true),
+                        new ProjectListQuery(null, null, null, Integer.MAX_VALUE, 50, null)));
+        assertEquals(400, ex.status().value());
+        assertEquals("VALIDATION_ERROR", ex.code());
+        verifyNoInteractions(projects, memberships);
     }
 
     @Test

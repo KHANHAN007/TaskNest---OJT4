@@ -19,12 +19,15 @@ public class WorkExceptionHandler {
                 .body(WorkResponse.error(ex.status(), ex.code(), ex.getMessage(), null));
     }
 
-
     @ExceptionHandler(BindException.class)
     ResponseEntity<WorkResponse<Void>> validation(BindException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(e -> {
-            String field = "sizeValid".equals(e.getField()) ? "size" : e.getField();
+            String field = switch (e.getField()) {
+                case "sizeValid" -> "size";
+                case "pageOffsetValid" -> "page";
+                default -> e.getField();
+            };
             String message = e.isBindingFailure() ? "Giá trị tham số không hợp lệ." : e.getDefaultMessage();
             fields.putIfAbsent(field, message);
         });
@@ -33,7 +36,7 @@ public class WorkExceptionHandler {
     }
 
     @ExceptionHandler({ HttpMessageNotReadableException.class, ConstraintViolationException.class,
-            MethodArgumentTypeMismatchException.class })
+            MethodArgumentTypeMismatchException.class, IllegalArgumentException.class })
     ResponseEntity<WorkResponse<Void>> invalidInput(Exception ex) {
         return ResponseEntity.badRequest().body(WorkResponse.error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "Kiểm tra dữ liệu và định dạng ngày yyyy-MM-dd.", null));
@@ -43,6 +46,11 @@ public class WorkExceptionHandler {
     ResponseEntity<WorkResponse<Void>> conflict(DataIntegrityViolationException ex) {
         boolean duplicateName = ex.getMostSpecificCause().getMessage() != null
                 && ex.getMostSpecificCause().getMessage().contains("uq_project_active_name");
+        if (ex.getMostSpecificCause().getMessage() != null
+                && ex.getMostSpecificCause().getMessage().contains("uq_task_name")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(WorkResponse.error(HttpStatus.CONFLICT,
+                    "TASK_NAME_EXISTS", "Tên nhiệm vụ đã tồn tại trong dự án.", null));
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT).body(WorkResponse.error(HttpStatus.CONFLICT,
                 duplicateName ? "PROJECT_NAME_EXISTS" : "DATA_CONFLICT",
                 duplicateName ? "Bạn đã có dự án đang hoạt động cùng tên."

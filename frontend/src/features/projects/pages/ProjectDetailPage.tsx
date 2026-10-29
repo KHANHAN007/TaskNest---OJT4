@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useWorkspace } from '../../workspace';
 import {
   CreateTaskModal,
   TaskTable,
@@ -6,27 +7,37 @@ import {
   type TaskStatus,
 } from '../../tasks';
 import type { MyProjectItem } from '../model/project.types';
+import { canEditProject } from '../model/project.validation';
 import { ProjectOverviewView } from '../components/overview/ProjectOverviewView';
-import { useProjects, setProjects } from '../hooks/useProjects';
+import { useProjects } from '../hooks/useProjects';
 import { EditProjectModal } from '../components/modals/EditProjectModal';
 import { ProjectAvatar } from '../components/ProjectAvatar';
 
 interface Props {
   project: MyProjectItem;
   tasks: Task[];
-  onCreateTask: (task: Task) => void;
 }
-export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
+export function ProjectDetailPage({ project, tasks }: Props) {
   const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'settings'>(
     'overview',
   );
   const [filter, setFilter] = useState<TaskStatus | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const projects = useProjects();
-  const members = [
-    ...new Map(tasks.map((task) => [task.assignee.id, task.assignee])).values(),
-  ];
+  const editable = canEditProject(project);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((current) => (current === msg ? null : current));
+    }, 3200);
+  };
+  const members =
+    useWorkspace().data?.members.filter(
+      (member) => member.projectId === project.id,
+    ) ?? [];
   const archived = project.status === 'ARCHIVED';
   const openTasks = (status?: TaskStatus) => {
     setFilter(status);
@@ -34,6 +45,16 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
   };
   return (
     <div className="space-y-6">
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink shadow-xl animate-in slide-in-from-bottom-5"
+        >
+          <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
       <a
         href="/my-projects"
         className="inline-flex items-center gap-2 text-sm text-muted hover:text-accent"
@@ -115,10 +136,9 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
         />
       ) : tab === 'members' ? (
         <section className="rounded-2xl border border-line bg-surface p-6">
-          <h2 className="font-semibold">Người phụ trách nhiệm vụ</h2>
+          <h2 className="font-semibold">Thành viên dự án</h2>
           <p className="mt-1 text-sm text-muted">
-            Danh sách trong bản xem trước được tổng hợp từ các nhiệm vụ đã phân
-            công.
+            Các thành viên đang tham gia và vai trò hiện tại trong dự án.
           </p>
           <div className="mt-5 divide-y divide-line">
             {members.length ? (
@@ -135,7 +155,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
               ))
             ) : (
               <p className="py-8 text-center text-sm text-muted">
-                Chưa có nhiệm vụ được phân công.
+                Chưa có thành viên để hiển thị.
               </p>
             )}
           </div>
@@ -149,8 +169,9 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
                 Thông tin và kế hoạch thực hiện của nhóm.
               </p>
             </div>
-            {!archived && project.role !== 'Member' && (
+            {editable && (
               <button
+                type="button"
                 onClick={() => setEditing(true)}
                 className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
               >
@@ -182,7 +203,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
         </section>
       )}
       <EditProjectModal
-        open={editing && !archived}
+        open={editing && editable}
         project={project}
         onClose={() => setEditing(false)}
         existingActiveProjectNames={projects
@@ -194,21 +215,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
           )
           .map((item) => item.name)}
         onSubmit={(updated) => {
-          const formatDate = (date: string) =>
-            new Date(`${date}T00:00:00`).toLocaleDateString('vi-VN');
-          setProjects((previous) =>
-            previous.map((item) =>
-              item.id === project.id
-                ? {
-                    ...item,
-                    ...updated,
-                    dateRange: `${formatDate(updated.startDate)} – ${formatDate(updated.endDate)}`,
-                    updatedAt: 'Vừa cập nhật xong',
-                    updatedAtMs: Date.now(),
-                  }
-                : item,
-            ),
-          );
+          showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
           setEditing(false);
         }}
       />
@@ -217,7 +224,7 @@ export function ProjectDetailPage({ project, tasks, onCreateTask }: Props) {
         projectId={project.id}
         role={project.role}
         onClose={() => setModalOpen(false)}
-        onCreated={onCreateTask}
+        onCreated={() => showToast('Đã tạo nhiệm vụ thành công.')}
       />
     </div>
   );

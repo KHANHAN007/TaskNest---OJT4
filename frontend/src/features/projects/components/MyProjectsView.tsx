@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
-import { useProjects, setProjects } from '../hooks/useProjects';
+import { useSession } from '../../auth';
+import { useWorkspace } from '../../workspace';
+import { useProjects } from '../hooks/useProjects';
+import { createStoredProject } from '../model/project.store';
 import type {
   CreateProjectInput,
   MyProjectItem,
   ProjectRole,
   ProjectStatus,
+  UpdateProjectInput,
 } from '../model/project.types';
-import { generateProjectCode } from '../model/project.validation';
+import { canEditProject } from '../model/project.validation';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { EditProjectModal } from './modals/EditProjectModal';
@@ -16,14 +20,20 @@ export function MyProjectsView({
 }: {
   progressByProject?: Record<string, number>;
 }) {
+  const session = useSession();
   const storedProjects = useProjects();
+  const workspace = useWorkspace();
   const projects = useMemo(
     () =>
       storedProjects.map((project) => ({
         ...project,
         progress: progressByProject[project.id] ?? 0,
+        taskCount: workspace.data?.tasks.filter(
+          (task) =>
+            task.projectId === project.id && task.status !== 'CANCELLED',
+        ).length,
       })),
-    [storedProjects, progressByProject],
+    [storedProjects, progressByProject, workspace.data],
   );
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>(
@@ -86,91 +96,15 @@ export function MyProjectsView({
       });
   }, [projects, search, statusFilter, roleFilter, sortOrder]);
 
-  const formatDateRange = (start?: string, end?: string): string => {
-    if (!start && !end) return 'Linh hoạt';
-    const formatDate = (iso: string) => {
-      const parts = iso.split('-');
-      if (parts.length === 3) {
-        return `${parts[2]} thg ${parseInt(parts[1], 10)}, ${parts[0]}`;
-      }
-      return iso;
-    };
-    if (start && end) return `${formatDate(start)} – ${formatDate(end)}`;
-    return formatDate(start || end || '');
+  const handleCreateProject = async (input: CreateProjectInput) => {
+    if (session.status !== 'authenticated')
+      throw new Error('Vui lòng đăng nhập lại.');
+    const result = await createStoredProject(session.user.id, input);
+    showToast(`Đã tạo dự án "${result.name}" thành công.`);
   };
 
-  const handleCreateProject = (input: CreateProjectInput) => {
-    const code = generateProjectCode(input.name);
-
-    const newProject: MyProjectItem = {
-      id: crypto.randomUUID(),
-      imageUrl: input.imageUrl,
-      code,
-      name: input.name,
-      description: input.description,
-      role: 'Owner',
-      startDate: input.startDate,
-      endDate: input.endDate,
-      dateRange: formatDateRange(input.startDate, input.endDate),
-      progress: 0,
-      status: 'ACTIVE',
-      updatedAt: 'Vừa tạo xong',
-      updatedAtMs: Date.now(),
-      iconBgClass:
-        'bg-indigo-500/15 text-indigo-400 border-indigo-500/25 dark:text-[#818cf8]',
-    };
-
-    setProjects((prev) => [newProject, ...prev]);
-    showToast(`Đã tạo dự án "${input.name}" thành công.`);
-  };
-
-  const handleEditProject = (updated: {
-    id: string;
-    name: string;
-    description: string;
-    startDate: string;
-    endDate: string;
-  }) => {
-    setProjects((prev) =>
-      prev.map((p) => {
-        if (p.id !== updated.id) return p;
-        return {
-          ...p,
-          name: updated.name,
-          description: updated.description,
-          startDate: updated.startDate,
-          endDate: updated.endDate,
-          dateRange: formatDateRange(updated.startDate, updated.endDate),
-          updatedAt: 'Vừa cập nhật xong',
-          updatedAtMs: Date.now(),
-        };
-      }),
-    );
+  const handleEditProject = (updated: UpdateProjectInput) => {
     showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
-  };
-
-  const handleArchiveToggle = (id: string) => {
-    setProjects((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        const newStatus: ProjectStatus =
-          p.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE';
-        showToast(
-          newStatus === 'ARCHIVED'
-            ? `Đã chuyển "${p.name}" vào lưu trữ.`
-            : `Đã khôi phục dự án "${p.name}".`,
-        );
-        return {
-          ...p,
-          status: newStatus,
-          updatedAt:
-            newStatus === 'ARCHIVED'
-              ? 'Lưu trữ vừa xong'
-              : 'Khôi phục vừa xong',
-          updatedAtMs: Date.now(),
-        };
-      }),
-    );
   };
 
   return (
@@ -359,8 +293,11 @@ export function MyProjectsView({
             <ProjectCard
               key={project.id}
               project={project}
-              onArchiveToggle={handleArchiveToggle}
-              onEdit={(p) => setEditingProject(p)}
+              onEdit={
+                canEditProject(project)
+                  ? (p) => setEditingProject(p)
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -385,7 +322,9 @@ export function MyProjectsView({
             Không tìm thấy dự án nào
           </h3>
           <p className="mt-1 text-xs text-muted max-w-sm">
-            Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái.
+            {projects.length === 0
+              ? 'Bạn chưa tham gia dự án nào. Tạo dự án để bắt đầu.'
+              : 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái.'}
           </p>
           {(search || statusFilter !== 'ALL' || roleFilter !== 'ALL') && (
             <button
@@ -414,7 +353,12 @@ export function MyProjectsView({
       {/* 6. Edit Project Modal */}
       <EditProjectModal
         open={Boolean(editingProject)}
-        project={editingProject}
+        project={
+          editingProject
+            ? (projects.find((p) => p.id === editingProject.id) ??
+              editingProject)
+            : null
+        }
         onClose={() => setEditingProject(null)}
         onSubmit={handleEditProject}
         existingActiveProjectNames={existingActiveNames}

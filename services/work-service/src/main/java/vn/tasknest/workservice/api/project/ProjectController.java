@@ -11,16 +11,19 @@ import vn.tasknest.workservice.api.PageResponse;
 import vn.tasknest.workservice.api.WorkResponse;
 import vn.tasknest.workservice.application.project.CreateProjectService;
 import vn.tasknest.workservice.application.project.ProjectQueryService;
+import vn.tasknest.workservice.application.project.UpdateProjectService;
 import vn.tasknest.workservice.application.security.WorkActor;
 
 @RestController
 @RequestMapping("/api/work/projects")
 public class ProjectController {
     private final CreateProjectService creation;
+    private final UpdateProjectService updating;
     private final ProjectQueryService queries;
 
-    public ProjectController(CreateProjectService creation, ProjectQueryService queries) {
+    public ProjectController(CreateProjectService creation, UpdateProjectService updating, ProjectQueryService queries) {
         this.creation = creation;
+        this.updating = updating;
         this.queries = queries;
     }
 
@@ -33,7 +36,6 @@ public class ProjectController {
     }
 
     @GetMapping
-
     public ResponseEntity<ApiDataResponse<PageResponse<ProjectResponse>>> list(
             @AuthenticationPrincipal WorkActor actor,
             @Valid @ModelAttribute ProjectListQuery query) {
@@ -48,7 +50,6 @@ public class ProjectController {
     }
 
     @GetMapping("/{projectId}")
-
     public ResponseEntity<ApiDataResponse<ProjectResponse>> getDetail(
             @AuthenticationPrincipal WorkActor actor,
             @PathVariable Long projectId) {
@@ -60,5 +61,12 @@ public class ProjectController {
                 .errors(null)
                 .httpStatus(HttpStatus.OK)
                 .build());
+    }
+
+    @PutMapping("/{projectId}")
+    public ResponseEntity<WorkResponse<ProjectResponse>> update(@AuthenticationPrincipal WorkActor actor,
+            @PathVariable Long projectId, @Valid @RequestBody UpdateProjectRequest request) {
+        ProjectResponse result = updating.update(actor, projectId, request);
+        return ResponseEntity.ok(WorkResponse.updated(result));
     }
 }

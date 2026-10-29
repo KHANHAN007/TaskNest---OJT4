@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../api/project.api', () => ({ listProjects: vi.fn(), createProject: vi.fn() }));
+import { listProjects, type ProjectApiResponse } from '../api/project.api';
+import { acceptProject, clearProjects, getProjectSnapshot, loadProjects } from './project.store';
+const project = (id: number, version = 0): ProjectApiResponse => ({ id, version, name: 'Dự án thật', description: 'Mô tả dự án thật', ownerUserId: 'user-a', managerUserId: null, status: 'ACTIVE', role: 'OWNER', startsOn: '2026-10-19', endsOn: '2026-11-15', hasAvatar: false, createdAt: '2026-10-19T00:00:00Z', updatedAt: '2026-10-19T00:00:00Z' });
+afterEach(() => { clearProjects(); vi.resetAllMocks(); });
+describe('project server cache', () => {
+  it('uses backend IDs, current role and version without sample projects', async () => {
+    vi.mocked(listProjects).mockResolvedValue([project(42, 3)]);
+    await loadProjects('user-a');
+    expect(getProjectSnapshot().projects).toMatchObject([{ id: '42', role: 'Owner', version: 3 }]);
+  });
+  it('discards a response after logout and never accepts a previous account write', async () => {
+    let resolve!: (data: ProjectApiResponse[]) => void;
+    vi.mocked(listProjects).mockImplementation(() => new Promise(done => { resolve = done; }));
+    const request = loadProjects('user-a');
+    clearProjects(); resolve([project(1)]); await request;
+    acceptProject('user-a', project(1));
+    expect(getProjectSnapshot().projects).toEqual([]);
+  });
+  it('a delayed list cannot overwrite a successful save', async () => {
+    let resolve!: (data: ProjectApiResponse[]) => void;
+    vi.mocked(listProjects).mockImplementation(() => new Promise(done => { resolve = done; }));
+    const request = loadProjects('user-a');
+    acceptProject('user-a', project(1, 4));
+    resolve([project(1, 2)]); await request;
+    expect(getProjectSnapshot().projects[0].version).toBe(4);
+  });
+  it('clears cached projects when switching accounts or when permission lookup fails', async () => {
+    vi.mocked(listProjects).mockResolvedValueOnce([project(1)]).mockRejectedValueOnce(new Error('Không có quyền'));
+    await loadProjects('user-a');
+    const request = loadProjects('user-b');
+    expect(getProjectSnapshot().projects).toEqual([]);
+    await request;
+    expect(getProjectSnapshot()).toMatchObject({ status: 'error', projects: [] });
+  });
+});
