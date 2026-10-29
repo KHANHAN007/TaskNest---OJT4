@@ -1,4 +1,10 @@
-import { createProject, listProjects, type ProjectApiResponse } from '../api/project.api';
+import {
+  archiveProject,
+  createProject,
+  listProjects,
+  reopenProject,
+  type ProjectApiResponse,
+} from '../api/project.api';
 import { mapProject } from './project.mapping';
 import type { CreateProjectInput, MyProjectItem } from './project.types';
 
@@ -53,6 +59,24 @@ export function acceptProject(userId: string, data: ProjectApiResponse) {
 }
 export async function createStoredProject(userId: string, input: CreateProjectInput) {
   const result = await createProject(userId, input);
+  acceptProject(userId, result);
+  return result;
+}
+export async function archiveStoredProject(
+  userId: string,
+  projectId: string | number,
+  version: number,
+) {
+  const result = await archiveProject(userId, projectId, version);
+  acceptProject(userId, result);
+  return result;
+}
+export async function reopenStoredProject(
+  userId: string,
+  projectId: string | number,
+  version: number,
+) {
+  const result = await reopenProject(userId, projectId, version);
   acceptProject(userId, result);
   return result;
 }

@@ -15,4 +15,6 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Project p where p.id = :id")
     Optional<Project> findForUpdate(@Param("id") Long id);
+    @Query(value = "SELECT COUNT(*) FROM time_entries WHERE project_id = :projectId AND ended_at IS NULL", nativeQuery = true)
+    long countRunningTimersByProjectId(@Param("projectId") Long projectId);
 }

@@ -18,6 +18,55 @@ export function canEditProject(
   );
 }
 
+export function canArchiveOrReopenProject(
+  project: Pick<MyProjectItem, 'role'> | null | undefined,
+): boolean {
+  if (!project) return false;
+  return project.role === 'Owner';
+}
+
+export function hasRunningTimerInProject(
+  projectId: string | number,
+  timeEntries?: ReadonlyArray<{
+    projectId: number | string;
+    endedAt: string | null;
+  }>,
+): boolean {
+  if (!timeEntries || timeEntries.length === 0) return false;
+  const targetId = String(projectId);
+  return timeEntries.some(
+    (entry) => String(entry.projectId) === targetId && entry.endedAt === null,
+  );
+}
+
+export function validateProjectArchiveAction(
+  project:
+    | Pick<MyProjectItem, 'id' | 'role' | 'status' | 'version'>
+    | null
+    | undefined,
+  timeEntries?: ReadonlyArray<{
+    projectId: number | string;
+    endedAt: string | null;
+  }>,
+): string | undefined {
+  if (!project) {
+    return 'Không tìm thấy thông tin dự án.';
+  }
+  if (!canArchiveOrReopenProject(project)) {
+    return 'Chỉ Owner mới có quyền lưu trữ hoặc mở lại dự án.';
+  }
+  if (project.version === undefined || project.version === null) {
+    return 'Phiên bản dự án không xác định. Vui lòng tải lại trang và thử lại.';
+  }
+  if (
+    project.status === 'ACTIVE' &&
+    hasRunningTimerInProject(project.id, timeEntries)
+  ) {
+    return 'Không thể lưu trữ dự án khi vẫn còn phiên ghi giờ đang chạy. Vui lòng dừng tất cả phiên ghi giờ trước.';
+  }
+  return undefined;
+}
+
 export function formatProjectDateRange(start?: string, end?: string): string {
   if (!start && !end) return 'Linh hoạt';
   const formatDate = (iso: string) => {

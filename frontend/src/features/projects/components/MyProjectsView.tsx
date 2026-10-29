@@ -2,7 +2,12 @@ import { useMemo, useState } from 'react';
 import { useSession } from '../../auth';
 import { useWorkspace } from '../../workspace';
 import { useProjects } from '../hooks/useProjects';
-import { createStoredProject } from '../model/project.store';
+import {
+  archiveStoredProject,
+  createStoredProject,
+  loadProjects,
+  reopenStoredProject,
+} from '../model/project.store';
 import type {
   CreateProjectInput,
   MyProjectItem,
@@ -10,7 +15,11 @@ import type {
   ProjectStatus,
   UpdateProjectInput,
 } from '../model/project.types';
-import { canEditProject } from '../model/project.validation';
+import {
+  canEditProject,
+  hasRunningTimerInProject,
+  validateProjectArchiveAction,
+} from '../model/project.validation';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { EditProjectModal } from './modals/EditProjectModal';
@@ -45,6 +54,9 @@ export function MyProjectsView({
   >('updated_recent');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<MyProjectItem | null>(
+    null,
+  );
+  const [archivingProjectId, setArchivingProjectId] = useState<string | null>(
     null,
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -105,6 +117,50 @@ export function MyProjectsView({
 
   const handleEditProject = (updated: UpdateProjectInput) => {
     showToast(`Đã cập nhật thông tin dự án "${updated.name}".`);
+  };
+
+  const handleArchiveToggle = async (project: MyProjectItem) => {
+    if (session.status !== 'authenticated') {
+      showToast('Vui lòng đăng nhập lại.');
+      return;
+    }
+    const validationError = validateProjectArchiveAction(
+      project,
+      workspace.data?.timeEntries,
+    );
+    if (validationError) {
+      showToast(validationError);
+      return;
+    }
+    setArchivingProjectId(project.id);
+    try {
+      if (project.status === 'ACTIVE') {
+        const result = await archiveStoredProject(
+          session.user.id,
+          project.id,
+          project.version!,
+        );
+        showToast(`Đã lưu trữ dự án "${result.name}".`);
+      } else {
+        const result = await reopenStoredProject(
+          session.user.id,
+          project.id,
+          project.version!,
+        );
+        showToast(`Đã khôi phục dự án "${result.name}".`);
+      }
+      await workspace.refresh();
+    } catch (err) {
+      await loadProjects(session.user.id);
+      await workspace.refresh();
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Không thể cập nhật trạng thái lưu trữ dự án.',
+      );
+    } finally {
+      setArchivingProjectId(null);
+    }
   };
 
   return (
@@ -293,6 +349,12 @@ export function MyProjectsView({
             <ProjectCard
               key={project.id}
               project={project}
+              hasRunningTimer={hasRunningTimerInProject(
+                project.id,
+                workspace.data?.timeEntries,
+              )}
+              isArchiving={archivingProjectId === project.id}
+              onArchiveToggle={() => void handleArchiveToggle(project)}
               onEdit={
                 canEditProject(project)
                   ? (p) => setEditingProject(p)

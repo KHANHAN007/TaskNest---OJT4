@@ -5,12 +5,16 @@ export interface ProjectCardProps {
   project: MyProjectItem;
   onArchiveToggle?: (id: string) => void;
   onEdit?: (project: MyProjectItem) => void;
+  hasRunningTimer?: boolean;
+  isArchiving?: boolean;
 }
 
 export function ProjectCard({
   project,
   onArchiveToggle,
   onEdit,
+  hasRunningTimer = false,
+  isArchiving = false,
 }: ProjectCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -131,7 +135,7 @@ export function ProjectCard({
                     Mở dự án
                   </a>
 
-                  {isManagerOrOwner && onEdit && (
+                  {isActive && isManagerOrOwner && onEdit && (
                     <button
                       type="button"
                       role="menuitem"
@@ -162,26 +166,38 @@ export function ProjectCard({
                     <button
                       type="button"
                       role="menuitem"
-                      disabled={!isOwner}
+                      disabled={
+                        !isOwner ||
+                        isArchiving ||
+                        (isActive && hasRunningTimer)
+                      }
                       onClick={() => {
-                        if (isOwner) {
+                        if (
+                          isOwner &&
+                          !isArchiving &&
+                          !(isActive && hasRunningTimer)
+                        ) {
                           onArchiveToggle(project.id);
                           setMenuOpen(false);
                         }
                       }}
                       title={
                         !isOwner
-                          ? 'Chỉ Owner mới có quyền lưu trữ hoặc mở lại dự án (FR-07)'
-                          : undefined
+                          ? 'Chỉ Owner mới có quyền lưu trữ hoặc mở lại dự án (PRJ-04)'
+                          : isActive && hasRunningTimer
+                            ? 'Không thể lưu trữ dự án khi vẫn còn phiên ghi giờ đang chạy (PRJ-07)'
+                            : undefined
                       }
                       className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition ${
-                        isOwner
+                        isOwner &&
+                        !isArchiving &&
+                        !(isActive && hasRunningTimer)
                           ? 'text-muted hover:bg-field hover:text-ink'
                           : 'cursor-not-allowed opacity-50 text-muted'
                       }`}
                     >
                       <svg
-                        className="size-3.5"
+                        className="size-3.5 shrink-0"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -202,10 +218,19 @@ export function ProjectCard({
                         )}
                       </svg>
                       <span>
-                        {isActive ? 'Lưu trữ dự án' : 'Khôi phục dự án'}
+                        {isArchiving
+                          ? 'Đang xử lý...'
+                          : isActive
+                            ? 'Lưu trữ dự án'
+                            : 'Khôi phục dự án'}
                         {!isOwner && (
                           <span className="block text-[10px] text-muted">
                             (Chỉ Owner)
+                          </span>
+                        )}
+                        {isOwner && isActive && hasRunningTimer && (
+                          <span className="block text-[10px] text-amber-500">
+                            (Đang có phiên ghi giờ chạy)
                           </span>
                         )}
                       </span>

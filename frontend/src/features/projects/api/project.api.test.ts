@@ -5,7 +5,14 @@ vi.mock('../../auth', () => ({
 }));
 
 import { authenticatedAccessToken } from '../../auth';
-import { createProject, listProjects, getProject, updateProject } from './project.api';
+import {
+  archiveProject,
+  createProject,
+  getProject,
+  listProjects,
+  reopenProject,
+  updateProject,
+} from './project.api';
 
 describe('updateProject API', () => {
   afterEach(() => {
@@ -109,6 +116,45 @@ describe('updateProject API', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects');
     expect(fetchMock.mock.calls[1][1].method).toBe('POST');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).not.toHaveProperty('id');
+  });
+
+  it('sends POST /api/work/projects/:id/archive and /reopen with version and returns updated server state', async () => {
+    const archivedProject = {
+      id: 7,
+      name: 'Website TaskNest',
+      description: 'Mô tả dự án hợp lệ',
+      ownerUserId: 'u-owner',
+      managerUserId: null,
+      status: 'ARCHIVED',
+      role: 'OWNER',
+      startsOn: '2026-06-03',
+      endsOn: '2026-08-30',
+      hasAvatar: false,
+      version: 2,
+      createdAt: '2026-06-01T00:00:00Z',
+      updatedAt: '2026-06-02T00:00:00Z',
+    };
+    const reopenedProject = {
+      ...archivedProject,
+      status: 'ACTIVE',
+      version: 3,
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: archivedProject }))
+      .mockResolvedValueOnce(Response.json({ data: reopenedProject }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await archiveProject('u-owner', '7', 1)).toEqual(archivedProject);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects/7/archive');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ version: 1 });
+
+    expect(await reopenProject('u-owner', '7', 2)).toEqual(reopenedProject);
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/work/projects/7/reopen');
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ version: 2 });
   });
 });
 
