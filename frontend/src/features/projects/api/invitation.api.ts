@@ -5,6 +5,7 @@ export type JoinLinkPreview = {
   projectId: number;
   projectName: string;
   member: boolean;
+  creatorName: string;
 };
 export function respondInvitation(
   userId: string,

@@ -33,6 +33,10 @@ export interface Task {
   blockedReason?: string;
   version?: number;
   createdAt: string;
+  riskBadge?: string;
+  riskType?: 'warning' | 'danger' | 'info';
+  deadlineStatus?: string;
+  commentsCount?: number;
 }
 
 export interface MyTaskItem {

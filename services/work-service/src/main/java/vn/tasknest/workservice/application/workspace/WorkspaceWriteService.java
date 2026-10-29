@@ -17,8 +17,9 @@ public class WorkspaceWriteService {
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final Clock clock;
-    public WorkspaceWriteService(JdbcTemplate db, ProjectPermissionService permissions, Clock clock) {
-        this.db=db; this.permissions=permissions; this.clock=clock;
+    private final vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient directory;
+    public WorkspaceWriteService(JdbcTemplate db, ProjectPermissionService permissions, Clock clock, vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient directory) {
+        this.db=db; this.permissions=permissions; this.clock=clock; this.directory=directory;
     }
     private WorkException conflict(String message) { return new WorkException(HttpStatus.CONFLICT,"WORK_CONFLICT",message); }
     private WorkException forbidden() { return new WorkException(HttpStatus.FORBIDDEN,"WORK_FORBIDDEN","Bạn không có quyền thực hiện thao tác này."); }
@@ -115,15 +116,16 @@ public class WorkspaceWriteService {
         int changed=db.update("UPDATE project_join_requests SET status='CANCELLED',resolved_at=?,resolved_by=? WHERE id=? AND project_id=? AND user_id=? AND status='PENDING'",now(),actor.userId(),id,projectId,actor.userId());
         if(changed!=1) throw conflict("Yêu cầu không còn chờ duyệt hoặc bạn không có quyền hủy.");
     }
-    public record JoinLink(Long projectId,String projectName,boolean member) {}
+    public record JoinLink(Long projectId,String projectName,boolean member,String creatorName) {}
     public JoinLink link(WorkActor actor,String code) {
         permissions.requireVerified(actor);
         if(!code.matches("[0-9a-f]{64}")) throw notFound();
-        var rows=db.queryForList("SELECT p.id,p.name FROM project_invitation_links l JOIN projects p ON p.id=l.project_id WHERE l.public_code=? AND l.status='ACTIVE' AND p.status='ACTIVE'",code);
+        var rows=db.queryForList("SELECT p.id,p.name,l.created_by FROM project_invitation_links l JOIN projects p ON p.id=l.project_id WHERE l.public_code=? AND l.status='ACTIVE' AND p.status='ACTIVE'",code);
         if(rows.isEmpty()) throw notFound();
         Long projectId=((Number)rows.getFirst().get("id")).longValue();
         boolean member=Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM project_memberships WHERE project_id=? AND user_id=? AND status='ACTIVE')",Boolean.class,projectId,actor.userId()));
-        return new JoinLink(projectId,(String)rows.getFirst().get("name"),member);
+        String creator=(String)rows.getFirst().get("created_by");
+        return new JoinLink(projectId,(String)rows.getFirst().get("name"),member,directory.names(Set.of(creator)).getOrDefault(creator,creator));
     }
     @Transactional public Long join(WorkActor actor,String code,String reason) {
         JoinLink info=link(actor,code);

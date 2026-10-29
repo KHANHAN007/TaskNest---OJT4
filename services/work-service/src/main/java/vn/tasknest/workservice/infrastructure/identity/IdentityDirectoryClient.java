@@ -32,5 +32,19 @@ public class IdentityDirectoryClient {
         }
         return names;
     }
+    public Recipient recipient(String email) {
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        try {
+            Recipient result = client.get().uri(uri -> uri.path("/internal/identity/invitation-recipient").queryParam("email", "{email}").build(email))
+                .header("Authorization", request.getHeader("Authorization")).retrieve().body(Recipient.class);
+            if (result == null) throw new IllegalStateException();
+            return result;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new WorkException(HttpStatus.BAD_REQUEST, "INVITEE_NOT_ELIGIBLE", "Chỉ mời được tài khoản đã đăng ký và xác nhận email.");
+        } catch (RestClientException | IllegalStateException ex) {
+            throw new WorkException(HttpStatus.SERVICE_UNAVAILABLE, "DIRECTORY_UNAVAILABLE", "Không thể kiểm tra tài khoản nhận lời mời. Vui lòng thử lại.");
+        }
+    }
+    public record Recipient(String id, String email) {}
     public record DisplayUser(String id, String fullName) {}
 }

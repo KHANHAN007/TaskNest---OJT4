@@ -35,3 +35,5 @@ export {
 export { updateProject } from './api/project.api';
 
 export { loadProjects } from './model/project.store';
+
+export { ProjectMembersView } from './components/members/ProjectMembersView';

@@ -21,5 +21,12 @@ public class InternalDirectoryController {
         }
         return users.findAllById(batch).stream().map(user -> new DisplayUser(user.getId(),user.getFullName())).toList();
     }
+    @GetMapping("/internal/identity/invitation-recipient")
+    public InvitationRecipient recipient(@RequestParam String email) {
+        var user = users.findByEmail(email.strip().toLowerCase(Locale.ROOT))
+            .filter(u -> u.isEmailVerified()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new InvitationRecipient(user.getId(), user.getEmail());
+    }
+    public record InvitationRecipient(String id, String email) {}
     public record DisplayUser(String id, String fullName) {}
 }
