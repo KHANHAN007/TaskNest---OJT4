@@ -1,6 +1,10 @@
 import { authenticatedAccessToken } from '../../auth';
 import { requestJson } from '../../../shared/api/client';
-import type { CreateProjectInput, ProjectRole, ProjectStatus } from '../model/project.types';
+import type {
+  CreateProjectInput,
+  ProjectRole,
+  ProjectStatus,
+} from '../model/project.types';
 import { normalizeProjectName } from '../model/project.validation';
 
 export interface ProjectApiResponse {
@@ -17,6 +21,23 @@ export interface ProjectApiResponse {
   version: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProjectPageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface ProjectListQueryParams {
+  q?: string;
+  status?: ProjectStatus;
+  role?: ProjectRole;
+  page?: number;
+  size?: number;
+  sort?: 'UPDATED_DESC' | 'NAME_ASC' | 'NAME_DESC';
 }
 
 export interface UpdateProjectRequestPayload {
@@ -94,24 +115,69 @@ export function requireProjectId(id: string | number) {
   }
 }
 
-export async function listProjects(userId: string): Promise<ProjectApiResponse[]> {
+/** Complete membership-scoped catalog for navigation, dashboard and client filtering. */
+export async function listProjects(
+  userId: string,
+): Promise<ProjectApiResponse[]> {
   const accessToken = await authenticatedAccessToken(userId);
-  const response = await requestJson<{ data: ProjectApiResponse[] }>('/api/work/projects', { accessToken });
+  const response = await requestJson<{ data: ProjectApiResponse[] }>(
+    '/api/work/projects/index',
+    { accessToken },
+  );
   return response.data;
 }
 
-export async function createProject(userId: string, input: CreateProjectInput): Promise<ProjectApiResponse> {
+/** Server-paginated query; never replaces the complete shared catalog. */
+export async function listProjectPage(
+  userId: string,
+  params: ProjectListQueryParams = {},
+): Promise<ProjectPageResponse<ProjectApiResponse>> {
   const accessToken = await authenticatedAccessToken(userId);
-  const response = await requestJson<{ data: ProjectApiResponse }>('/api/work/projects', {
-    method: 'POST', accessToken,
-    body: { name: normalizeProjectName(input.name), description: input.description.trim(), startsOn: input.startDate, endsOn: input.endDate },
+  const query = new URLSearchParams();
+  if (params.q?.trim()) query.set('q', params.q.trim());
+  if (params.status) query.set('status', params.status);
+  if (params.role) query.set('role', params.role.toUpperCase());
+  if (params.page !== undefined) query.set('page', String(params.page));
+  if (params.size !== undefined) query.set('size', String(params.size));
+  if (params.sort) query.set('sort', params.sort);
+  const response = await requestJson<{
+    data: ProjectPageResponse<ProjectApiResponse>;
+  }>(`/api/work/projects${query.size ? '?' + query.toString() : ''}`, {
+    accessToken,
   });
   return response.data;
 }
 
-export async function getProject(userId: string, projectId: string): Promise<ProjectApiResponse> {
+export async function createProject(
+  userId: string,
+  input: CreateProjectInput,
+): Promise<ProjectApiResponse> {
+  const accessToken = await authenticatedAccessToken(userId);
+  const response = await requestJson<{ data: ProjectApiResponse }>(
+    '/api/work/projects',
+    {
+      method: 'POST',
+      accessToken,
+      body: {
+        name: normalizeProjectName(input.name),
+        description: input.description.trim(),
+        startsOn: input.startDate,
+        endsOn: input.endDate,
+      },
+    },
+  );
+  return response.data;
+}
+
+export async function getProject(
+  userId: string,
+  projectId: string,
+): Promise<ProjectApiResponse> {
   requireProjectId(projectId);
   const accessToken = await authenticatedAccessToken(userId);
-  const response = await requestJson<{ data: ProjectApiResponse }>(`/api/work/projects/${projectId}`, { accessToken });
+  const response = await requestJson<{ data: ProjectApiResponse }>(
+    `/api/work/projects/${projectId}`,
+    { accessToken },
+  );
   return response.data;
 }

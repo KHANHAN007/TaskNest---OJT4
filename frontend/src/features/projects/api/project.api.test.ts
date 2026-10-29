@@ -10,6 +10,7 @@ import {
   createProject,
   getProject,
   listProjects,
+  listProjectPage,
   reopenProject,
   updateProject,
 } from './project.api';
@@ -88,7 +89,8 @@ describe('updateProject API', () => {
     await expect(
       updateProject('u-member', 7, {
         name: 'Website TaskNest',
-        description: 'Thiết kế và phát triển trải nghiệm quản lý công việc mới.',
+        description:
+          'Thiết kế và phát triển trải nghiệm quản lý công việc mới.',
         startsOn: '2026-06-03',
         endsOn: '2026-08-30',
         version: 1,
@@ -103,19 +105,65 @@ describe('updateProject API', () => {
     vi.stubGlobal('fetch', fetchMock);
     for (const id of ['p-2', 'abc', '0', '-1', '1/2']) {
       await expect(getProject('u-owner', id)).rejects.toThrow('ID dự án');
-      await expect(updateProject('u-owner', id, { name: 'Test', description: 'Mô tả hợp lệ.', startsOn: '2026-10-19', endsOn: '2026-11-15', version: 0 })).rejects.toThrow('ID dự án');
+      await expect(
+        updateProject('u-owner', id, {
+          name: 'Test',
+          description: 'Mô tả hợp lệ.',
+          startsOn: '2026-10-19',
+          endsOn: '2026-11-15',
+          version: 0,
+        }),
+      ).rejects.toThrow('ID dự án');
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it('returns page metadata separately and encodes backend role enums', async () => {
+    const page = {
+      content: [],
+      page: 1,
+      size: 10,
+      totalElements: 12,
+      totalPages: 2,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ data: page }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(
+      await listProjectPage('u-owner', {
+        page: 1,
+        size: 10,
+        role: 'Owner',
+        q: '  Dự án  ',
+        sort: 'NAME_ASC',
+      }),
+    ).toEqual(page);
+    const query = new URL(fetchMock.mock.calls[0][0], 'http://localhost')
+      .searchParams;
+    expect(query.get('role')).toBe('OWNER');
+    expect(query.get('q')).toBe('Dự án');
+    expect(query.get('page')).toBe('1');
+    expect(query.get('size')).toBe('10');
+    expect(query.get('sort')).toBe('NAME_ASC');
+  });
   it('reads the signed-in user projects and creates using server IDs', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ data: [] }))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: [] }))
       .mockResolvedValueOnce(Response.json({ data: { id: 42, version: 0 } }));
     vi.stubGlobal('fetch', fetchMock);
     expect(await listProjects('u-owner')).toEqual([]);
-    expect(await createProject('u-owner', { name: ' TaskNest ', description: ' Mô tả dự án hợp lệ ', startDate: '2026-10-19', endDate: '2026-11-15' })).toEqual({ id: 42, version: 0 });
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects');
+    expect(
+      await createProject('u-owner', {
+        name: ' TaskNest ',
+        description: ' Mô tả dự án hợp lệ ',
+        startDate: '2026-10-19',
+        endDate: '2026-11-15',
+      }),
+    ).toEqual({ id: 42, version: 0 });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/work/projects/index');
     expect(fetchMock.mock.calls[1][1].method).toBe('POST');
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).not.toHaveProperty('id');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).not.toHaveProperty(
+      'id',
+    );
   });
 
   it('sends POST /api/work/projects/:id/archive and /reopen with version and returns updated server state', async () => {
@@ -157,4 +205,3 @@ describe('updateProject API', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ version: 2 });
   });
 });
-

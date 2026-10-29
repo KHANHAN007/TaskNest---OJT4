@@ -4,7 +4,7 @@ import { useWorkspace } from '../../workspace';
 import { ProjectMembersView } from '../components/members/ProjectMembersView';
 import {
   CreateTaskModal,
-  TaskTable,
+  TaskBoard,
   type Task,
   type TaskStatus,
 } from '../../tasks';
@@ -200,9 +200,11 @@ export function ProjectDetailPage({ project, tasks }: Props) {
       {tab === 'overview' ? (
         <ProjectOverviewView tasks={tasks} onNavigateToTasks={openTasks} />
       ) : tab === 'tasks' ? (
-        <TaskTable
+        <TaskBoard
           key={filter ?? 'ALL'}
           tasks={tasks}
+          role={project.role}
+          archived={archived}
           initialStatus={filter}
           onOpenCreateModal={archived ? undefined : () => setModalOpen(true)}
         />

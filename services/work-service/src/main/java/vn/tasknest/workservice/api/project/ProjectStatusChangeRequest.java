@@ -6,4 +6,3 @@ import jakarta.validation.constraints.PositiveOrZero;
 public record ProjectStatusChangeRequest(
     @NotNull @PositiveOrZero Long version
 ) {}
-

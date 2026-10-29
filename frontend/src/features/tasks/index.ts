@@ -21,3 +21,5 @@ export { selectProjectTasks, summarizeTasks } from './model/task.selectors';
 
 export { TaskDetailPage } from './pages/TaskDetailPage';
 export { NewTaskPage } from './pages/NewTaskPage';
+
+export { TaskBoard } from './components/TaskBoard';

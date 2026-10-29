@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSession } from '../../auth';
 import { useWorkspace } from '../../workspace';
+import { Pagination } from '../../../shared/ui/Pagination';
 import { useProjects } from '../hooks/useProjects';
 import {
   archiveStoredProject,
@@ -45,6 +46,8 @@ export function MyProjectsView({
     [storedProjects, progressByProject, workspace.data],
   );
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>(
     'ALL',
   );
@@ -108,10 +111,20 @@ export function MyProjectsView({
       });
   }, [projects, search, statusFilter, roleFilter, sortOrder]);
 
+  const currentPage = Math.min(
+    page,
+    Math.max(0, Math.ceil(filteredProjects.length / size) - 1),
+  );
+  const visibleProjects = filteredProjects.slice(
+    currentPage * size,
+    (currentPage + 1) * size,
+  );
+
   const handleCreateProject = async (input: CreateProjectInput) => {
     if (session.status !== 'authenticated')
       throw new Error('Vui lòng đăng nhập lại.');
     const result = await createStoredProject(session.user.id, input);
+    setPage(0);
     showToast(`Đã tạo dự án "${result.name}" thành công.`);
   };
 
@@ -224,7 +237,10 @@ export function MyProjectsView({
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
             placeholder="Tìm tên dự án..."
             aria-label="Tìm tên dự án"
             className="w-full rounded-xl border border-line bg-field py-2 pr-4 pl-9 text-xs text-ink placeholder:text-muted/60 transition focus:border-accent focus:outline-hidden"
@@ -246,7 +262,10 @@ export function MyProjectsView({
           {search && (
             <button
               type="button"
-              onClick={() => setSearch('')}
+              onClick={() => {
+                setSearch('');
+                setPage(0);
+              }}
               aria-label="Xóa từ khóa tìm kiếm"
               className="absolute right-2.5 top-2 size-4 text-muted hover:text-ink"
             >
@@ -292,9 +311,10 @@ export function MyProjectsView({
               <select
                 id="project-status-filter"
                 value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as 'ALL' | ProjectStatus)
-                }
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as 'ALL' | ProjectStatus);
+                  setPage(0);
+                }}
                 className="bg-transparent font-medium text-ink cursor-pointer focus:outline-hidden"
               >
                 <option value="ALL">Tất cả</option>
@@ -304,6 +324,23 @@ export function MyProjectsView({
             </div>
           </div>
 
+          <label className="flex items-center gap-2 rounded-xl border border-line bg-field px-3 py-1.5 text-xs text-muted">
+            Vai trò
+            <select
+              aria-label="Lọc theo vai trò"
+              value={roleFilter}
+              onChange={(event) => {
+                setRoleFilter(event.target.value as 'ALL' | ProjectRole);
+                setPage(0);
+              }}
+              className="bg-transparent font-medium text-ink"
+            >
+              <option value="ALL">Tất cả</option>
+              <option value="Owner">Chủ dự án</option>
+              <option value="Manager">Quản lý</option>
+              <option value="Member">Thành viên</option>
+            </select>
+          </label>
           {/* Sort order */}
           <div className="relative flex items-center">
             <label htmlFor="project-sort-order" className="sr-only">
@@ -313,15 +350,16 @@ export function MyProjectsView({
               <select
                 id="project-sort-order"
                 value={sortOrder}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setPage(0);
                   setSortOrder(
                     e.target.value as
                       | 'updated_recent'
                       | 'progress_desc'
                       | 'name_asc'
                       | 'name_desc',
-                  )
-                }
+                  );
+                }}
                 className="bg-transparent font-medium text-ink cursor-pointer focus:outline-hidden"
               >
                 <option value="updated_recent">Cập nhật gần nhất</option>
@@ -344,25 +382,53 @@ export function MyProjectsView({
 
       {/* 4. Project Cards Grid */}
       {filteredProjects.length > 0 ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredProjects.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              hasRunningTimer={hasRunningTimerInProject(
-                project.id,
-                workspace.data?.timeEntries,
-              )}
-              isArchiving={archivingProjectId === project.id}
-              onArchiveToggle={() => void handleArchiveToggle(project)}
-              onEdit={
-                canEditProject(project)
-                  ? (p) => setEditingProject(p)
-                  : undefined
-              }
+        <>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {visibleProjects.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                hasRunningTimer={hasRunningTimerInProject(
+                  project.id,
+                  workspace.data?.timeEntries,
+                )}
+                isArchiving={archivingProjectId === project.id}
+                onArchiveToggle={() => void handleArchiveToggle(project)}
+                onEdit={
+                  canEditProject(project)
+                    ? (p) => setEditingProject(p)
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+            <label className="flex items-center gap-2 text-xs text-muted">
+              Số kết quả mỗi trang
+              <select
+                value={size}
+                onChange={(event) => {
+                  setSize(Number(event.target.value));
+                  setPage(0);
+                }}
+                className="rounded-lg border border-line bg-field px-3 py-2 text-ink"
+              >
+                {[10, 20, 50].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Pagination
+              page={currentPage}
+              total={filteredProjects.length}
+              size={size}
+              onChange={setPage}
             />
-          ))}
-        </div>
+          </div>
+        </>
       ) : (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/50 p-12 text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl border border-line bg-field text-muted">
@@ -395,6 +461,7 @@ export function MyProjectsView({
                 setSearch('');
                 setStatusFilter('ALL');
                 setRoleFilter('ALL');
+                setPage(0);
               }}
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-muted hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
             >

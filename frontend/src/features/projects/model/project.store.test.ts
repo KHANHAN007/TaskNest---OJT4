@@ -27,6 +27,16 @@ describe('project server cache', () => {
     await loadProjects('user-a');
     expect(getProjectSnapshot().projects).toMatchObject([{ id: '42', role: 'Owner', version: 3 }]);
   });
+  it('keeps projects beyond the first page available to navigation and updates the full collection after creation', async () => {
+    vi.mocked(listProjects).mockResolvedValue(Array.from({ length: 25 }, (_, index) => project(index + 1)));
+    await loadProjects('user-a');
+    expect(getProjectSnapshot().projects).toHaveLength(25);
+    expect(getProjectSnapshot().projects.find(item => item.id === '25')).toBeDefined();
+    acceptProject('user-a', project(26));
+    expect(getProjectSnapshot().projects).toHaveLength(26);
+    acceptProject('user-a', project(26, 1));
+    expect(getProjectSnapshot().projects).toHaveLength(26);
+  });
   it('discards a response after logout and never accepts a previous account write', async () => {
     let resolve!: (data: ProjectApiResponse[]) => void;
     vi.mocked(listProjects).mockImplementation(() => new Promise(done => { resolve = done; }));

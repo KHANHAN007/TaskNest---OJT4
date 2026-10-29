@@ -5,7 +5,11 @@
 Work Service có entity/repository dự án và thành viên, DTO dùng chung, kiểm tra quyền hiện tại và API tạo, đọc danh sách/chi tiết, sửa thông tin dự án. Dùng schema Flyway hiện tại đến Work V4; không sửa migration cũ, không tạo lại database và Work V4 bổ sung dữ liệu tài nguyên/bình luận theo RULE v2.0; API tạo khởi tạo hàng hạn mức 500 MiB cùng transaction.
 
 - `POST /api/work/projects` tạo dự án ACTIVE, bản ghi thành viên ACTIVE của Owner , hàng project_storage_usage và lịch sử PROJECT_CREATED trong cùng transaction. Lỗi bất kỳ bước nào hoàn tác toàn bộ.
-- `GET /api/work/projects` trả mảng dự án có membership ACTIVE của người đăng nhập, gồm cả dự án đã lưu trữ; sắp xếp updatedAt rồi ID giảm dần. Bản tích hợp hiện lọc/tìm kiếm/sắp xếp trên frontend; chưa áp dụng hợp đồng phân trang bên dưới.
+- `GET /api/work/projects` trả `data: { content, page, size, totalElements, totalPages }`; hỗ trợ q/status/role/sort và phân trang 10/20/50. Offset vượt giới hạn JPA trả 400. Vai trò trên API là OWNER/MANAGER/MEMBER.
+- `GET /api/work/projects/index` trả mảng đầy đủ các dự án có membership ACTIVE của người đăng nhập, gồm dự án đã lưu trữ. Endpoint dùng cùng kiểm tra phiên/email đã xác nhận và membership; không công khai dữ liệu dự án ngoài quyền.
+- Frontend `listProjects` lấy `/index` cho cache dùng chung của dashboard, điều hướng, tên dự án và kiểm tra tên trùng; `listProjectPage` là hợp đồng phân trang riêng, không gắn metadata vào mảng và không thay cache bằng một trang kết quả.
+- Giao diện Dự án của tôi lọc/tìm kiếm/sắp xếp trên catalog đầy đủ rồi mới chia trang 10/20/50, giữ sắp xếp theo tiến độ dựa trên workspace thật. Đổi điều kiện hoặc kích thước trang đưa về trang đầu; thống kê tổng thể không bị giới hạn bởi trang đang hiển thị.
+- Trang chi tiết gọi API theo ID độc lập với catalog. Có trạng thái tải, 404 thực và lỗi có thể thử lại; cache rỗng hoặc chưa tải xong không đồng nghĩa dự án không tồn tại. Phản hồi cũ bị bỏ khi đổi dự án/tài khoản.
 - `GET /api/work/projects/{id}` kiểm tra membership hiện tại, trả 404 cho người ngoài hoặc thành viên bị xóa.
 - `PUT /api/work/projects/{id}` chỉ cho Owner/Manager của dự án ACTIVE; kiểm tra version, tăng version và ghi lịch sử cùng transaction. Phiên bản cũ trả 409 và không ghi đè.
 - Owner lấy từ phiên được Identity xác thực, không nhận owner/role từ request. ID tài khoản là UUID; ID dự án tiếp tục là BIGINT/Long.
@@ -41,6 +45,15 @@ services/work-service/src/main/java/vn/tasknest/workservice/
 Controller nhận DTO, xác định actor qua `@AuthenticationPrincipal`, gọi application service và trả response. Application service giữ transaction và điều phối quyền; repository chỉ truy cập database của Work Service. Không import entity/repository của Identity hoặc truy vấn chéo database. Không trả JPA entity trực tiếp ra API.
 
 Không thêm role vào `project_memberships`: Owner/Manager lấy từ `projects.owner_user_id`/`manager_user_id`, người còn lại là MEMBER. Chức danh chuyên môn không cấp quyền.
+
+## Lưu trữ và khôi phục dự án
+
+- `POST /api/work/projects/{id}/archive` và `POST /api/work/projects/{id}/reopen` nhận `{ "version": 0 }`; trả `ProjectResponse` cùng phiên bản mới để cập nhật cache dùng chung.
+- Chỉ Owner có membership ACTIVE được thực hiện. Backend khóa hàng dự án trước khi kiểm tra quyền, phiên bản và timer, cùng thứ tự khóa với thao tác bắt đầu ghi giờ.
+- Lưu trữ bị từ chối nếu bất kỳ thành viên nào còn timer đang chạy trong dự án. Manager cũng không được lưu trữ hoặc khôi phục. Giao diện có thể cảnh báo từ timer hiện thấy, nhưng backend kiểm tra toàn dự án.
+- Khôi phục kiểm tra tên trùng với các dự án ACTIVE của cùng Owner, xóa `archived_at`/`archived_by`, giữ nguyên nhiệm vụ và lịch sử. Lưu trữ/khôi phục tăng version và ghi activity trong cùng transaction.
+- Danh sách giữ phân trang 10/20/50 và catalog đầy đủ từ `/index`; tab Nhiệm vụ tiếp tục dùng Kanban/Danh sách. Trạng thái lưu trữ cập nhật qua project store để khóa/mở thao tác trên giao diện.
+- Bài kiểm thử `scripts/project_archive_checks.py` được gọi bởi cả `python3 scripts/test-project-foundation.py` và `python3 scripts/test-workspace-data.py`. Chạy trên MySQL riêng, qua gateway và Identity stub; kiểm tra quyền, timer của thành viên khác, trùng tên khi mở lại, metadata/lịch sử, phiên bản cũ và cuộc đua lưu trữ/bắt đầu timer. Không đọc `.env` hoặc sửa database đang dùng.
 
 ## Xác thực và kiểm tra quyền
 

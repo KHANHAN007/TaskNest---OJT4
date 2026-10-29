@@ -1,8 +1,10 @@
 package vn.tasknest.workservice.infrastructure.persistence;
 
 import jakarta.persistence.LockModeType;
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import vn.tasknest.workservice.domain.project.*;
@@ -17,4 +19,43 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     Optional<Project> findForUpdate(@Param("id") Long id);
     @Query(value = "SELECT COUNT(*) FROM time_entries WHERE project_id = :projectId AND ended_at IS NULL", nativeQuery = true)
     long countRunningTimersByProjectId(@Param("projectId") Long projectId);
+
+    @Query(
+        value = """
+            select p from Project p
+            join ProjectMembership m on m.id.projectId = p.id
+            where m.id.userId = :userId
+              and m.status = :membershipStatus
+              and (:status is null or p.status = :status)
+              and (
+                  :roleFilter = 'ALL'
+                  or (:roleFilter = 'OWNER' and p.ownerUserId = :userId)
+                  or (:roleFilter = 'MANAGER' and p.managerUserId = :userId and p.ownerUserId <> :userId)
+                  or (:roleFilter = 'MEMBER' and p.ownerUserId <> :userId and (p.managerUserId is null or p.managerUserId <> :userId))
+              )
+              and (:qPattern = '' or lower(p.name) like lower(:qPattern) escape '\\')
+            """,
+        countQuery = """
+            select count(p) from Project p
+            join ProjectMembership m on m.id.projectId = p.id
+            where m.id.userId = :userId
+              and m.status = :membershipStatus
+              and (:status is null or p.status = :status)
+              and (
+                  :roleFilter = 'ALL'
+                  or (:roleFilter = 'OWNER' and p.ownerUserId = :userId)
+                  or (:roleFilter = 'MANAGER' and p.managerUserId = :userId and p.ownerUserId <> :userId)
+                  or (:roleFilter = 'MEMBER' and p.ownerUserId <> :userId and (p.managerUserId is null or p.managerUserId <> :userId))
+              )
+              and (:qPattern = '' or lower(p.name) like lower(:qPattern) escape '\\')
+            """
+    )
+    Page<Project> findMemberProjects(
+        @Param("userId") String userId,
+        @Param("membershipStatus") MembershipStatus membershipStatus,
+        @Param("status") ProjectStatus status,
+        @Param("roleFilter") String roleFilter,
+        @Param("qPattern") String qPattern,
+        Pageable pageable
+    );
 }
