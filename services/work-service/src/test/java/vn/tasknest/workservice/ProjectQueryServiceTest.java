@@ -169,13 +169,13 @@ class ProjectQueryServiceTest {
     }
 
     @Test
-    void rejectsExcessivePageOffsetWithBadRequest() {
+    void rejectsPageOffsetOverflow() {
         WorkException ex = assertThrows(
                 WorkException.class,
                 () -> service.list(new WorkActor(MEMBER, true),
-                        new ProjectListQuery(null, null, null, Integer.MAX_VALUE, 50, null)));
+                        new ProjectListQuery("", null, null, Integer.MAX_VALUE, 50, ProjectListQuery.Sort.UPDATED_DESC)));
+        assertEquals("INVALID_PAGE", ex.code());
         assertEquals(400, ex.status().value());
-        assertEquals("VALIDATION_ERROR", ex.code());
         verifyNoInteractions(projects, memberships);
     }
 

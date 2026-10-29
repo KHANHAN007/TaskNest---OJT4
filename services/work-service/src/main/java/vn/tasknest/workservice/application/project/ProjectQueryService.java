@@ -35,8 +35,8 @@ public class ProjectQueryService {
     public PageResponse<ProjectResponse> list(WorkActor actor, @NotNull @Valid ProjectListQuery query) {
         permissions.requireVerified(actor);
         if (query.page() < 0 || !query.isSizeValid() || (long) query.page() * query.size() > Integer.MAX_VALUE) {
-            throw new WorkException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
-                    "Tham số phân trang vượt quá giới hạn hoặc không hợp lệ.");
+            throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_PAGE",
+                    "Chỉ số trang và kích thước vượt quá giới hạn cho phép.");
         }
         String roleFilter = query.role() == null ? "ALL" : query.role().name();
         String qPattern = query.q().isEmpty() ? "" : "%" + escapeLike(query.q()) + "%";

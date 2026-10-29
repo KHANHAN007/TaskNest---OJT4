@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useSession } from '../../auth';
 import { useWorkspace } from '../../workspace';
+import { Pagination } from '../../../shared/ui/Pagination';
 import { useProjects } from '../hooks/useProjects';
-import { createStoredProject } from '../model/project.store';
+import { createStoredProject, getProjectSnapshot, loadProjects } from '../model/project.store';
 import type {
   CreateProjectInput,
   MyProjectItem,
@@ -288,19 +289,40 @@ export function MyProjectsView({
 
       {/* 4. Project Cards Grid */}
       {filteredProjects.length > 0 ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredProjects.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              onEdit={
-                canEditProject(project)
-                  ? (p) => setEditingProject(p)
-                  : undefined
-              }
+        <>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {filteredProjects.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onEdit={
+                  canEditProject(project)
+                    ? (p) => setEditingProject(p)
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+
+          {getProjectSnapshot().totalElements > getProjectSnapshot().size && (
+            <Pagination
+              page={getProjectSnapshot().page}
+              total={getProjectSnapshot().totalElements}
+              size={getProjectSnapshot().size}
+              onChange={(nextPage) => {
+                if (session.status === 'authenticated') {
+                  void loadProjects(session.user.id, {
+                    page: nextPage,
+                    size: getProjectSnapshot().size,
+                    status: statusFilter === 'ALL' ? undefined : statusFilter,
+                    role: roleFilter === 'ALL' ? undefined : roleFilter,
+                    q: search.trim() || undefined,
+                  });
+                }
+              }}
             />
-          ))}
-        </div>
+          )}
+        </>
       ) : (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/50 p-12 text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl border border-line bg-field text-muted">

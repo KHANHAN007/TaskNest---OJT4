@@ -25,7 +25,7 @@ public class WorkExceptionHandler {
         ex.getBindingResult().getFieldErrors().forEach(e -> {
             String field = switch (e.getField()) {
                 case "sizeValid" -> "size";
-                case "pageOffsetValid" -> "page";
+                case "pageOffsetValid", "offsetValid" -> "page";
                 default -> e.getField();
             };
             String message = e.isBindingFailure() ? "Giá trị tham số không hợp lệ." : e.getDefaultMessage();
@@ -39,7 +39,7 @@ public class WorkExceptionHandler {
             MethodArgumentTypeMismatchException.class, IllegalArgumentException.class })
     ResponseEntity<WorkResponse<Void>> invalidInput(Exception ex) {
         return ResponseEntity.badRequest().body(WorkResponse.error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                "Kiểm tra dữ liệu và định dạng ngày yyyy-MM-dd.", null));
+                "Kiểm tra dữ liệu và định dạng tham số yêu cầu.", null));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
