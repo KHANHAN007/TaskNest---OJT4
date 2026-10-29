@@ -4,6 +4,7 @@ export function selectProjectTasks(tasks: Task[], projectId: string) {
   return tasks.filter((task) => task.projectId === projectId);
 }
 export function summarizeTasks(tasks: Task[]) {
+  tasks = tasks.filter((task) => task.status !== 'CANCELLED');
   const completed = tasks.filter((task) => task.status === 'DONE').length;
   return {
     completed,

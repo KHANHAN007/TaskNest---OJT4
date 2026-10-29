@@ -1,0 +1,35 @@
+package vn.tasknest.workservice.api.workspace;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import vn.tasknest.workservice.api.WorkResponse;
+import vn.tasknest.workservice.application.security.WorkActor;
+import vn.tasknest.workservice.application.workspace.WorkspaceWriteService;
+@RestController @RequestMapping("/api/work/projects/{projectId}")
+public class WorkspaceWriteController {
+    private final WorkspaceWriteService writing;
+    public WorkspaceWriteController(WorkspaceWriteService writing) { this.writing=writing; }
+    @PostMapping("/tasks") @ResponseStatus(org.springframework.http.HttpStatus.CREATED) public WorkResponse<Long> create(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@Valid @RequestBody CreateTaskRequest request) {
+        return WorkResponse.created("Tạo nhiệm vụ thành công.",writing.createTask(actor,projectId,request));
+    }
+    public record Version(@NotNull @PositiveOrZero Long version) {}
+    @PutMapping("/tasks/{taskId}/start") public WorkResponse<Void> start(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId,@Valid @RequestBody Version request) {
+        writing.startTask(actor,projectId,taskId,request.version()); return WorkResponse.ok("Thao tác thành công.",null);
+    }
+    @PostMapping("/tasks/{taskId}/timer") @ResponseStatus(org.springframework.http.HttpStatus.CREATED) public WorkResponse<Long> timer(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId) {
+        return WorkResponse.created("Đã bắt đầu ghi giờ.",writing.startTimer(actor,projectId,taskId));
+    }
+    @PutMapping("/time-entries/{entryId}/stop") public WorkResponse<Void> stop(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long entryId) {
+        writing.stopTimer(actor,projectId,entryId); return WorkResponse.ok("Thao tác thành công.",null);
+    }
+    @PutMapping("/invitations/{id}/accept") public WorkResponse<Void> accept(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long id) {
+        writing.invitation(actor,projectId,id,true); return WorkResponse.ok("Thao tác thành công.",null);
+    }
+    @PutMapping("/invitations/{id}/decline") public WorkResponse<Void> decline(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long id) {
+        writing.invitation(actor,projectId,id,false); return WorkResponse.ok("Thao tác thành công.",null);
+    }
+    @PutMapping("/join-requests/{id}/cancel") public WorkResponse<Void> cancel(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long id) {
+        writing.cancelRequest(actor,projectId,id); return WorkResponse.ok("Thao tác thành công.",null);
+    }
+}

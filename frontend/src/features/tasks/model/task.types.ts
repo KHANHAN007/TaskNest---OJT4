@@ -1,4 +1,10 @@
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE' | 'BLOCKED';
+export type TaskStatus =
+  | 'TODO'
+  | 'IN_PROGRESS'
+  | 'REVIEW'
+  | 'DONE'
+  | 'BLOCKED'
+  | 'CANCELLED';
 
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
@@ -19,13 +25,18 @@ export interface Task {
   assignee: TaskAssignee;
   priority: TaskPriority;
   status: TaskStatus;
+  startDate?: string;
   deadline?: string;
   estimatedHours: number;
   spentHours?: number;
+  isBlocked?: boolean;
+  blockedReason?: string;
+  version?: number;
   createdAt: string;
 }
 
 export interface MyTaskItem {
+  isBlocked?: boolean;
   projectId?: string;
   createdAt?: string;
   id: string;
@@ -44,6 +55,7 @@ export interface CreateTaskInput {
   description: string;
   assigneeId: string;
   priority: TaskPriority;
+  startDate?: string;
   deadline?: string;
   estimatedHours: number;
 }
@@ -54,4 +66,5 @@ export interface TaskFormErrors {
   priority?: string;
   deadline?: string;
   estimatedHours?: string;
+  startDate?: string;
 }

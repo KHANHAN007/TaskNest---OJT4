@@ -16,5 +16,8 @@ export type {
   TaskStatus,
 } from './model/task.types';
 
-export { useTasks, addTask } from './hooks/useTasks';
+export { useTasks } from './hooks/useTasks';
 export { selectProjectTasks, summarizeTasks } from './model/task.selectors';
+
+export { TaskDetailPage } from './pages/TaskDetailPage';
+export { NewTaskPage } from './pages/NewTaskPage';

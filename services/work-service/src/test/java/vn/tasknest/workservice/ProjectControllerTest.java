@@ -14,9 +14,12 @@ import vn.tasknest.workservice.api.project.*;
 import vn.tasknest.workservice.application.*;
 import vn.tasknest.workservice.application.project.CreateProjectService;
 import vn.tasknest.workservice.application.project.ProjectQueryService;
+import vn.tasknest.workservice.application.project.ReadProjectService;
+import vn.tasknest.workservice.application.project.UpdateProjectService;
 import vn.tasknest.workservice.application.security.*;
 import vn.tasknest.workservice.config.SecurityConfiguration;
 import vn.tasknest.workservice.domain.project.*;
+
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -28,11 +31,16 @@ class ProjectControllerTest {
     static final String USER = "00000000-0000-4000-8000-000000000001";
     static final String OUTSIDER = "00000000-0000-4000-8000-000000000099";
     static final String BODY = "{\"name\":\"  TaskNest  \",\"description\":\"  Mô tả dự án TaskNest  \",\"startsOn\":\"2026-10-19\",\"endsOn\":\"2026-11-15\"}";
+
     @Autowired MockMvc mvc;
     @MockitoBean IdentitySessionVerifier verifier;
     @MockitoBean CreateProjectService creation;
     @MockitoBean ProjectQueryService queries;
+    @MockitoBean UpdateProjectService updating;
+    @MockitoBean ReadProjectService reading;
+
     @BeforeEach void session() { when(verifier.verify("test-token")).thenReturn(new WorkActor(USER, true)); }
+
     @Test void createsWithSessionPrincipalAndTrimmedInputWithoutCsrfCookie() throws Exception {
         when(creation.create(any(), any())).thenReturn(new ProjectResponse(7L,"TaskNest","Mô tả dự án TaskNest",USER,null,
             ProjectStatus.ACTIVE,ProjectRole.OWNER,LocalDate.of(2026,10,19),LocalDate.of(2026,11,15),false,0L,Instant.EPOCH,Instant.EPOCH));
@@ -41,6 +49,7 @@ class ProjectControllerTest {
             .andExpect(jsonPath("$.data.role").value("OWNER"));
         verify(creation).create(eq(new WorkActor(USER,true)),argThat(input -> input.name().equals("TaskNest") && input.description().equals("Mô tả dự án TaskNest")));
     }
+
     @Test void ignoresForgedOwnerAndRoleFields() throws Exception {
         when(creation.create(any(), any())).thenReturn(new ProjectResponse(7L,"TaskNest","Mô tả dự án TaskNest",USER,null,
             ProjectStatus.ACTIVE,ProjectRole.OWNER,LocalDate.of(2026,10,19),LocalDate.of(2026,11,15),false,0L,Instant.EPOCH,Instant.EPOCH));
@@ -49,35 +58,41 @@ class ProjectControllerTest {
             .andExpect(status().isCreated());
         verify(creation).create(eq(new WorkActor(USER,true)),any());
     }
+
     @Test void rejectsForgedHeadersAndCookieOnlyRequest() throws Exception {
         mvc.perform(post("/api/work/projects").header("X-User-Id",USER).header("X-Role","OWNER")
             .cookie(new jakarta.servlet.http.Cookie("accessToken","test-token")).contentType("application/json").content(BODY))
             .andExpect(status().isUnauthorized());
         verifyNoInteractions(verifier,creation);
     }
+
     @Test void rejectsUnverifiedEmail() throws Exception {
         when(verifier.verify(anyString())).thenReturn(new WorkActor(USER,false));
         mvc.perform(post("/api/work/projects").header("Authorization","Bearer test-token").contentType("application/json").content(BODY))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
         verifyNoInteractions(creation);
     }
+
     @Test void rejectsRevokedSession() throws Exception {
         when(verifier.verify(anyString())).thenThrow(new WorkException(org.springframework.http.HttpStatus.UNAUTHORIZED,"INVALID_SESSION","Phiên đã thu hồi."));
         mvc.perform(post("/api/work/projects").header("Authorization","Bearer test-token").contentType("application/json").content(BODY))
             .andExpect(status().isUnauthorized());
         verifyNoInteractions(creation);
     }
+
     @Test void failsClosedWhenIdentityUnavailable() throws Exception {
         when(verifier.verify(anyString())).thenThrow(new WorkException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"IDENTITY_UNAVAILABLE","Không thể kiểm tra phiên."));
         mvc.perform(post("/api/work/projects").header("Authorization","Bearer test-token").contentType("application/json").content(BODY))
             .andExpect(status().isServiceUnavailable());
         verifyNoInteractions(creation);
     }
+
     @Test void rejectsInvalidDateRange() throws Exception {
         mvc.perform(post("/api/work/projects").header("Authorization","Bearer test-token").contentType("application/json").content(BODY.replace("2026-11-15","2026-10-18")))
             .andExpect(status().isBadRequest());
         verifyNoInteractions(creation);
     }
+
     @Test void rejectsBlankNameAfterTrimming() throws Exception {
         mvc.perform(post("/api/work/projects").header("Authorization","Bearer test-token").contentType("application/json").content(BODY.replace("TaskNest  ","  ")))
             .andExpect(status().isBadRequest());
@@ -92,8 +107,6 @@ class ProjectControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.message").value("Lấy danh sách dự án thành công."))
-            .andExpect(jsonPath("$.httpStatus").value("200 OK"))
-            .andExpect(jsonPath("$.errors").doesNotExist())
             .andExpect(jsonPath("$.data.page").value(0))
             .andExpect(jsonPath("$.data.size").value(20))
             .andExpect(jsonPath("$.data.totalElements").value(1))
@@ -113,8 +126,7 @@ class ProjectControllerTest {
                 .param("size", "50")
                 .param("sort", "NAME_ASC"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.success").value(true))
-            .andExpect(jsonPath("$.httpStatus").value("200 OK"));
+            .andExpect(jsonPath("$.success").value(true));
         verify(queries).list(eq(new WorkActor(USER, true)),
             eq(new ProjectListQuery("TaskNest", ProjectStatus.ARCHIVED, ProjectRole.MANAGER, 1, 50, ProjectListQuery.Sort.NAME_ASC)));
     }
@@ -123,17 +135,23 @@ class ProjectControllerTest {
         mvc.perform(get("/api/work/projects").header("Authorization", "Bearer test-token").param("size", "15"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.success").value(false))
-            .andExpect(jsonPath("$.httpStatus").value("400 BAD_REQUEST"))
             .andExpect(jsonPath("$.errors.size").value("Kích thước trang phải là 10, 20 hoặc 50."));
         mvc.perform(get("/api/work/projects").header("Authorization", "Bearer test-token").param("page", "-1"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.success").value(false))
-            .andExpect(jsonPath("$.httpStatus").value("400 BAD_REQUEST"));
+            .andExpect(jsonPath("$.success").value(false));
         mvc.perform(get("/api/work/projects").header("Authorization", "Bearer test-token").param("status", "INVALID_STATUS"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.success").value(false))
-            .andExpect(jsonPath("$.httpStatus").value("400 BAD_REQUEST"));
+            .andExpect(jsonPath("$.success").value(false));
         verifyNoInteractions(queries);
+    }
+
+    @Test void rejectsHugeOffsetPageOverflow() throws Exception {
+        mvc.perform(get("/api/work/projects")
+                .header("Authorization", "Bearer test-token")
+                .param("page", "2147483647")
+                .param("size", "50"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test void getsProjectDetailWithCurrentRole() throws Exception {
@@ -144,8 +162,6 @@ class ProjectControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.message").value("Lấy thông tin dự án thành công."))
-            .andExpect(jsonPath("$.httpStatus").value("200 OK"))
-            .andExpect(jsonPath("$.errors").doesNotExist())
             .andExpect(jsonPath("$.data.id").value(7))
             .andExpect(jsonPath("$.data.role").value("MANAGER"));
     }
@@ -157,9 +173,7 @@ class ProjectControllerTest {
         mvc.perform(get("/api/work/projects/7").header("Authorization", "Bearer outsider-token"))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.success").value(false))
-            .andExpect(jsonPath("$.message").value("Không tìm thấy dự án hoặc không có quyền truy cập."))
-            .andExpect(jsonPath("$.httpStatus").value("404 NOT_FOUND"))
-            .andExpect(jsonPath("$.data").doesNotExist());
+            .andExpect(jsonPath("$.code").value("PROJECT_NOT_FOUND"));
     }
 
     @Test void rejectsUnauthenticatedAndUnverifiedReadRequests() throws Exception {
@@ -183,5 +197,24 @@ class ProjectControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         verifyNoInteractions(queries);
+    }
+
+    @Test void updatesProjectDetailsForOwnerOrManagerWithNormalizedWhitespace() throws Exception {
+        String updateBody = "{\"name\":\"  TaskNest   Portal  \",\"description\":\"  Mô tả dự án cập nhật hợp lệ  \",\"startsOn\":\"2026-10-19\",\"endsOn\":\"2026-11-20\",\"version\":2}";
+        when(updating.update(any(), eq(7L), any())).thenReturn(new ProjectResponse(7L,"TaskNest Portal","Mô tả dự án cập nhật hợp lệ",USER,null,
+            ProjectStatus.ACTIVE,ProjectRole.MANAGER,LocalDate.of(2026,10,19),LocalDate.of(2026,11,20),false,3L,Instant.EPOCH,Instant.EPOCH));
+        mvc.perform(put("/api/work/projects/7").header("Authorization","Bearer test-token").contentType("application/json").content(updateBody))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("PROJECT_UPDATED"))
+            .andExpect(jsonPath("$.data.name").value("TaskNest Portal"))
+            .andExpect(jsonPath("$.data.role").value("MANAGER"));
+        verify(updating).update(eq(new WorkActor(USER,true)),eq(7L),argThat(input ->
+            input.name().equals("TaskNest Portal") && input.description().equals("Mô tả dự án cập nhật hợp lệ") && input.version().equals(2L)));
+    }
+
+    @Test void rejectsUpdateWhenMemberOrInvalidDateRange() throws Exception {
+        String invalidDates = "{\"name\":\"TaskNest Portal\",\"description\":\"Mô tả dự án cập nhật hợp lệ\",\"startsOn\":\"2026-11-20\",\"endsOn\":\"2026-10-19\",\"version\":1}";
+        mvc.perform(put("/api/work/projects/7").header("Authorization","Bearer test-token").contentType("application/json").content(invalidDates))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(updating);
     }
 }

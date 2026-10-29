@@ -174,6 +174,17 @@ class ProjectQueryServiceTest {
     }
 
     @Test
+    void rejectsPageOffsetOverflow() {
+        WorkException ex = assertThrows(
+                WorkException.class,
+                () -> service.list(new WorkActor(MEMBER, true),
+                        new ProjectListQuery("", null, null, Integer.MAX_VALUE, 50, ProjectListQuery.Sort.UPDATED_DESC)));
+        assertEquals("INVALID_PAGE", ex.code());
+        assertEquals(400, ex.status().value());
+        verifyNoInteractions(projects);
+    }
+
+    @Test
     void rejectsUnverifiedOrUnauthenticatedUsersFromListingOrViewingDetail() {
         assertEquals("UNAUTHENTICATED", assertThrows(
                 WorkException.class,

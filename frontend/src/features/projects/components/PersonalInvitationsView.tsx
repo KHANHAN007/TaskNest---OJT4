@@ -1,13 +1,8 @@
-import { useState } from 'react';
-import {
-  INITIAL_DIRECT_INVITATIONS,
-  INITIAL_SENT_REQUESTS,
-} from '../mocks/invitations.mock';
-import type {
-  DirectInvitation,
-  JoinRequest,
-  PersonalInvitationTab,
-} from '../model/invitation.types';
+import { respondInvitation, cancelJoinRequest } from '../api/invitation.api';
+import { useRef, useState } from 'react';
+import { useWorkspace } from '../../workspace';
+import { loadProjects } from '../model/project.store';
+import type { PersonalInvitationTab } from '../model/invitation.types';
 import { DirectInvitationItem } from './DirectInvitationItem';
 import { SentRequestItem } from './SentRequestItem';
 import { InviteLinkQrModal } from './modals/InviteLinkQrModal';
@@ -24,9 +19,11 @@ export function PersonalInvitationsView({
   defaultTab = 'sent_requests',
 }: PersonalInvitationsViewProps) {
   const [activeTab, setActiveTab] = useState<PersonalInvitationTab>(defaultTab);
-  const [sentRequests, setSentRequests] = useState<JoinRequest[]>(INITIAL_SENT_REQUESTS);
-  const [directInvitations, setDirectInvitations] =
-    useState<DirectInvitation[]>(INITIAL_DIRECT_INVITATIONS);
+  const workspace = useWorkspace();
+  const sentRequests = workspace.data?.joinRequests ?? [];
+  const directInvitations = workspace.data?.invitations ?? [];
+  const busy = useRef(false);
+  const [error, setError] = useState<string>();
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -37,73 +34,53 @@ export function PersonalInvitationsView({
     }, 3200);
   };
 
-  // Handlers for "Yêu cầu đã gửi"
-  const handleCancelRequest = (requestId: string) => {
-    const target = sentRequests.find((r) => r.id === requestId);
-    if (!target) return;
-
-    if (window.confirm(`Bạn có chắc muốn hủy yêu cầu tham gia dự án "${target.projectName}"?`)) {
-      setSentRequests((prev) =>
-        prev.map((item) =>
-          item.id === requestId ? { ...item, status: 'CANCELLED' } : item,
-        ),
+  const act = async (id: string, action: 'accept' | 'decline' | 'cancel') => {
+    if (!workspace.userId || busy.current) return;
+    const item =
+      action === 'cancel'
+        ? sentRequests.find((item) => item.id === id)
+        : directInvitations.find((item) => item.id === id);
+    if (!item) return;
+    busy.current = true;
+    setError(undefined);
+    try {
+      if (action === 'cancel')
+        await cancelJoinRequest(workspace.userId, item.projectId, id);
+      else
+        await respondInvitation(workspace.userId, item.projectId, id, action);
+      await workspace.refresh();
+      if (action === 'accept') await loadProjects(workspace.userId);
+      showToast(
+        action === 'accept'
+          ? 'Đã tham gia dự án.'
+          : action === 'decline'
+            ? 'Đã từ chối lời mời.'
+            : 'Đã hủy yêu cầu.',
       );
-      showToast(`Đã hủy yêu cầu tham gia "${target.projectName}".`);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : 'Không thể lưu thao tác.',
+      );
+    } finally {
+      busy.current = false;
     }
   };
-
-  // Handlers for "Lời mời trực tiếp"
-  const handleAcceptInvitation = (invitationId: string) => {
-    const target = directInvitations.find((i) => i.id === invitationId);
-    if (!target) return;
-
-    setDirectInvitations((prev) =>
-      prev.map((item) =>
-        item.id === invitationId ? { ...item, status: 'ACCEPTED' } : item,
-      ),
-    );
-    showToast(`Đã chấp nhận lời mời tham gia dự án "${target.projectName}".`);
+  const handleCancelRequest = (id: string) => {
+    void act(id, 'cancel');
   };
-
-  const handleDeclineInvitation = (invitationId: string) => {
-    const target = directInvitations.find((i) => i.id === invitationId);
-    if (!target) return;
-
-    if (window.confirm(`Bạn có chắc muốn từ chối lời mời vào dự án "${target.projectName}"?`)) {
-      setDirectInvitations((prev) =>
-        prev.map((item) =>
-          item.id === invitationId ? { ...item, status: 'DECLINED' } : item,
-        ),
-      );
-      showToast(`Đã từ chối lời mời vào "${target.projectName}".`);
-    }
+  const handleAcceptInvitation = (id: string) => {
+    void act(id, 'accept');
   };
-
-  // Add new mock request from Link/QR modal
-  const handleNewRequestFromModal = (
-    projectName: string,
-    projectCode: string,
-    message: string,
-  ) => {
-    const newReq: JoinRequest = {
-      id: `req-${Date.now()}`,
-      projectId: `proj-${Date.now()}`,
-      projectName,
-      projectCode,
-      projectColor: 'from-amber-500/20 to-orange-600/20 text-amber-400 border-amber-500/30',
-      sentAt: 'Gửi vừa xong',
-      message,
-      status: 'PENDING',
-    };
-
-    setSentRequests((prev) => [newReq, ...prev]);
-    setActiveTab('sent_requests');
-    showToast(`Đã gửi yêu cầu tham gia dự án "${projectName}".`);
+  const handleDeclineInvitation = (id: string) => {
+    void act(id, 'decline');
   };
 
   // Counts for tab badges
   const pendingRequestsCount = sentRequests.filter(
-    (r) => r.status === 'PENDING' || r.status === 'ACCEPTED' || r.status === 'REJECTED',
+    (r) =>
+      r.status === 'PENDING' ||
+      r.status === 'ACCEPTED' ||
+      r.status === 'REJECTED',
   ).length;
 
   const pendingInvitationsCount = directInvitations.filter(
@@ -112,6 +89,14 @@ export function PersonalInvitationsView({
 
   return (
     <div className={`w-full space-y-6 ${className}`}>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger p-3 text-sm text-danger"
+        >
+          {error}
+        </p>
+      )}
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -137,7 +122,7 @@ export function PersonalInvitationsView({
           </p>
         </div>
 
-        {/* Action Button: Mở trang link/QR minh họa */}
+        {/* Action Button: Nhập liên kết tham gia */}
         <div className="shrink-0">
           <button
             type="button"
@@ -158,7 +143,7 @@ export function PersonalInvitationsView({
                 d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"
               />
             </svg>
-            Mở trang link/QR minh họa
+            Nhập liên kết tham gia
           </button>
         </div>
       </div>
@@ -252,14 +237,15 @@ export function PersonalInvitationsView({
                 Chưa có yêu cầu tham gia nào
               </h3>
               <p className="mt-1 text-xs text-muted max-w-sm">
-                Bạn chưa gửi yêu cầu tham gia vào dự án nào. Bạn có thể sử dụng link hoặc mã QR để yêu cầu tham gia.
+                Bạn chưa gửi yêu cầu tham gia vào dự án nào. Bạn có thể sử dụng
+                link hoặc mã QR để yêu cầu tham gia.
               </p>
               <button
                 type="button"
                 onClick={() => setIsQrModalOpen(true)}
                 className="mt-4 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent transition hover:bg-accent-hover"
               >
-                Mở link/QR thử nghiệm
+                Nhập liên kết tham gia
               </button>
             </div>
           )
@@ -296,17 +282,17 @@ export function PersonalInvitationsView({
               Không có lời mời nào
             </h3>
             <p className="mt-1 text-xs text-muted max-w-sm">
-              Hiện tại chưa có dự án nào gửi lời mời trực tiếp đến tài khoản này.
+              Hiện tại chưa có dự án nào gửi lời mời trực tiếp đến tài khoản
+              này.
             </p>
           </div>
         )}
       </div>
 
-      {/* Link / QR Simulation Modal */}
+      {/* Join link modal */}
       <InviteLinkQrModal
         open={isQrModalOpen}
         onClose={() => setIsQrModalOpen(false)}
-        onSubmitMockRequest={handleNewRequestFromModal}
       />
     </div>
   );

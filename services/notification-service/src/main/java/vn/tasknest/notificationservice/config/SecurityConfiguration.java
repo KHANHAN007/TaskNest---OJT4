@@ -10,7 +10,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 public class SecurityConfiguration {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(auth -> auth.requestMatchers("/api/notifications/status", "/actuator/health", "/actuator/health/**").permitAll().anyRequest().denyAll())
+        return http.authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll().requestMatchers("/api/notifications/status", "/actuator/health", "/actuator/health/**").permitAll().anyRequest().denyAll())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 
             .csrf(Customizer.withDefaults())

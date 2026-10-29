@@ -277,7 +277,11 @@ export function ProjectCard({
       <div className="mt-5 border-t border-line/60 pt-3.5">
         <div className="flex items-center justify-between text-xs">
           <span className="text-muted">Tiến độ hiện tại</span>
-          <span className="font-bold text-ink">{project.progress}%</span>
+          <span className="font-bold text-ink">
+            {project.taskCount === 0
+              ? 'Chưa có nhiệm vụ'
+              : `${project.progress}%`}
+          </span>
         </div>
 
         {/* Progress Track */}

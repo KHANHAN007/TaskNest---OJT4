@@ -1,16 +1,16 @@
+import { createTask } from '../../api/task.api';
+import { useRef, useState } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
-import { MOCK_PROJECT_MEMBERS } from '../../mocks/tasks.mock';
-import type { CreateTaskInput, Task } from '../../model/task.types';
+import { useWorkspace } from '../../../workspace';
+import type { CreateTaskInput } from '../../model/task.types';
 import { TaskForm } from '../TaskForm';
-
 export interface CreateTaskModalProps {
   open: boolean;
   projectId: string;
   role: 'Owner' | 'Manager' | 'Member';
   onClose: () => void;
-  onCreated: (createdTask: Task) => void;
+  onCreated: () => void;
 }
-
 export function CreateTaskModal({
   open,
   projectId,
@@ -18,39 +18,62 @@ export function CreateTaskModal({
   onClose,
   onCreated,
 }: CreateTaskModalProps) {
-  const handleSubmit = (input: CreateTaskInput) => {
-    const assignee =
-      MOCK_PROJECT_MEMBERS.find((m) => m.id === input.assigneeId) ??
-      MOCK_PROJECT_MEMBERS[0];
-
-    const newTask: Task = {
-      id: crypto.randomUUID(),
-      code: `TSK-${Math.floor(100 + Math.random() * 900)}`,
-      projectId,
-      title: input.title.trim(),
-      description: input.description.trim(),
-      assignee,
-      priority: input.priority,
-      status: 'TODO',
-      deadline: input.deadline,
-      estimatedHours: input.estimatedHours,
-      spentHours: 0,
-      createdAt: new Date().toISOString(),
-    };
-
-    onCreated(newTask);
-    onClose();
+  const workspace = useWorkspace();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const busy = useRef(false);
+  const members =
+    workspace.data?.members.filter(
+      (member) => member.projectId === projectId,
+    ) ?? [];
+  const submit = async (input: CreateTaskInput) => {
+    if (!workspace.userId || busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setError(undefined);
+    try {
+      await createTask(workspace.userId, projectId, input);
+      await workspace.refresh();
+      onCreated();
+      onClose();
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : 'Không thể tạo nhiệm vụ.',
+      );
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   };
-
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!busy.current) onClose();
+      }}
       title="Tạo nhiệm vụ"
       description="Nhiệm vụ mới bắt đầu ở trạng thái Chưa bắt đầu."
       maxWidth="lg"
     >
-      <TaskForm role={role} onSubmit={handleSubmit} onCancel={onClose} />
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {members.length ? (
+        <TaskForm
+          key={projectId}
+          members={members}
+          role={role}
+          onSubmit={(input) => {
+            void submit(input);
+          }}
+          onCancel={onClose}
+          isSubmitting={saving}
+        />
+      ) : (
+        <p>Đang tải thành viên dự án...</p>
+      )}
     </Modal>
   );
 }

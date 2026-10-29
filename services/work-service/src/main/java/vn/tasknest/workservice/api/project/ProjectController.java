@@ -2,26 +2,33 @@ package vn.tasknest.workservice.api.project;
 
 import jakarta.validation.Valid;
 import java.net.URI;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import vn.tasknest.workservice.api.ApiDataResponse;
 import vn.tasknest.workservice.api.PageResponse;
 import vn.tasknest.workservice.api.WorkResponse;
 import vn.tasknest.workservice.application.project.CreateProjectService;
 import vn.tasknest.workservice.application.project.ProjectQueryService;
+import vn.tasknest.workservice.application.project.ReadProjectService;
+import vn.tasknest.workservice.application.project.UpdateProjectService;
 import vn.tasknest.workservice.application.security.WorkActor;
 
 @RestController
 @RequestMapping("/api/work/projects")
 public class ProjectController {
     private final CreateProjectService creation;
+    private final UpdateProjectService updating;
     private final ProjectQueryService queries;
+    private final ReadProjectService reading;
 
-    public ProjectController(CreateProjectService creation, ProjectQueryService queries) {
+    public ProjectController(CreateProjectService creation,
+                             UpdateProjectService updating,
+                             ProjectQueryService queries,
+                             ReadProjectService reading) {
         this.creation = creation;
+        this.updating = updating;
         this.queries = queries;
+        this.reading = reading;
     }
 
     @PostMapping
@@ -33,32 +40,25 @@ public class ProjectController {
     }
 
     @GetMapping
-
-    public ResponseEntity<ApiDataResponse<PageResponse<ProjectResponse>>> list(
+    public ResponseEntity<WorkResponse<PageResponse<ProjectResponse>>> list(
             @AuthenticationPrincipal WorkActor actor,
             @Valid @ModelAttribute ProjectListQuery query) {
         PageResponse<ProjectResponse> result = queries.list(actor, query);
-        return ResponseEntity.ok(ApiDataResponse.<PageResponse<ProjectResponse>>builder()
-                .success(true)
-                .message("Lấy danh sách dự án thành công.")
-                .data(result)
-                .errors(null)
-                .httpStatus(HttpStatus.OK)
-                .build());
+        return ResponseEntity.ok(WorkResponse.ok("Lấy danh sách dự án thành công.", result));
     }
 
     @GetMapping("/{projectId}")
-
-    public ResponseEntity<ApiDataResponse<ProjectResponse>> getDetail(
+    public ResponseEntity<WorkResponse<ProjectResponse>> getDetail(
             @AuthenticationPrincipal WorkActor actor,
             @PathVariable Long projectId) {
         ProjectResponse result = queries.getDetail(actor, projectId);
-        return ResponseEntity.ok(ApiDataResponse.<ProjectResponse>builder()
-                .success(true)
-                .message("Lấy thông tin dự án thành công.")
-                .data(result)
-                .errors(null)
-                .httpStatus(HttpStatus.OK)
-                .build());
+        return ResponseEntity.ok(WorkResponse.ok("Lấy thông tin dự án thành công.", result));
+    }
+
+    @PutMapping("/{projectId}")
+    public ResponseEntity<WorkResponse<ProjectResponse>> update(@AuthenticationPrincipal WorkActor actor,
+            @PathVariable Long projectId, @Valid @RequestBody UpdateProjectRequest request) {
+        ProjectResponse result = updating.update(actor, projectId, request);
+        return ResponseEntity.ok(WorkResponse.updated(result));
     }
 }
