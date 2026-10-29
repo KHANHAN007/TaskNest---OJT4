@@ -37,7 +37,7 @@ jobs:
       - name: Scan packaged Java dependencies against OSV
         run: python3 scripts/check-java-dependencies.py
       - name: Auth and mail security regressions on disposable services
-        run: python3 scripts/test-auth-mail.py
+        run: python3 scripts/test-project-members.py
       - name: Workspace and notification regressions on isolated databases
         run: python3 scripts/test-workspace-data.py
       - name: Validate domain schema on isolated MySQL

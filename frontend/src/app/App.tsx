@@ -10,6 +10,7 @@ import {
   useSession,
   LogoutButton,
 } from '../features/auth';
+import { JoinProjectPage } from '../features/projects/pages/JoinProjectPage';
 import { ProfilePage, useAvatarUrl } from '../features/profile';
 import { DashboardPage, buildDashboard } from '../features/dashboard';
 import { ProtectedRoute } from './router/ProtectedRoute';
@@ -76,13 +77,21 @@ export default function App() {
         onVerificationRequired={(email) =>
           navigateTo('/verify-email', { verificationEmail: email })
         }
-        onSuccess={() =>
+        onSuccess={() => {
+          let pending: string | null = null;
+          try {
+            pending = sessionStorage.getItem('tasknest.pendingJoin');
+            sessionStorage.removeItem('tasknest.pendingJoin');
+          } catch {
+            /* Continue with the URL destination. */
+          }
           replaceTo(
             safeReturnTo(
-              new URLSearchParams(window.location.search).get('returnTo'),
+              new URLSearchParams(window.location.search).get('returnTo') ??
+                pending,
             ),
-          )
-        }
+          );
+        }}
       />
     );
   if (route.kind === 'forgot-password') return <ForgotPasswordPage />;
@@ -224,6 +233,12 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
           </button>
         )}
       </div>
+    ) : /^\/join\/[0-9a-f]{64}$/.test(pathname) && sessionUser ? (
+      <JoinProjectPage
+        key={pathname}
+        code={pathname.split('/')[2]}
+        userId={sessionUser.id}
+      />
     ) : pathname === '/my-time' ? (
       <MyTimePage now={now} />
     ) : pathname === '/tasks/new' ? (

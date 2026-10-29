@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useWorkspace } from '../../workspace';
+import { ProjectMembersView } from '../components/members/ProjectMembersView';
 import {
   CreateTaskModal,
   TaskTable,
@@ -34,10 +34,6 @@ export function ProjectDetailPage({ project, tasks }: Props) {
       setToastMessage((current) => (current === msg ? null : current));
     }, 3200);
   };
-  const members =
-    useWorkspace().data?.members.filter(
-      (member) => member.projectId === project.id,
-    ) ?? [];
   const archived = project.status === 'ARCHIVED';
   const openTasks = (status?: TaskStatus) => {
     setFilter(status);
@@ -135,31 +131,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           onOpenCreateModal={archived ? undefined : () => setModalOpen(true)}
         />
       ) : tab === 'members' ? (
-        <section className="rounded-2xl border border-line bg-surface p-6">
-          <h2 className="font-semibold">Thành viên dự án</h2>
-          <p className="mt-1 text-sm text-muted">
-            Các thành viên đang tham gia và vai trò hiện tại trong dự án.
-          </p>
-          <div className="mt-5 divide-y divide-line">
-            {members.length ? (
-              members.map((member) => (
-                <div key={member.id} className="flex items-center gap-3 py-4">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-tint text-xs font-bold text-accent">
-                    {member.avatarText}
-                  </span>
-                  <span className="text-sm font-medium">{member.name}</span>
-                  <span className="ml-auto text-xs text-muted">
-                    {member.role}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="py-8 text-center text-sm text-muted">
-                Chưa có thành viên để hiển thị.
-              </p>
-            )}
-          </div>
-        </section>
+        <ProjectMembersView project={project} />
       ) : (
         <section className="rounded-2xl border border-line bg-surface p-6">
           <div className="flex items-start justify-between gap-4">
