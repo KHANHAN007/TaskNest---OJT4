@@ -43,7 +43,7 @@ export const INITIAL_TIME_ENTRIES: TimeEntry[] = [
     dateLabel: '19 thg 6',
     taskCode: 'GR-88',
     taskTitle: 'Prototype luồng giới thiệu tính năng',
-    projectName: 'Growth Q2',
+    projectName: 'Growth Q3',
     startTime: '14:05',
     endTime: '16:18',
     durationFormatted: '02:13:00',

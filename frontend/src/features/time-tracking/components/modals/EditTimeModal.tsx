@@ -124,7 +124,7 @@ export function EditTimeModal({
           </button>
           <button
             type="submit"
-            className="rounded-xl bg-accent px-5 py-2.5 text-xs font-semibold text-on-accent shadow-sm transition-all hover:bg-accent-hover hover:shadow"
+            className="rounded-xl bg-[#8c97ec] px-5 py-2.5 text-xs font-bold text-[#0f1422] shadow-sm transition-all hover:bg-[#7b87e6] hover:shadow"
           >
             Cập nhật phiên
           </button>
