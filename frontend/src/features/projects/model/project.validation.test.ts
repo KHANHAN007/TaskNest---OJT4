@@ -4,7 +4,9 @@ import {
   canEditProject,
   formatProjectDateRange,
   generateProjectCode,
+  getProjectReadOnlyReason,
   hasRunningTimerInProject,
+  isProjectReadOnly,
   validateProjectArchiveAction,
   validateProjectForm,
 } from './project.validation';
@@ -86,6 +88,12 @@ describe('canEditProject & updateProjectDetails (Owner/Manager only)', () => {
     expect(canEditProject({ role: 'Member', status: 'ACTIVE' })).toBe(false);
     expect(canEditProject({ role: 'Owner', status: 'ARCHIVED' })).toBe(false);
     expect(canEditProject({ role: 'Manager', status: 'ARCHIVED' })).toBe(false);
+    expect(isProjectReadOnly({ status: 'ACTIVE' })).toBe(false);
+    expect(isProjectReadOnly({ status: 'ARCHIVED' })).toBe(true);
+    expect(getProjectReadOnlyReason({ status: 'ACTIVE' })).toBeUndefined();
+    expect(getProjectReadOnlyReason({ status: 'ARCHIVED' })).toContain(
+      'chỉ được xem lại',
+    );
   });
 
   it('formats schedule dates', () => {

@@ -1,8 +1,8 @@
 import { authenticatedAccessToken } from '../../auth';
 import { requestJson } from '../../../shared/api/client';
 import type { Task, TaskAssignee } from '../../tasks';
-import type { DirectInvitation, JoinRequest } from '../../projects';
-import { generateProjectCode } from '../../projects';
+import type { DirectInvitation, JoinRequest } from '../../projects/model/invitation.types';
+import { generateProjectCode } from '../../projects/model/project.validation';
 
 export type Member = TaskAssignee & { projectId: string };
 export type TimeEntry = {
@@ -51,6 +51,7 @@ type RawInvitation = {
   status: string;
   createdAt: string;
   expiresAt: string;
+  projectArchived?: boolean;
 };
 type RawRequest = {
   id: number;
@@ -59,6 +60,7 @@ type RawRequest = {
   reason: string | null;
   status: string;
   createdAt: string;
+  projectArchived?: boolean;
 };
 export type RawWorkspace = {
   tasks: RawTask[];
@@ -140,6 +142,7 @@ export function mapWorkspace(raw: RawWorkspace, userId: string): WorkspaceData {
       status: (item.status === 'REJECTED'
         ? 'DECLINED'
         : item.status) as DirectInvitation['status'],
+      projectArchived: Boolean(item.projectArchived),
     })),
     joinRequests: raw.joinRequests.map((item) => ({
       id: String(item.id),
@@ -149,6 +152,7 @@ export function mapWorkspace(raw: RawWorkspace, userId: string): WorkspaceData {
       sentAt: dateTime(item.createdAt),
       message: item.reason ?? '',
       status: item.status as JoinRequest['status'],
+      projectArchived: Boolean(item.projectArchived),
     })),
   };
 }

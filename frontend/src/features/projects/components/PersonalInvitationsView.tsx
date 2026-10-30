@@ -1,3 +1,4 @@
+import { countActionableInvitations } from '../model/invitation.selectors';
 import { respondInvitation, cancelJoinRequest } from '../api/invitation.api';
 import { useRef, useState } from 'react';
 import { useWorkspace } from '../../workspace';
@@ -41,6 +42,10 @@ export function PersonalInvitationsView({
         ? sentRequests.find((item) => item.id === id)
         : directInvitations.find((item) => item.id === id);
     if (!item) return;
+    if (item.projectArchived) {
+      setError('Dự án đã lưu trữ chỉ được xem lại.');
+      return;
+    }
     busy.current = true;
     setError(undefined);
     try {
@@ -83,9 +88,7 @@ export function PersonalInvitationsView({
       r.status === 'REJECTED',
   ).length;
 
-  const pendingInvitationsCount = directInvitations.filter(
-    (i) => i.status === 'PENDING',
-  ).length;
+  const pendingInvitationsCount = countActionableInvitations(directInvitations);
 
   return (
     <div className={`w-full space-y-6 ${className}`}>

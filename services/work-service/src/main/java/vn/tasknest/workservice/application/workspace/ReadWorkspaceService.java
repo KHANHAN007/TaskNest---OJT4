@@ -52,25 +52,27 @@ public class ReadWorkspaceService {
                 rs.getString("task_title"),rs.getString("project_name"),instant(rs,"started_at"),instant(rs,"ended_at"),
                 rs.getString("source"),rs.getLong("version")),user,user);
         List<Invitation> invitations = db.query("""
-            SELECT i.*,p.name project_name, CASE WHEN p.owner_user_id=i.invited_by THEN 'Owner'
+            SELECT i.*,p.name project_name, p.status='ARCHIVED' project_archived,
+                CASE WHEN p.owner_user_id=i.invited_by THEN 'Owner'
                 WHEN p.manager_user_id=i.invited_by THEN 'Manager' ELSE 'Member' END inviter_role,
                 CASE WHEN i.status='PENDING' AND i.expires_at<=UTC_TIMESTAMP(6) THEN 'EXPIRED' ELSE i.status END effective_status
             FROM project_invitations i JOIN projects p ON p.id=i.project_id WHERE i.invitee_user_id=?
             ORDER BY i.created_at DESC,i.id DESC
             """, (rs,n) -> new Invitation(rs.getLong("id"),rs.getLong("project_id"),rs.getString("project_name"),
                 rs.getString("invited_by"),null,rs.getString("inviter_role"),rs.getString("effective_status"),
-                instant(rs,"created_at"),instant(rs,"expires_at")),user);
+                instant(rs,"created_at"),instant(rs,"expires_at"),rs.getBoolean("project_archived")),user);
         List<JoinRequest> requests = db.query("""
-            SELECT r.*,p.name project_name FROM project_join_requests r JOIN projects p ON p.id=r.project_id
+            SELECT r.*,p.name project_name, p.status='ARCHIVED' project_archived
+            FROM project_join_requests r JOIN projects p ON p.id=r.project_id
             WHERE r.user_id=? ORDER BY r.created_at DESC,r.id DESC
             """, (rs,n) -> new JoinRequest(rs.getLong("id"),rs.getLong("project_id"),rs.getString("project_name"),
-                rs.getString("reason"),rs.getString("status"),instant(rs,"created_at")),user);
+                rs.getString("reason"),rs.getString("status"),instant(rs,"created_at"),rs.getBoolean("project_archived")),user);
         Set<String> ids = new HashSet<>();
         members.forEach(m -> ids.add(m.id())); tasks.forEach(t -> ids.add(t.assigneeId()));
         invitations.forEach(i -> ids.add(i.inviterId()));
         Map<String,String> names = directory.names(ids);
         return new WorkspaceResponse(members.stream().map(m -> new Member(m.projectId(),m.id(),names.getOrDefault(m.id(),m.id()),m.role())).toList(),
             tasks,times,invitations.stream().map(i -> new Invitation(i.id(),i.projectId(),i.projectName(),i.inviterId(),
-                names.getOrDefault(i.inviterId(),i.inviterId()),i.inviterRole(),i.status(),i.createdAt(),i.expiresAt())).toList(),requests);
+                names.getOrDefault(i.inviterId(),i.inviterId()),i.inviterRole(),i.status(),i.createdAt(),i.expiresAt(),i.projectArchived())).toList(),requests);
     }
 }

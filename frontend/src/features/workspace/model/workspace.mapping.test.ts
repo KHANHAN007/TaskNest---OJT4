@@ -70,4 +70,40 @@ describe('workspace server mapping', () => {
       joinRequests: [],
     });
   });
+  it('propagates projectArchived flag on invitations and joinRequests for read-only guard', () => {
+    const mapped = mapWorkspace(
+      {
+        tasks: [],
+        members: [],
+        timeEntries: [],
+        invitations: [
+          {
+            id: 10,
+            projectId: 7,
+            projectName: 'Dự án lưu trữ',
+            inviterName: 'Chủ dự án',
+            inviterRole: 'Owner',
+            status: 'PENDING',
+            createdAt: '2026-10-28T00:00:00Z',
+            expiresAt: '2026-11-04T00:00:00Z',
+            projectArchived: true,
+          },
+        ],
+        joinRequests: [
+          {
+            id: 11,
+            projectId: 7,
+            projectName: 'Dự án lưu trữ',
+            reason: 'Xin tham gia',
+            status: 'PENDING',
+            createdAt: '2026-10-28T00:00:00Z',
+            projectArchived: true,
+          },
+        ],
+      },
+      'real-user',
+    );
+    expect(mapped.invitations[0].projectArchived).toBe(true);
+    expect(mapped.joinRequests[0].projectArchived).toBe(true);
+  });
 });

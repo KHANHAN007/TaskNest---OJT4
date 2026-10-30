@@ -1,3 +1,4 @@
+import { countActionableInvitations } from '../features/projects';
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
 import { useCallback } from 'react';
 import {
@@ -159,8 +160,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
   const shell = {
     unreadCount: inbox.data?.unreadCount,
     hasPendingInvitations:
-      workspace.data?.invitations.some((item) => item.status === 'PENDING') ??
-      false,
+      countActionableInvitations(workspace.data?.invitations ?? []) > 0,
     recentProjects: projects
       .filter((project) => project.status === 'ACTIVE')
       .slice(0, 5)

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
+import { useProjects } from '../../../projects';
 import { useWorkspace } from '../../../workspace';
 import type { Task } from '../../../tasks';
 import { addManualTime } from '../../api/timesheet.api';
@@ -15,6 +16,7 @@ export function AddManualTimeModal({
   onClose: () => void;
 }) {
   const { userId } = useWorkspace();
+  const projects = useProjects();
   const [taskId, setTaskId] = useState(tasks[0]?.id ?? '');
   const task = tasks.find((task) => task.id === taskId);
   const form = useTimeEntryForm(
@@ -22,6 +24,12 @@ export function AddManualTimeModal({
     async (input) => {
       if (!task || !userId)
         throw new Error('Nhiệm vụ không còn được phép bổ sung giờ.');
+      const project = projects.find((item) => item.id === task.projectId);
+      if (project?.status === 'ARCHIVED') {
+        throw new Error(
+          'Dự án đã lưu trữ chỉ được xem lại. Không thể bổ sung giờ làm.',
+        );
+      }
       return addManualTime(userId, task.projectId, task.id, input);
     },
     onClose,

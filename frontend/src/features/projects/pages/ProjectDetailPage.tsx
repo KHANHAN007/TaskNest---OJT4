@@ -14,7 +14,9 @@ import type { MyProjectItem } from '../model/project.types';
 import {
   canArchiveOrReopenProject,
   canEditProject,
+  getProjectReadOnlyReason,
   hasRunningTimerInProject,
+  isProjectReadOnly,
   validateProjectArchiveAction,
 } from '../model/project.validation';
 import {
@@ -59,7 +61,8 @@ export function ProjectDetailPage({ project, tasks }: Props) {
       setToastMessage((current) => (current === msg ? null : current));
     }, 3200);
   };
-  const archived = project.status === 'ARCHIVED';
+  const archived = isProjectReadOnly(project);
+  const readOnlyReason = getProjectReadOnlyReason(project);
   const openTasks = (status?: TaskStatus) => {
     setFilter(status);
     setTab('tasks');
@@ -161,10 +164,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           role="status"
           className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-panel p-4 text-sm text-muted sm:flex-row sm:items-center"
         >
-          <p>
-            Dự án đã được lưu trữ. Bạn có thể xem dữ liệu; khôi phục dự án để
-            tạo nhiệm vụ mới hoặc chỉnh sửa thông tin.
-          </p>
+          <p>{readOnlyReason}</p>
           {canArchiveOrReopen && (
             <button
               type="button"
@@ -229,6 +229,11 @@ export function ProjectDetailPage({ project, tasks }: Props) {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {archived && (
+                <span className="rounded-xl border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted">
+                  Chế độ chỉ xem
+                </span>
+              )}
               {editable && (
                 <button
                   type="button"

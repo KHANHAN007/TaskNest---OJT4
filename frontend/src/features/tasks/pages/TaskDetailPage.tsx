@@ -17,8 +17,11 @@ import {
 } from '../components/TaskStatusBadge';
 export function TaskDetailPage({ task }: { task: Task }) {
   const workspace = useWorkspace();
-  const project = useProjects().find(project=>project.id===task.projectId);
-  const active=project?.status==='ACTIVE';
+  const project = useProjects().find(
+    (project) => project.id === task.projectId,
+  );
+  const active = project?.status === 'ACTIVE';
+  const archived = project?.status === 'ARCHIVED';
   const [tab,setTab]=useState<'comments'|'history'>('comments');
   const [target,setTarget]=useState<TaskStatus>();
   const [error, setError] = useState<string>();
@@ -26,6 +29,12 @@ export function TaskDetailPage({ task }: { task: Task }) {
   const busy = useRef(false);
   const action = async (kind: 'start' | 'timer') => {
     if (!workspace.userId || busy.current) return;
+    if (!active) {
+      setError(
+        'Dự án đã lưu trữ chỉ được xem lại; không thể bắt đầu thực hiện hoặc ghi giờ.',
+      );
+      return;
+    }
     busy.current = true;
     setSaving(true);
     setError(undefined);
@@ -56,6 +65,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
       {([{key:'overview',label:'Tổng quan'},{key:'tasks',label:'Nhiệm vụ'},{key:'members',label:'Thành viên'},{key:'resources',label:'Tài liệu & Liên kết'},{key:'settings',label:'Cài đặt'}] as const).map(item=><a key={item.key} href={`/projects/${task.projectId}?tab=${item.key}`} aria-current={item.key==='tasks'?'page':undefined} className={`whitespace-nowrap border-b-2 pb-3 ${item.key==='tasks'?'border-accent font-semibold text-accent':'border-transparent hover:text-ink'}`}>{item.label}</a>)}
     </nav>
     <a href={`/projects/${task.projectId}?tab=tasks`} className="inline-block text-xs text-muted">← Quay lại danh sách nhiệm vụ</a>
+    {archived && <p role="status" className="rounded-xl border border-line bg-panel p-3.5 text-sm text-muted">Dự án đã được lưu trữ. Nhiệm vụ đang ở chế độ chỉ xem; không thể bắt đầu thực hiện hoặc ghi giờ.</p>}
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
       <div className="min-w-0 space-y-4">
         <Panel><div className="mb-3 flex items-center gap-3"><span className="text-xs text-muted">{task.code}</span><TaskStatusBadge status={task.status}/></div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{task.title}</h1><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted">{task.description||'Chưa có mô tả.'}</p>
