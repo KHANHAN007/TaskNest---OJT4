@@ -12,3 +12,6 @@ export { LogoutButton } from './components/LogoutButton';
 
 export { authenticatedAccessToken, updateSessionUser } from './api/auth.api';
 export type { SessionUser } from './model/session.store';
+
+export { ResetPasswordPage } from './pages/ResetPasswordPage';
+export { AccountSecurityPanel } from './components/AccountSecurityPanel';

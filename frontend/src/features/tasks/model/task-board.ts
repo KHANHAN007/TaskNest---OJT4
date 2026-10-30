@@ -20,6 +20,10 @@ export type BoardFilters = {
   status: TaskStatus | 'ALL';
   priority: TaskPriority | 'ALL';
   todayOnly: boolean;
+  fromDate?: string;
+  toDate?: string;
+  alert?: string;
+  sort?: string;
 };
 export function filterBoardTasks(
   tasks: Task[],
@@ -39,8 +43,21 @@ export function filterBoardTasks(
           ? task.isBlocked
           : task.status === filters.status)) &&
       (filters.priority === 'ALL' || task.priority === filters.priority) &&
-      (!filters.todayOnly || task.deadline === today),
-  );
+      (!filters.todayOnly || task.deadline === today) &&
+      (!filters.fromDate || !!task.deadline && task.deadline >= filters.fromDate) &&
+      (!filters.toDate || !!task.deadline && task.deadline <= filters.toDate) &&
+      (!filters.alert || filters.alert === 'ALL' ||
+        filters.alert === 'OVERDUE' && ['TODO','IN_PROGRESS'].includes(task.status) && !!task.deadline && task.deadline < today ||
+        filters.alert === 'REVIEW_OVERDUE' && task.status === 'REVIEW' && !!task.deadline && task.deadline < today ||
+        filters.alert === 'OVERRUN' && !['DONE','CANCELLED'].includes(task.status) && task.spentHours !== undefined && task.spentHours > task.estimatedHours ||
+        filters.alert === 'RISK' && !['DONE','CANCELLED'].includes(task.status) && task.spentHours !== undefined && task.spentHours >= task.estimatedHours*.8 && task.spentHours <= task.estimatedHours),
+  ).sort((a,b)=> {
+    if(filters.sort==='NAME')return a.title.localeCompare(b.title,'vi');
+    if(filters.sort==='CREATED')return Date.parse(b.createdAt)-Date.parse(a.createdAt);
+    if(filters.sort==='PRIORITY'){const rank:Record<string,number>={HIGH:3,MEDIUM:2,LOW:1};return (rank[b.priority]??0)-(rank[a.priority]??0);}
+    if(filters.sort==='DEADLINE')return (a.deadline??'9999').localeCompare(b.deadline??'9999');
+    return 0;
+  });
 }
 export function availableTransitions(
   task: Task,

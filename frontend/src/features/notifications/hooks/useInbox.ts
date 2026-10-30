@@ -7,6 +7,7 @@ export function useInbox(userId?: string) {
     error?: string;
   }>({});
   const [page, setPage] = useState(0);
+  const [size,setSize] = useState(20);
   const generation = useRef(0);
   const activeUser = useRef(userId);
   const busy = useRef(false);
@@ -14,7 +15,7 @@ export function useInbox(userId?: string) {
     if (!userId || activeUser.current !== userId) return;
     const request = ++generation.current;
     try {
-      const data = await getInbox(userId, page);
+      const data = await getInbox(userId, page, size);
       if (generation.current === request && activeUser.current === userId)
         setState({ userId, data });
     } catch (error) {
@@ -25,7 +26,7 @@ export function useInbox(userId?: string) {
             error instanceof Error ? error.message : 'Không thể tải thông báo.',
         });
     }
-  }, [userId, page]);
+  }, [userId, page, size]);
   useEffect(() => {
     activeUser.current = userId;
     void refresh();
@@ -36,6 +37,7 @@ export function useInbox(userId?: string) {
       if (!document.hidden) void refresh();
     }, 30000);
     window.addEventListener('focus', focus);
+    window.addEventListener('tasknest:sync', focus);
     const cancelPending = () => {
       generation.current++;
       activeUser.current = undefined;
@@ -44,6 +46,7 @@ export function useInbox(userId?: string) {
       cancelPending();
       window.clearInterval(timer);
       window.removeEventListener('focus', focus);
+      window.removeEventListener('tasknest:sync', focus);
     };
   }, [refresh, userId]);
   const read = async (id: number) => {
@@ -69,6 +72,8 @@ export function useInbox(userId?: string) {
     ...(state.userId === userId ? state : {}),
     page,
     setPage,
+    size,
+    setSize: (value: number) => { setSize(value);setPage(0); },
     refresh,
     read,
   };

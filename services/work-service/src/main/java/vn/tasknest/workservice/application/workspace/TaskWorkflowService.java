@@ -102,7 +102,7 @@ public class TaskWorkflowService {
         }
         db.update("UPDATE tasks SET status=?,latest_submission_id=?,accepted_submission_id=?,completed_at=?,cancelled_at=?,cancellation_reason=?,version=version+1,updated_at=? WHERE id=? AND project_id=?",
             after, latest, approve ? latest : null, approve ? now : null, cancel ? now : null, cancel ? text : null, now, taskId, projectId);
-        db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,before_data,after_data,created_at) VALUES(?,?,?,?,'TASK',?,JSON_OBJECT('status',?),JSON_OBJECT('status',?,'note',?,'submissionId',?),?)",
-            projectId, taskId, actor.userId(), "TASK_" + (start ? "STARTED" : submit ? "SUBMITTED" : approve ? "APPROVED" : reject ? "REJECTED" : reopen ? "REOPENED" : "CANCELLED"), String.valueOf(taskId), before, after, text, latest, now);
+        db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,before_data,after_data,created_at) VALUES(?,?,?,?,'TASK',?,JSON_OBJECT('status',?),JSON_OBJECT('status',?,'note',?,'submissionId',?,'assigneeId',?),?)",
+            projectId, taskId, actor.userId(), "TASK_" + (start ? "STARTED" : submit ? "SUBMITTED" : approve ? "APPROVED" : reject ? "REJECTED" : reopen ? "REOPENED" : "CANCELLED"), String.valueOf(taskId), before, after, text, latest, task.get("assignee_user_id"), now);
     }
 }

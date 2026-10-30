@@ -1,3 +1,4 @@
+import { useProjects } from '../../../projects';
 import { createTask } from '../../api/task.api';
 import { useRef, useState } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
@@ -19,6 +20,7 @@ export function CreateTaskModal({
   onCreated,
 }: CreateTaskModalProps) {
   const workspace = useWorkspace();
+  const project = useProjects().find(item => item.id === projectId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const busy = useRef(false);
@@ -63,6 +65,7 @@ export function CreateTaskModal({
       {members.length ? (
         <TaskForm
           key={projectId}
+          projectRange={project}
           members={members}
           role={role}
           onSubmit={(input) => {

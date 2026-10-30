@@ -164,7 +164,7 @@ def main(workspace=False):
                 if service == 'work-service':
                     # Exercise real Eureka HTTP transport as well as the qualified Identity client.
                     # Giving Eureka the @LoadBalanced builder causes a bootstrap loop and no registration.
-                    args += ['--eureka.client.enabled=true',
+                    args += ['--tasknest.files.root='+str(Path(temp)/'files'), '--tasknest.events.publish-enabled=false', '--spring.rabbitmq.listener.simple.auto-startup=false', '--eureka.client.enabled=true',
                              '--eureka.client.service-url.defaultZone=http://127.0.0.1:' + str(fake.server_port) + '/eureka/']
                 else:
                     args.append('--eureka.client.enabled=false')

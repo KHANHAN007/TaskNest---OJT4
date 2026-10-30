@@ -119,11 +119,14 @@ services:
       retries: 24
       start_period: 40s
   work-service:
+    volumes: [work-files:/var/lib/tasknest/files]
     <<: *java
     build: {context: ../.., dockerfile: services/work-service/Dockerfile}
     environment:
       <<: *business-env
       MANAGEMENT_PORT: 9082
+      IDENTITY_ALLOWED_ORIGINS: ${IDENTITY_ALLOWED_ORIGINS:-http://localhost:3000}
+      WORK_FILES_ROOT: /var/lib/tasknest/files
       DB_NAME: tasknest_work
       DB_USERNAME: tasknest_work
       DB_PASSWORD: ${WORK_DB_PASSWORD:?Run setup-local.py}
@@ -187,5 +190,6 @@ services:
 networks:
   backend:
 volumes:
+  work-files:
   mysql-data:
   rabbitmq-data:

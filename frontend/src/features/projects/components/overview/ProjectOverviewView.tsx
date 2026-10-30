@@ -1,6 +1,8 @@
+import { ProjectAnalytics } from './ProjectAnalytics';
 import { summarizeTasks, type Task, type TaskStatus } from '../../../tasks';
 
 export interface ProjectOverviewViewProps {
+  projectId: string;
   tasks: Task[];
   onNavigateToTasks: (status?: TaskStatus) => void;
 }
@@ -14,12 +16,14 @@ const statuses: { key: TaskStatus; label: string; color: string }[] = [
 
 export function ProjectOverviewView({
   tasks,
+  projectId,
   onNavigateToTasks,
 }: ProjectOverviewViewProps) {
   const { completed, progress, estimated, logged } = summarizeTasks(tasks);
   const eligible = tasks.filter((task) => task.status !== 'CANCELLED').length;
+  const openTasks=tasks.filter(task=>!['DONE','CANCELLED'].includes(task.status));
   const members = [
-    ...new Map(tasks.map((task) => [task.assignee.id, task.assignee])).values(),
+    ...new Map(openTasks.map((task) => [task.assignee.id, task.assignee])).values(),
   ];
   return (
     <div className="space-y-6">
@@ -97,12 +101,12 @@ export function ProjectOverviewView({
         <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
           <h2 className="font-semibold">Phân bổ công việc</h2>
           <p className="mt-1 text-sm text-muted">
-            Số nhiệm vụ theo người phụ trách.
+            Số nhiệm vụ chưa hoàn thành/chưa hủy theo người phụ trách.
           </p>
           <div className="mt-6 space-y-5">
             {members.length ? (
               members.map((member) => {
-                const count = tasks.filter(
+                const count = openTasks.filter(
                   (task) => task.assignee.id === member.id,
                 ).length;
                 return (
@@ -116,7 +120,7 @@ export function ProjectOverviewView({
                     <div className="h-2 overflow-hidden rounded-full bg-panel">
                       <div
                         className="h-full rounded-full bg-accent"
-                        style={{ width: `${(count / tasks.length) * 100}%` }}
+                        style={{ width: `${(count / Math.max(1,openTasks.length)) * 100}%` }}
                       />
                     </div>
                   </div>
@@ -153,6 +157,7 @@ export function ProjectOverviewView({
           </div>
         </div>
       </section>
+      <ProjectAnalytics project={projectId} />
     </div>
   );
 }

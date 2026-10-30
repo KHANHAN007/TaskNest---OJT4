@@ -280,3 +280,14 @@ PR ghi rõ phần UI, mock hay API thật; phạm vi file, kết quả kiểm tr
 - Nút Lưu hồ sơ gọi `PUT /api/identity/profile` với Access Token, CSRF và phiên bản hồ sơ. Chỉ báo thành công sau phản hồi server; cập nhật snapshot tài khoản để Navbar hiển thị tên mới. Khi lỗi giữ nội dung nhập; HTTP 409 yêu cầu tải lại để tránh ghi đè thay đổi từ nơi khác.
 - Ảnh được kiểm tra tại frontend và backend. Backend giải mã PNG/JPG, giới hạn 5 MB, chiều tối đa 4096 pixel và 16 triệu pixel; mã hóa lại PNG để bỏ metadata/nội dung đính kèm. Dữ liệu ảnh lưu trong bảng `user_avatars`; lấy qua GET được xác thực, không nhúng JWT vào URL ảnh. Object URL phía trình duyệt được giải phóng khi thay ảnh/rời trang.
 - Client chỉ gửi fullName, jobTitle, bio, version và avatarBase64 (nếu chọn ảnh mới). Server xác định người dùng từ JWT, không cho đổi email, quyền hoặc tư cách xác minh bằng payload.
+
+### Bộ thành phần giao diện thống nhất
+
+- `shared/ui/Badge.tsx`: nhãn nhỏ hình chữ nhật bo góc; dùng `tone` (`neutral`, `blue`, `green`, `amber`, `red`, `purple`). Component nghiệp vụ chỉ ánh xạ trạng thái sang nhãn và tone, không tự dựng bảng màu.
+- `shared/ui/Button.tsx`: dùng `variant` hoặc `kind`, có `icon`, loading, disabled và đầy đủ thuộc tính button. Primary cho hành động chính, secondary cho hành động phụ, ghost cho thao tác nhẹ, danger cho thao tác phá hủy.
+- `shared/ui/Icon.tsx`: bộ SVG từ mẫu, không dùng emoji thay icon thao tác.
+- `shared/ui/Avatar.tsx`: avatar chữ viết tắt; ảnh người dùng thật tiếp tục sử dụng endpoint ảnh được bảo vệ.
+- `shared/ui/Panel.tsx`: khối nội dung có border, nền surface, bo góc và khoảng đệm chung.
+- Màu trạng thái lấy từ semantic tokens trong `styles.css`, hỗ trợ cả sáng và tối. Không ghi màu riêng cho từng trang để giả lập dark mode.
+- Bố cục responsive giữ sidebar và navbar chung. Trang chi tiết dùng nội dung chính và sidebar thao tác; xuống một cột ở màn hình nhỏ.
+- File mẫu dùng để tham khảo cách tổ chức giao diện. Không sao chép dữ liệu mẫu, vai trò giả lập hoặc thao tác chỉ thay đổi state vào luồng nghiệp vụ thật.

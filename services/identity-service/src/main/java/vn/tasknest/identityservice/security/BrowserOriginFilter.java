@@ -25,7 +25,7 @@ public class BrowserOriginFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
         throws ServletException, IOException {
-        if (REQUESTS.stream().anyMatch(matcher -> matcher.matches(request))) {
+        if (REQUESTS.stream().anyMatch(matcher -> matcher.matches(request)) || (request.getMethod().equals("POST") && (request.getRequestURI().startsWith("/api/identity/auth/sessions/") || List.of("/api/identity/auth/change-password","/api/identity/auth/logout-all","/api/identity/auth/forgot-password","/api/identity/auth/reset-password").contains(request.getRequestURI())))) {
             String origin = request.getHeader("Origin");
             if (origin == null || !properties.getAllowedOrigins().contains(origin)) {
                 response.setStatus(403);
@@ -34,6 +34,12 @@ public class BrowserOriginFilter extends OncePerRequestFilter {
                 response.getWriter().write("{\"success\":false,\"message\":\"Origin không được phép\",\"status\":\"FORBIDDEN\"}");
                 return;
             }
+        }
+        String path=request.getRequestURI();
+        if(request.getMethod().equals("POST") && (path.startsWith("/api/identity/auth/sessions/") || List.of("/api/identity/auth/change-password","/api/identity/auth/logout-all").contains(path))) {
+            String supplied=request.getHeader("X-XSRF-TOKEN"),cookie=null;
+            if(request.getCookies()!=null)for(var item:request.getCookies())if(item.getName().equals("XSRF-TOKEN"))cookie=item.getValue();
+            if(supplied==null||cookie==null||supplied.length()>200||!java.security.MessageDigest.isEqual(supplied.getBytes(java.nio.charset.StandardCharsets.UTF_8),cookie.getBytes(java.nio.charset.StandardCharsets.UTF_8))) { response.setStatus(403);response.setContentType("application/json;charset=UTF-8");response.getWriter().write("{\"message\":\"Yêu cầu thiếu bảo vệ CSRF hợp lệ.\"}");return; }
         }
         chain.doFilter(request, response);
     }

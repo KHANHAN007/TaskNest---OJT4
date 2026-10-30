@@ -9,6 +9,8 @@ import { validateCreateTask } from '../model/task.validation';
 
 export interface TaskFormProps {
   members: TaskAssignee[];
+  submitLabel?: string;
+  projectRange?: { startDate?: string; endDate?: string };
   initialValues?: Partial<CreateTaskInput>;
   onSubmit: (input: CreateTaskInput) => void;
   onCancel: () => void;
@@ -18,6 +20,8 @@ export interface TaskFormProps {
 
 export function TaskForm({
   initialValues,
+  submitLabel = 'Tạo nhiệm vụ',
+  projectRange,
   members,
   role,
   onSubmit,
@@ -281,6 +285,7 @@ export function TaskForm({
             </p>
           )}
         </div>
+        {deadline && projectRange && ((projectRange.startDate && deadline < projectRange.startDate) || (projectRange.endDate && deadline > projectRange.endDate)) && <p role="status" className="rounded-xl bg-tint p-3 text-sm text-accent">Deadline nằm ngoài lịch dự kiến dự án. Bạn vẫn có thể lưu; cần xem xét lại kế hoạch.</p>}
         {/* 5. Footer Buttons */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-line/60">
           <button
@@ -302,7 +307,7 @@ export function TaskForm({
                 aria-hidden="true"
               />
             )}
-            Tạo nhiệm vụ
+            {submitLabel}
           </button>
         </div>
       </fieldset>

@@ -6,7 +6,7 @@ public record WorkspaceResponse(List<Member> members, List<Task> tasks, List<Tim
     public record Member(Long projectId, String id, String name, String role) {}
     public record Task(Long id, Long projectId, String title, String description, String assigneeId,
         String priority, String status, LocalDate startsOn, LocalDate deadlineOn, long estimatedSeconds,
-        boolean blocked, String blockedReason, Double spentSeconds, long version, Instant createdAt) {}
+        boolean blocked, String blockedReason, Double spentSeconds, long version, Instant createdAt, Instant completedAt, Instant acceptedSubmittedAt, LocalDate acceptedDeadlineOn) {}
     public record TimeEntry(Long id, Long projectId, Long taskId, String taskTitle, String projectName,
         Instant startedAt, Instant endedAt, String source, long version) {}
     public record Invitation(Long id, Long projectId, String projectName, String inviterId,

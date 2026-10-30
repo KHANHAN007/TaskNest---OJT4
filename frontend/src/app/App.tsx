@@ -1,6 +1,8 @@
+import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
 import { useCallback } from 'react';
 import {
   ForgotPasswordPage,
+  ResetPasswordPage,
   LoginPage,
   RegisterPage,
   WelcomePage,
@@ -94,6 +96,7 @@ export default function App() {
         }}
       />
     );
+  if (route.kind === 'reset-password') return <ResetPasswordPage />;
   if (route.kind === 'forgot-password') return <ForgotPasswordPage />;
   return (
     <ProtectedRoute pathname={pathname}>
@@ -317,6 +320,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
           </button>
         </p>
       )}
+      <RealtimeBridge userId={sessionUser?.id} />
       {content}
     </AppLayout>
   );
