@@ -80,6 +80,8 @@ public class AuthSessionService {
     /** Tạo phiên mới khi đăng nhập: hạn tuyệt đối = now + 7 ngày, cố định cho mọi lần xoay (AUTH-02). */
     @Transactional
     public SessionTokens startSession(User user, String userAgent) {
+        User current=userRepository.findByIdForUpdate(user.getId()).orElseThrow(() -> new vn.tasknest.identityservice.exception.InvalidCredentialsException("Phiên không hợp lệ."));
+        if(!current.isEmailVerified() || !current.getPasswordHash().equals(user.getPasswordHash())) throw new vn.tasknest.identityservice.exception.InvalidCredentialsException("Tài khoản đã thay đổi. Vui lòng đăng nhập lại.");
         Instant now = now();
         AuthSession session = new AuthSession();
         session.setId(UUID.randomUUID().toString());

@@ -17,6 +17,7 @@ type Route =
         | 'login'
         | 'register'
         | 'forgot-password'
+        | 'reset-password'
         | 'verify-email'
         | 'services'
         | 'session'
@@ -31,6 +32,7 @@ export function resolveRoute(pathname: string): Route {
   if (pathname === '/verify-email') return { kind: 'verify-email' };
   if (pathname === '/login') return { kind: 'login' };
   if (pathname === '/register') return { kind: 'register' };
+  if (pathname === '/reset-password') return { kind: 'reset-password' };
   if (pathname === '/forgot-password') return { kind: 'forgot-password' };
   if (pathname === '/dev/services') return { kind: 'services' };
   if (pathname === '/auth/session') return { kind: 'session' };
@@ -56,6 +58,7 @@ export function requiresSession(pathname: string) {
     '/login',
     '/register',
     '/forgot-password',
+    '/reset-password',
     '/verify-email',
   ].includes(pathname);
 }

@@ -10,6 +10,7 @@ export function mapProject(project: ProjectApiResponse): MyProjectItem {
     status: project.status, startDate: project.startsOn, endDate: project.endsOn,
     dateRange: formatProjectDateRange(project.startsOn, project.endsOn),
     progress: 0, version: project.version,
+    hasAvatar: project.hasAvatar, createdAtMs: Date.parse(project.createdAt),
     updatedAtMs: Date.parse(project.updatedAt),
     updatedAt: new Date(project.updatedAt).toLocaleString('vi-VN'),
     iconBgClass: 'bg-tint text-accent border-line',

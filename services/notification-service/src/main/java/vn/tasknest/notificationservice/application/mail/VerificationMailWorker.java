@@ -31,13 +31,14 @@ public class VerificationMailWorker {
     private final JsonMapper json=new JsonMapper();
     private final SecretKeySpec key;
     private final String keyId, senderEmail, senderName, publicOrigin;
+    private final DeliveryAccess delivery;
     private final String worker=UUID.randomUUID().toString();
 
     public VerificationMailWorker(JdbcTemplate jdbc, TransactionTemplate tx, @org.springframework.beans.factory.annotation.Qualifier("brevoClient") RestClient brevo,
-        @Value("${tasknest.mail.key-base64}") String encodedKey, @Value("${tasknest.mail.key-id}") String keyId,
+        DeliveryAccess delivery, @Value("${tasknest.mail.key-base64}") String encodedKey, @Value("${tasknest.mail.key-id}") String keyId,
         @Value("${tasknest.mail.from-email}") String email, @Value("${tasknest.mail.from-name:TaskNest}") String name,
         @Value("${tasknest.mail.public-origin}") String origin) {
-        this.jdbc=jdbc; this.tx=tx; this.brevo=brevo; this.keyId=keyId;
+        this.delivery=delivery; this.jdbc=jdbc; this.tx=tx; this.brevo=brevo; this.keyId=keyId;
         byte[] bytes=Base64.getDecoder().decode(encodedKey);
         URI uri=URI.create(origin);
         if (bytes.length!=32 || keyId.isBlank() || !email.contains("@") || uri.getHost()==null
@@ -71,7 +72,7 @@ public class VerificationMailWorker {
         for(int i=0;i<10;i++) {
             Map<String,Object> job=tx.execute(status -> {
                 var rows=jdbc.queryForList("""
-                    SELECT * FROM email_jobs WHERE status='QUEUED' AND purpose IN ('EMAIL_VERIFICATION','PROJECT_EVENT')
+                    SELECT * FROM email_jobs WHERE status='QUEUED' AND purpose IN ('EMAIL_VERIFICATION','PASSWORD_RESET','PROJECT_EVENT','TASK_EVENT','SECURITY_EVENT')
                     AND next_attempt_at<=UTC_TIMESTAMP(6) AND expires_at>UTC_TIMESTAMP(6)
                     ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
                     """);
@@ -98,7 +99,16 @@ public class VerificationMailWorker {
         String subject="Xác nhận tài khoản TaskNest";
         String content;
         try {
-            if ("PROJECT_EVENT".equals(job.get("purpose"))) {
+            if ("work-event".equals(job.get("template_key"))) {
+                var data=json.readTree(job.get("template_data").toString());
+                Long task=data.path("taskId").isNull()?null:data.path("taskId").asLong();
+                if(!data.path("allowNonMember").asBoolean()&&!delivery.allowed(data.path("projectId").asLong(),data.path("userId").asText(),task)){finish(job,"SUPPRESSED","PERMANENT_FAILURE","RECIPIENT_ACCESS_REVOKED",null,null);return;}
+                recipient=delivery.email(data.path("userId").asText());
+                if(recipient==null){finish(job,"SUPPRESSED","PERMANENT_FAILURE","RECIPIENT_NOT_VERIFIED",null,null);return;}
+                subject=data.path("title").asText();
+                link=publicOrigin+(task!=null?"/tasks/"+task:"/invitations");
+                content=subject+"\n\n"+data.path("body").asText()+"\n\n"+link;
+            } else if ("PROJECT_EVENT".equals(job.get("purpose"))) {
                 if (!"project-invitation".equals(job.get("template_key"))) throw new IllegalStateException();
                 var data=json.readTree(job.get("template_data").toString());
                 recipient=job.get("recipient_email").toString();
@@ -114,10 +124,15 @@ public class VerificationMailWorker {
             var data=json.readTree(cipher.doFinal(encrypted,12,encrypted.length-12));
             recipient=data.path("email").asText(); String token=data.path("token").asText();
             if(!recipient.contains("@") || !token.matches("[A-Za-z0-9_-]{32,200}")) throw new IllegalStateException();
-            link=publicOrigin+"/verify-email?token="+URLEncoder.encode(token,StandardCharsets.UTF_8);
-            content="Chào bạn,\n\nXác nhận tài khoản TaskNest bằng liên kết sau:\n"+link+
+            boolean reset="PASSWORD_RESET".equals(job.get("purpose"));
+            link=publicOrigin+(reset?"/reset-password?token=":"/verify-email?token=")+URLEncoder.encode(token,StandardCharsets.UTF_8);
+            if(reset) subject="Đặt lại mật khẩu TaskNest";
+            content=reset ? "Đặt lại mật khẩu bằng liên kết sau:\n"+link+"\n\nLiên kết dùng một lần, có hiệu lực 15 phút. Nếu không yêu cầu, bạn có thể bỏ qua email này." : "Chào bạn,\n\nXác nhận tài khoản TaskNest bằng liên kết sau:\n"+link+
                 "\n\nLiên kết có hiệu lực 24 giờ và chỉ dùng một lần. Nếu không đăng ký, bạn có thể bỏ qua email này.";
             }
+        } catch(org.springframework.web.client.RestClientException ex) {
+            boolean retry=((Number)job.get("attempt_count")).intValue()<4;
+            finish(job,retry?"QUEUED":"FAILED",retry?"TRANSIENT_FAILURE":"PERMANENT_FAILURE","DELIVERY_AUTHORIZATION_UNAVAILABLE",null,null);return;
         } catch(Exception ex) { finish(job,"FAILED","PERMANENT_FAILURE","INVALID_ENCRYPTED_PAYLOAD",null,null); return; }
         String messageId;
         try {

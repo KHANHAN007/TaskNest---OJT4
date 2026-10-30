@@ -44,6 +44,8 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/identity/auth/session", "/internal/identity/profiles", "/internal/identity/invitation-recipient").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/identity/auth/sessions").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/identity/auth/change-password", "/api/identity/auth/logout-all", "/api/identity/auth/sessions/*/revoke").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/identity/profile").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/identity/profile/avatar").authenticated()
                 // Endpoint GET công khai
@@ -57,6 +59,8 @@ public class SecurityConfiguration {
                 ).permitAll()
                 // Endpoint POST xác thực công khai
                 .requestMatchers(HttpMethod.POST,
+                    "/api/identity/auth/forgot-password",
+                    "/api/identity/auth/reset-password",
                     "/api/identity/auth/register",
                     "/api/identity/auth/login",
                     "/api/identity/auth/resend-verification",
@@ -75,6 +79,8 @@ public class SecurityConfiguration {
                 .csrfTokenRequestHandler(requestHandler)
                 // Các endpoint chỉ nhận JSON body không dùng cookie thì không cần CSRF token
                 .ignoringRequestMatchers(
+                    "/api/identity/auth/forgot-password",
+                    "/api/identity/auth/reset-password",
                     "/api/identity/auth/register",
                     "/api/identity/auth/login",
                     "/api/identity/auth/resend-verification",

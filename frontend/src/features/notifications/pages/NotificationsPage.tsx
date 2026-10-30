@@ -72,9 +72,9 @@ export function NotificationsPage({
                     {!item.taskId && item.projectId && (
                       <a
                         className="text-accent"
-                        href={`/projects/${item.projectId}`}
+                        href={item.eventType === 'work.project-invitation.created' ? '/invitations?tab=invitations' : ['work.member_removed','work.join_request_rejected'].includes(item.eventType??'') ? '/invitations?tab=requests' : `/projects/${item.projectId}`}
                       >
-                        Xem dự án →
+                        {item.eventType === 'work.project-invitation.created' ? 'Xem lời mời →' : 'Xem dự án →'}
                       </a>
                     )}
                   </div>
@@ -86,7 +86,7 @@ export function NotificationsPage({
               </p>
             )}
           </section>
-          <div className="flex gap-4 text-sm">
+          <div className="flex flex-wrap gap-4 text-sm"><label>Số kết quả mỗi trang <select value={inbox.size} onChange={e=>inbox.setSize(Number(e.target.value))} className="rounded border border-line bg-field p-1">{[10,20,50].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
             <button
               disabled={inbox.page === 0}
               onClick={() => inbox.setPage(inbox.page - 1)}
@@ -96,7 +96,7 @@ export function NotificationsPage({
             </button>
             <span>Trang {inbox.page + 1}</span>
             <button
-              disabled={(inbox.page + 1) * 20 >= inbox.data.total}
+              disabled={(inbox.page + 1) * inbox.size >= inbox.data.total}
               onClick={() => inbox.setPage(inbox.page + 1)}
               className="disabled:opacity-40"
             >

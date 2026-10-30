@@ -32,6 +32,9 @@ type RawTask = {
   spentSeconds: number | null;
   version: number;
   createdAt: string;
+  completedAt?: string|null;
+  acceptedSubmittedAt?: string|null;
+  acceptedDeadlineOn?: string|null;
 };
 type RawMember = {
   projectId: number;
@@ -122,6 +125,9 @@ export function mapWorkspace(raw: RawWorkspace, userId: string): WorkspaceData {
       blockedReason: task.blockedReason ?? undefined,
       version: task.version,
       createdAt: task.createdAt,
+      completedAt: task.completedAt??undefined,
+      acceptedSubmittedAt: task.acceptedSubmittedAt??undefined,
+      acceptedDeadlineOn: task.acceptedDeadlineOn??undefined,
     })),
     invitations: raw.invitations.map((item) => ({
       id: String(item.id),

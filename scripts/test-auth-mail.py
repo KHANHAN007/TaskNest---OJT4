@@ -64,6 +64,9 @@ class FakeBrevo(http.server.BaseHTTPRequestHandler):
 
 def main(members=False):
     containers=[]; processes=[]; logs=[]
+    file_store=tempfile.TemporaryDirectory(prefix="tasknest-mail-files-")
+    with socket.socket() as available:
+        available.bind(("127.0.0.1",0));work_test_port=available.getsockname()[1]
     fake=http.server.ThreadingHTTPServer(('127.0.0.1',0), FakeBrevo)
     threading.Thread(target=fake.serve_forever,daemon=True).start()
     password=secrets.token_hex(24); prefix='tasknest-mail-test-'+uuid.uuid4().hex[:8]
@@ -106,6 +109,8 @@ def main(members=False):
                 '--server.address=127.0.0.1','--server.port=0', '--management.server.port=0',
                 '--tasknest.mail.poll-ms=300','--tasknest.mail.api-base=http://127.0.0.1:'+str(fake.server_port)+'/v3',
                 '--management.endpoint.health.group.readiness.include=readinessState']+list(extra)
+            if service=='work-service': args=[argument for argument in args if argument!='--server.port=0']; args += ['--server.port='+str(work_test_port),'--tasknest.files.root='+file_store.name]
+            if service=='notification-service': args += [f'--spring.cloud.discovery.client.simple.instances.work-service[0].uri=http://127.0.0.1:{work_test_port}',f'--spring.cloud.discovery.client.simple.instances.identity-service[0].uri=http://127.0.0.1:{identity_port}']
             proc=subprocess.Popen(args,env=app_env,stdout=log,stderr=subprocess.STDOUT,cwd=ROOT); processes.append(proc)
             def started():
                 log.seek(0); output=log.read()
@@ -174,6 +179,8 @@ def main(members=False):
         print('PASS: 429 retry, permanent failure, ambiguous delivery held without automatic duplicate send, and encrypted payload cleanup',flush=True)
         from auth_security_checks import check_security_regressions
         check_security_regressions(auth, schema, env, rabbit, command, wait_for)
+        from account_security_checks import check_account_security
+        check_account_security(auth, schema, FakeBrevo, wait_for)
         if members:
             from project_members_checks import check_project_members
             check_project_members(auth, schema, start, identity_port, notification_port, FakeBrevo, wait_for)
@@ -185,6 +192,7 @@ def main(members=False):
             except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=5)
         for log in logs:log.close()
         fake.shutdown();fake.server_close()
+        file_store.cleanup()
         for name in reversed(containers): subprocess.run(['docker','rm','-fv',name],capture_output=True,timeout=30)
         print('Removed disposable mail-test processes/containers.',flush=True)
 

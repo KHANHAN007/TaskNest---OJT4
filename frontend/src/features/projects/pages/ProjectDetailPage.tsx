@@ -1,3 +1,5 @@
+import { ProjectAvatarEditor } from '../components/ProjectAvatarEditor';
+import { ProjectResources } from '../../collaboration';
 import { useState } from 'react';
 import { useSession } from '../../auth';
 import { useWorkspace } from '../../workspace';
@@ -32,8 +34,11 @@ interface Props {
   tasks: Task[];
 }
 export function ProjectDetailPage({ project, tasks }: Props) {
-  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'settings'>(
-    'overview',
+  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'resources' | 'settings'>(
+    () => {
+      const requested=new URLSearchParams(window.location.search).get('tab');
+      return requested==='tasks'||requested==='members'||requested==='resources'||requested==='settings'?requested:'overview';
+    },
   );
   const [filter, setFilter] = useState<TaskStatus | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
@@ -128,7 +133,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         <div className="flex min-w-0 items-start gap-4">
           <ProjectAvatar
             code={project.code}
-            name={project.name}
+            name={project.name} projectId={project.id}
             colorClass={project.iconBgClass}
             imageUrl={project.imageUrl}
             className="size-12"
@@ -181,7 +186,8 @@ export function ProjectDetailPage({ project, tasks }: Props) {
             { key: 'overview', label: 'Tổng quan' },
             { key: 'tasks', label: `Nhiệm vụ (${tasks.length})` },
             { key: 'members', label: 'Thành viên' },
-            { key: 'settings', label: 'Thông tin dự án' },
+            { key: 'resources', label: 'Tài liệu & Liên kết' },
+            { key: 'settings', label: 'Cài đặt' },
           ] as const
         ).map((item) => (
           <button
@@ -198,7 +204,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         ))}
       </nav>
       {tab === 'overview' ? (
-        <ProjectOverviewView tasks={tasks} onNavigateToTasks={openTasks} />
+        <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
       ) : tab === 'tasks' ? (
         <TaskBoard
           key={filter ?? 'ALL'}
@@ -208,6 +214,8 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           initialStatus={filter}
           onOpenCreateModal={archived ? undefined : () => setModalOpen(true)}
         />
+      ) : tab === 'resources' ? (
+        <ProjectResources project={project.id} role={project.role} archived={archived} />
       ) : tab === 'members' ? (
         <ProjectMembersView project={project} />
       ) : (
@@ -215,6 +223,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="font-semibold">Thông tin dự án</h2>
+              {editable && <ProjectAvatarEditor project={project.id} version={project.version??0} />}
               <p className="mt-1 text-sm text-muted">
                 Thông tin và kế hoạch thực hiện của nhóm.
               </p>

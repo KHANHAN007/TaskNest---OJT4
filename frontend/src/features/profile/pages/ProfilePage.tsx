@@ -1,4 +1,4 @@
-import { LogoutButton, useSession } from '../../auth';
+import { AccountSecurityPanel, LogoutButton, useSession } from '../../auth';
 import { ProfileForm } from '../components/ProfileForm';
 
 export function ProfilePage() {
@@ -11,6 +11,7 @@ export function ProfilePage() {
     </header>
     <div>
       <ProfileForm key={session.user.id} user={session.user} />
+      <AccountSecurityPanel />
     </div>
   </div>;
 }

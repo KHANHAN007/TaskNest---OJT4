@@ -38,6 +38,7 @@ export function TaskBoard({
     status: initialStatus,
     priority: 'ALL',
     todayOnly: false,
+    fromDate: '', toDate: '', alert: 'ALL', sort: 'DEADLINE',
   });
   const [dragged, setDragged] = useState<string>();
   const [message, setMessage] = useState('');
@@ -221,6 +222,14 @@ export function TaskBoard({
           )}
         </div>
       )}
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs text-muted">Deadline từ<input type="date" value={filters.fromDate??''} onChange={e=>changeFilter({fromDate:e.target.value})} className={control}/></label>
+        <label className="grid gap-1 text-xs text-muted">Deadline đến<input type="date" value={filters.toDate??''} onChange={e=>changeFilter({toDate:e.target.value})} className={control}/></label>
+        <select aria-label="Lọc cảnh báo" className={control} value={filters.alert??'ALL'} onChange={e=>changeFilter({alert:e.target.value})}><option value="ALL">Tất cả cảnh báo</option><option value="OVERDUE">Quá hạn thực hiện</option><option value="REVIEW_OVERDUE">Chờ duyệt sau deadline</option><option value="RISK">Có rủi ro vượt ước tính</option><option value="OVERRUN">Vượt ước tính</option></select>
+        <select aria-label="Sắp xếp nhiệm vụ" className={control} value={filters.sort??'DEADLINE'} onChange={e=>changeFilter({sort:e.target.value})}><option value="DEADLINE">Deadline</option><option value="PRIORITY">Ưu tiên</option><option value="CREATED">Ngày tạo mới nhất</option><option value="NAME">Tên A–Z</option></select>
+        <button type="button" className="rounded-xl border border-line px-3 py-2 text-sm" onClick={()=>setFilters({search:'',assignee:'ALL',status:'ALL',priority:'ALL',todayOnly:false,fromDate:'',toDate:'',alert:'ALL',sort:'DEADLINE'})}>Xóa tất cả bộ lọc</button>
+      </div>
+      {!!filters.fromDate && !!filters.toDate && filters.fromDate>filters.toDate && <p role="alert" className="text-sm text-danger">Ngày kết thúc bộ lọc không được trước ngày bắt đầu.</p>}
       <p className="text-xs text-muted">
         {view === 'kanban'
           ? filtered.filter((task) => task.status !== 'CANCELLED').length

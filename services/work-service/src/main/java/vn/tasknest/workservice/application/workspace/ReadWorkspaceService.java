@@ -33,16 +33,16 @@ public class ReadWorkspaceService {
             WHERE m.status='ACTIVE' ORDER BY m.project_id, m.joined_at, m.user_id
             """, (rs,n) -> new Member(rs.getLong("project_id"),rs.getString("user_id"),null,rs.getString("role")), user);
         List<Task> tasks = db.query("""
-            SELECT t.*, COALESCE((SELECT SUM(TIMESTAMPDIFF(MICROSECOND,e.started_at,COALESCE(e.ended_at,UTC_TIMESTAMP(6))))/1000000.0
-                    FROM time_entries e WHERE e.task_id=t.id AND (p.owner_user_id=? OR p.manager_user_id=? OR e.user_id=?)),0) spent_seconds
-            FROM tasks t JOIN projects p ON p.id=t.project_id
+            SELECT t.*, accepted.submitted_at accepted_submitted_at,accepted.deadline_on_snapshot accepted_deadline_on,CASE WHEN p.owner_user_id=? OR p.manager_user_id=? OR t.assignee_user_id=? THEN COALESCE((SELECT SUM(TIMESTAMPDIFF(MICROSECOND,e.started_at,COALESCE(e.ended_at,UTC_TIMESTAMP(6))))/1000000.0
+                    FROM time_entries e WHERE e.task_id=t.id AND (p.owner_user_id=? OR p.manager_user_id=? OR e.user_id=?)),0) ELSE NULL END spent_seconds
+            FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN task_submissions accepted ON accepted.id=t.accepted_submission_id
             JOIN project_memberships mine ON mine.project_id=t.project_id AND mine.user_id=? AND mine.status='ACTIVE'
             ORDER BY t.created_at DESC,t.id DESC
             """, (rs,n) -> new Task(rs.getLong("id"),rs.getLong("project_id"),rs.getString("name"),
                 rs.getString("description"),rs.getString("assignee_user_id"),rs.getString("priority"),rs.getString("status"),
                 rs.getDate("starts_on").toLocalDate(),rs.getDate("deadline_on").toLocalDate(),rs.getLong("estimated_seconds"),
                 rs.getBoolean("is_blocked"),rs.getString("blocked_reason"),(Double)rs.getObject("spent_seconds",Double.class),
-                rs.getLong("version"),instant(rs,"created_at")), user,user,user,user);
+                rs.getLong("version"),instant(rs,"created_at"),instant(rs,"completed_at"),instant(rs,"accepted_submitted_at"),rs.getDate("accepted_deadline_on")==null?null:rs.getDate("accepted_deadline_on").toLocalDate()), user,user,user,user,user,user,user);
         List<TimeEntry> times = db.query("""
             SELECT e.*, t.name task_title,p.name project_name FROM time_entries e
             JOIN tasks t ON t.id=e.task_id JOIN projects p ON p.id=e.project_id
