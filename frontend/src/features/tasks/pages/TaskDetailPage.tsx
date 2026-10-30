@@ -17,18 +17,13 @@ import {
 } from '../components/TaskStatusBadge';
 export function TaskDetailPage({ task }: { task: Task }) {
   const workspace = useWorkspace();
-<<<<<<< HEAD
   const project = useProjects().find(
     (project) => project.id === task.projectId,
   );
   const active = project?.status === 'ACTIVE';
   const archived = project?.status === 'ARCHIVED';
-=======
-  const project = useProjects().find(project=>project.id===task.projectId);
-  const active=project?.status==='ACTIVE';
   const [tab,setTab]=useState<'comments'|'history'>('comments');
   const [target,setTarget]=useState<TaskStatus>();
->>>>>>> origin/main
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -62,98 +57,6 @@ export function TaskDetailPage({ task }: { task: Task }) {
       setSaving(false);
     }
   };
-<<<<<<< HEAD
-  return (
-    <main className="space-y-5">
-      <a href={`/projects/${task.projectId}`} className="text-sm text-accent">
-        ← Về dự án
-      </a>
-      <header>
-        <p className="text-xs text-muted">{task.code}</p>
-        <h1 className="mt-2 text-3xl font-bold">{task.title}</h1>
-      </header>
-      {archived && (
-        <p
-          role="status"
-          className="rounded-xl border border-line bg-panel p-3.5 text-sm text-muted"
-        >
-          Dự án đã được lưu trữ. Nhiệm vụ đang ở chế độ chỉ xem; không thể bắt
-          đầu thực hiện hoặc ghi giờ.
-        </p>
-      )}
-      {error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger p-3 text-sm text-danger"
-        >
-          {error}
-        </p>
-      )}
-      <section className="space-y-5 rounded-2xl border border-line bg-surface p-6">
-        <div className="flex gap-3">
-          <TaskStatusBadge status={task.status} />
-          <TaskPriorityBadge priority={task.priority} />
-          {task.isBlocked && (
-            <span className="text-sm text-danger">
-              Đang bị chặn: {task.blockedReason}
-            </span>
-          )}
-        </div>
-        <p className="whitespace-pre-wrap text-sm text-muted">
-          {task.description || 'Chưa có mô tả.'}
-        </p>
-        <dl className="grid gap-4 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-muted">Người phụ trách</dt>
-            <dd>{task.assignee.name}</dd>
-          </div>
-          <div>
-            <dt className="text-muted">Lịch thực hiện</dt>
-            <dd>
-              {task.startDate} → {task.deadline}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted">Ước tính</dt>
-            <dd>{task.estimatedHours} giờ</dd>
-          </div>
-          <div>
-            <dt className="text-muted">Giờ làm được phép xem</dt>
-            <dd>
-              {task.spentHours === undefined
-                ? 'Không có quyền xem'
-                : `${task.spentHours.toFixed(2)} giờ`}
-            </dd>
-          </div>
-        </dl>
-        {active && task.assignee.isCurrentUser && task.status === 'TODO' && (
-          <button
-            disabled={saving}
-            onClick={() => {
-              void action('start');
-            }}
-            className="rounded-xl bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
-          >
-            Bắt đầu thực hiện
-          </button>
-        )}
-        {active &&
-          task.assignee.isCurrentUser &&
-          task.status === 'IN_PROGRESS' && (
-            <button
-              disabled={saving}
-              onClick={() => {
-                void action('timer');
-              }}
-              className="rounded-xl bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
-            >
-              Bắt đầu ghi giờ
-            </button>
-          )}
-      </section>
-    </main>
-  );
-=======
   const ratio=task.spentHours===undefined?0:task.spentHours/task.estimatedHours;
   const transitions=availableTransitions(task,workspace.userId,project?.role??'Member',!active);
   return <main className="mx-auto max-w-[1500px] space-y-5">
@@ -162,6 +65,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
       {([{key:'overview',label:'Tổng quan'},{key:'tasks',label:'Nhiệm vụ'},{key:'members',label:'Thành viên'},{key:'resources',label:'Tài liệu & Liên kết'},{key:'settings',label:'Cài đặt'}] as const).map(item=><a key={item.key} href={`/projects/${task.projectId}?tab=${item.key}`} aria-current={item.key==='tasks'?'page':undefined} className={`whitespace-nowrap border-b-2 pb-3 ${item.key==='tasks'?'border-accent font-semibold text-accent':'border-transparent hover:text-ink'}`}>{item.label}</a>)}
     </nav>
     <a href={`/projects/${task.projectId}?tab=tasks`} className="inline-block text-xs text-muted">← Quay lại danh sách nhiệm vụ</a>
+    {archived && <p role="status" className="rounded-xl border border-line bg-panel p-3.5 text-sm text-muted">Dự án đã được lưu trữ. Nhiệm vụ đang ở chế độ chỉ xem; không thể bắt đầu thực hiện hoặc ghi giờ.</p>}
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
       <div className="min-w-0 space-y-4">
         <Panel><div className="mb-3 flex items-center gap-3"><span className="text-xs text-muted">{task.code}</span><TaskStatusBadge status={task.status}/></div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{task.title}</h1><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted">{task.description||'Chưa có mô tả.'}</p>
@@ -182,5 +86,4 @@ export function TaskDetailPage({ task }: { task: Task }) {
       </aside>
     </div>{target&&<TaskTransitionModal task={task} target={target} onClose={()=>setTarget(undefined)}/>}
   </main>;
->>>>>>> origin/main
 }

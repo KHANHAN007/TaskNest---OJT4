@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import { countActionableInvitations } from '../features/projects';
-=======
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
->>>>>>> origin/main
 import { useCallback } from 'react';
 import {
   ForgotPasswordPage,
