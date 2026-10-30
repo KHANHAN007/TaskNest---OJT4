@@ -188,7 +188,7 @@ def verify_service_startup(service, port, password):
     command = [java, '-Xmx256m', '-jar', str(jar),
                '--spring.cloud.config.enabled=false', '--spring.cloud.config.import-check.enabled=false', '--eureka.client.enabled=false',
                '--spring.config.location=' + (ROOT / f'infra/config-repo/{service}-service.yml').as_uri(),
-               '--server.address=127.0.0.1', '--server.port=0',
+               '--server.address=127.0.0.1', '--server.port=0', '--tasknest.files.root='+str(Path(tempfile.gettempdir())/container/'files'),
                '--management.server.address=127.0.0.1', '--management.server.port=0',
                '--management.endpoint.health.group.readiness.include=readinessState,db',
                '--spring.rabbitmq.dynamic=false', '--management.health.rabbit.enabled=false']

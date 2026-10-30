@@ -77,7 +77,7 @@ export function ProjectCard({
           {/* Right Status Badge & Menu */}
           <div className="flex items-center gap-2">
             {isActive ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-400">
                 <span className="size-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                 Đang hoạt động
               </span>

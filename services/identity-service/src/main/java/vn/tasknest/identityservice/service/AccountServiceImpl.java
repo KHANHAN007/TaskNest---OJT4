@@ -111,7 +111,9 @@ public class AccountServiceImpl implements AccountService {
         if (!CredentialPolicy.validEmail(normalizedEmail)) {
             throw new ValidationException("Email không đúng định dạng");
         }
-        if (userRepository.existsByEmail(normalizedEmail)) {
+        var existing = userRepository.findByEmail(normalizedEmail).orElse(null);
+        if (existing != null) {
+            if (!existing.isEmailVerified()) throw new vn.tasknest.identityservice.exception.EmailNotVerifiedException();
             throw new DuplicateEmailException("Email đã tồn tại trong hệ thống");
         }
 

@@ -7,7 +7,9 @@ export function useProjectCollection(userId?: string) {
   useEffect(() => {
     if (userId) void loadProjects(userId);
     else clearProjects();
-    return clearProjects;
+    const sync=()=>{if(userId)void loadProjects(userId);};
+    window.addEventListener('tasknest:sync',sync);
+    return ()=>{window.removeEventListener('tasknest:sync',sync);clearProjects();};
   }, [userId]);
   return state.userId === userId ? state : { projects: EMPTY, status: 'idle' as const };
 }

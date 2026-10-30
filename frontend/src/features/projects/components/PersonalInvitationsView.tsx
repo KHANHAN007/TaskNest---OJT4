@@ -16,9 +16,9 @@ export interface PersonalInvitationsViewProps {
 
 export function PersonalInvitationsView({
   className = '',
-  defaultTab = 'sent_requests',
+  defaultTab = 'direct_invitations',
 }: PersonalInvitationsViewProps) {
-  const [activeTab, setActiveTab] = useState<PersonalInvitationTab>(defaultTab);
+  const [activeTab, setActiveTab] = useState<PersonalInvitationTab>(()=>new URLSearchParams(window.location.search).get('tab')==='requests'?'sent_requests':defaultTab);
   const workspace = useWorkspace();
   const sentRequests = workspace.data?.joinRequests ?? [];
   const directInvitations = workspace.data?.invitations ?? [];

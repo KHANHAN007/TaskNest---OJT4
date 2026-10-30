@@ -33,6 +33,9 @@ export interface Task {
   blockedReason?: string;
   version?: number;
   createdAt: string;
+  completedAt?: string;
+  acceptedSubmittedAt?: string;
+  acceptedDeadlineOn?: string;
   riskBadge?: string;
   riskType?: 'warning' | 'danger' | 'info';
   deadlineStatus?: string;

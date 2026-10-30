@@ -26,7 +26,8 @@ export function ProjectDetailRoute({
     error?: string;
     notFound?: boolean;
   }>({ key: '' });
-  const key = `${userId}/${projectId}/${attempt}`;
+  const key = `${userId}/${projectId}`;
+  useEffect(()=>{const sync=()=>setAttempt(value=>value+1);window.addEventListener('tasknest:sync',sync);return()=>window.removeEventListener('tasknest:sync',sync);},[]);
   const cached = useProjects().find((project) => project.id === projectId);
   useEffect(() => {
     if (!userId) return;
@@ -48,7 +49,7 @@ export function ProjectDetailRoute({
     return () => {
       active = false;
     };
-  }, [userId, projectId, key]);
+  }, [userId, projectId, key, attempt]);
   if (!/^[1-9][0-9]*$/.test(projectId) || (state.key === key && state.notFound))
     return <RouteNoticePage notFound />;
   if (state.key !== key || !state.project)

@@ -100,6 +100,9 @@ public class ProjectMembersService {
         permissions.requireWritable(project,actor);
         if(user.equals(access.project().getOwnerUserId())) throw conflict("Không thể thay đổi vai trò Owner.");
         activeMember(project,user);
+        String previous=access.project().getManagerUserId();
+        if(role.equals("Manager")&&user.equals(previous)||role.equals("Member")&&!user.equals(previous))return;
+        if(role.equals("Manager")&&previous!=null&&!previous.equals(user))audit(project,actor.userId(),"MEMBER_ROLE_CHANGED",previous);
         if(role.equals("Manager")) db.update("UPDATE projects SET manager_user_id=?,version=version+1,updated_at=? WHERE id=?",user,now(),project);
         else db.update("UPDATE projects SET manager_user_id=NULL,version=version+1,updated_at=? WHERE id=? AND manager_user_id=?",now(),project,user);
         audit(project,actor.userId(),"MEMBER_ROLE_CHANGED",user);
@@ -112,7 +115,7 @@ public class ProjectMembersService {
         var access=permissions.requireOwner(project,actor); permissions.requireWritable(project,actor);
         if(user.equals(access.project().getOwnerUserId())) throw conflict("Không thể xóa Owner.");
         activeMember(project,user);
-        if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM tasks WHERE project_id=? AND assignee_user_id=? AND status NOT IN ('DONE','CANCELLED'))",Boolean.class,project,user))) throw conflict("Cần phân công lại hoặc xử lý xong nhiệm vụ của thành viên trước khi xóa.");
+        if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM tasks WHERE project_id=? AND assignee_user_id=? AND status NOT IN ('DONE','CANCELLED'))",Boolean.class,project,user))) throw conflict("Không thể xóa thành viên vì còn "+db.queryForObject("SELECT COUNT(*) FROM tasks WHERE project_id=? AND assignee_user_id=? AND status NOT IN ('DONE','CANCELLED')",Long.class,project,user)+" nhiệm vụ đang phụ trách. Cần phân công lại hoặc xử lý xong.");
         db.update("UPDATE projects SET manager_user_id=NULL,version=version+1,updated_at=? WHERE id=? AND manager_user_id=?",now(),project,user);
         db.update("UPDATE project_memberships SET status='REMOVED',removed_at=?,removed_by=? WHERE project_id=? AND user_id=?",now(),actor.userId(),project,user);
         audit(project,actor.userId(),"MEMBER_REMOVED",user);

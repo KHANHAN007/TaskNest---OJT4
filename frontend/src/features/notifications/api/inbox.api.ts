@@ -2,6 +2,7 @@ import { authenticatedAccessToken } from '../../auth';
 import { requestJson } from '../../../shared/api/client';
 export type NotificationItem = {
   id: number;
+  eventType?: string;
   projectId: number | null;
   taskId: number | null;
   title: string;
@@ -16,9 +17,9 @@ export type Inbox = {
   page: number;
   size: number;
 };
-export async function getInbox(userId: string, page: number) {
+export async function getInbox(userId: string, page: number, size=20) {
   const accessToken = await authenticatedAccessToken(userId);
-  return requestJson<Inbox>(`/api/notifications/inbox?page=${page}&size=20`, {
+  return requestJson<Inbox>(`/api/notifications/inbox?page=${page}&size=${size}`, {
     accessToken,
   });
 }

@@ -22,7 +22,7 @@ export function AppLayout({
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   return (
-    <div className="flex min-h-screen bg-canvas text-ink">
+    <div className="app-shell flex min-h-screen bg-canvas text-ink">
       <SideBar
         open={sidebarOpen}
         onClose={closeSidebar}
@@ -41,7 +41,7 @@ export function AppLayout({
           onMenuClick={() => setSidebarOpen(true)}
         />
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
+          <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </main>
       </div>
     </div>

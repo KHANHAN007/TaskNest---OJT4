@@ -17,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** At-least-once relay: durable claim, publisher confirm, consumer deduplication by eventId. */
 @Component
+@ConditionalOnProperty(name="tasknest.events.publish-enabled",havingValue="true",matchIfMissing=true)
 
 public class ProjectInvitationPublisher {
     private final JdbcTemplate jdbc;
@@ -29,12 +30,12 @@ public class ProjectInvitationPublisher {
         this.jdbc = jdbc; this.tx = tx; this.rabbit = rabbit;
     }
 
-    @Scheduled(fixedDelayString = "${tasknest.mail.poll-ms:2000}")
+    @Scheduled(fixedDelayString = "${tasknest.mail.poll-ms:250}")
     public void dispatch() {
         for (int i = 0; i < 10; i++) {
             Map<String, Object> event = tx.execute(status -> {
                 var rows = jdbc.queryForList("""
-                    SELECT * FROM outbox_events WHERE event_type='work.project-invitation.created'
+                    SELECT * FROM outbox_events WHERE event_type IN ('work.project-invitation.created','work.notification.created')
                     AND ((status='PENDING' AND available_at<=UTC_TIMESTAMP(6))
                       OR (status='PROCESSING' AND locked_until<UTC_TIMESTAMP(6)))
                     ORDER BY occurred_at LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -57,7 +58,7 @@ public class ProjectInvitationPublisher {
                 props.setContentType("application/json"); props.setMessageId(id);
                 props.setDeliveryMode(org.springframework.amqp.core.MessageDeliveryMode.PERSISTENT);
                 var correlation = new CorrelationData(id);
-                rabbit.send("tasknest.events", "work.project-invitation.created", new Message(body, props), correlation);
+                rabbit.send("tasknest.events", event.get("event_type").toString(), new Message(body, props), correlation);
                 var confirm = correlation.getFuture().get(10, TimeUnit.SECONDS);
                 if (!confirm.isAck() || correlation.getReturned() != null) throw new IllegalStateException("Not routed");
                 jdbc.update("""

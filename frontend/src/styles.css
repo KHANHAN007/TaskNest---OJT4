@@ -6,7 +6,7 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   color-scheme: light;
-  --canvas: #f7f8fc;
+  --canvas: #f5f6fb;
   --surface: #ffffff;
   --field: #ffffff;
   --panel: #eef0fa;
@@ -25,6 +25,7 @@
   --warning-soft: #fef3c7;
   --review: #7c3aed;
   --review-soft: #f1ebff;
+  --panel-shadow: 0 8px 28px rgb(15 23 42 / 0.035);
   --auth-card-shadow: 0 18px 48px rgb(31 41 61 / 0.09), 0 0 64px rgb(81 79 196 / 0.06);
   --auth-action-shadow: 0 6px 18px rgb(81 79 196 / 0.18);
 }
@@ -32,11 +33,11 @@
 :root.dark,
 .dark {
   color-scheme: dark;
-  --canvas: #0b0f19;
-  --surface: #151a25;
-  --field: #1c2333;
-  --panel: #151a25;
-  --line: #394258;
+  --canvas: #151923;
+  --surface: #202838;
+  --field: #202838;
+  --panel: #252e40;
+  --line: #354055;
   --ink: #e7eaf5;
   --muted: #aab5ca;
   --accent: #a3adff;
@@ -57,6 +58,7 @@
 
 /* Use semantic utilities in components; the theme changes their values here. */
 @theme inline {
+  --shadow-panel: var(--panel-shadow);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-field: var(--field);
@@ -98,4 +100,18 @@ button, select, a {
 
 button {
   cursor: pointer;
+}
+/* Shared application rhythm; auth keeps its dedicated centered layout. */
+@layer components {
+  .app-shell { font-size: 14px; line-height: 1.6; }
+  .app-shell :where(h1,h2,h3) { letter-spacing: -.025em; }
+  .app-shell :where(table) { border-collapse: collapse; }
+  .app-shell :where(th) { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .025em; }
+  .app-shell :where(td,th) { padding-top: 14px; padding-bottom: 14px; }
+  .app-shell :where(tbody tr) { transition: background-color 150ms; }
+  .app-shell :where(tbody tr:hover) { background: color-mix(in srgb,var(--panel) 60%,transparent); }
+  .app-shell :where(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea) { border-radius: 8px; }
+  .app-shell :where(input,select,textarea):focus-visible { outline: 2px solid color-mix(in srgb,var(--accent) 50%,transparent); outline-offset: 2px; }
+  .app-shell :where(section.rounded-2xl) { border-radius: 12px; box-shadow: var(--panel-shadow); }
+  .app-shell :where(button):disabled { cursor: not-allowed; }
 }

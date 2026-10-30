@@ -16,6 +16,8 @@ export interface MyProjectItem {
   status: ProjectStatus;
   updatedAt: string;
   updatedAtMs: number;
+  createdAtMs?: number;
+  hasAvatar?: boolean;
   version?: number;
   imageUrl?: string;
   iconBgClass: string;

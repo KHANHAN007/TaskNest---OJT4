@@ -31,7 +31,8 @@ export function forgetSession() {
 export const getAccessToken = () => accessToken;
 
 export const registerAccount: RegisterHandler = async (values) => {
-  await requestJson('/api/identity/auth/register', { method: 'POST', body: values });
+  try { await requestJson('/api/identity/auth/register', { method: 'POST', body: values }); }
+  catch (error) { if (!(error instanceof ApiError) || error.code !== 'EMAIL_NOT_VERIFIED') throw error; }
   return { kind: 'registered', emailDelivery: 'QUEUED' };
 };
 export async function login(email: string, password: string) {
