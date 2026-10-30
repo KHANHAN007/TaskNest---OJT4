@@ -71,7 +71,7 @@ export function Modal({
             onClose();
         }
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:p-7`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:p-7 dark:border-[#22293d] dark:bg-[#121624]`}
     >
       {open && (
         <>
@@ -79,12 +79,12 @@ export function Modal({
             <div>
               <h2
                 id={`${id}-title`}
-                className="text-xl font-bold tracking-tight"
+                className="text-xl font-bold tracking-tight text-ink"
               >
                 {title}
               </h2>
               {description && (
-                <p id={`${id}-description`} className="mt-1 text-sm text-muted">
+                <p id={`${id}-description`} className="mt-1 text-xs text-muted">
                   {description}
                 </p>
               )}
@@ -93,10 +93,10 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Đóng cửa sổ"
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-line/60 text-muted transition hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent dark:border-[#2b354f] dark:bg-[#181f32] dark:text-slate-400 dark:hover:text-white"
             >
               <svg
-                className="size-5"
+                className="size-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
