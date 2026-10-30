@@ -10,14 +10,22 @@ import {
 } from '../components/TaskStatusBadge';
 export function TaskDetailPage({ task }: { task: Task }) {
   const workspace = useWorkspace();
-  const active =
-    useProjects().find((project) => project.id === task.projectId)?.status ===
-    'ACTIVE';
+  const project = useProjects().find(
+    (project) => project.id === task.projectId,
+  );
+  const active = project?.status === 'ACTIVE';
+  const archived = project?.status === 'ARCHIVED';
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const action = async (kind: 'start' | 'timer') => {
     if (!workspace.userId || busy.current) return;
+    if (!active) {
+      setError(
+        'Dự án đã lưu trữ chỉ được xem lại; không thể bắt đầu thực hiện hoặc ghi giờ.',
+      );
+      return;
+    }
     busy.current = true;
     setSaving(true);
     setError(undefined);
@@ -49,6 +57,15 @@ export function TaskDetailPage({ task }: { task: Task }) {
         <p className="text-xs text-muted">{task.code}</p>
         <h1 className="mt-2 text-3xl font-bold">{task.title}</h1>
       </header>
+      {archived && (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-panel p-3.5 text-sm text-muted"
+        >
+          Dự án đã được lưu trữ. Nhiệm vụ đang ở chế độ chỉ xem; không thể bắt
+          đầu thực hiện hoặc ghi giờ.
+        </p>
+      )}
       {error && (
         <p
           role="alert"

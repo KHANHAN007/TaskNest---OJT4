@@ -1,6 +1,7 @@
 import { createTask } from '../../api/task.api';
 import { useRef, useState } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
+import { useProjects } from '../../../projects';
 import { useWorkspace } from '../../../workspace';
 import type { CreateTaskInput } from '../../model/task.types';
 import { TaskForm } from '../TaskForm';
@@ -19,15 +20,21 @@ export function CreateTaskModal({
   onCreated,
 }: CreateTaskModalProps) {
   const workspace = useWorkspace();
+  const projects = useProjects();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const busy = useRef(false);
+  const project = projects.find((item) => item.id === projectId);
   const members =
     workspace.data?.members.filter(
       (member) => member.projectId === projectId,
     ) ?? [];
   const submit = async (input: CreateTaskInput) => {
     if (!workspace.userId || busy.current) return;
+    if (project?.status === 'ARCHIVED') {
+      setError('Dự án đã lưu trữ chỉ được xem lại. Không thể tạo nhiệm vụ mới.');
+      return;
+    }
     busy.current = true;
     setSaving(true);
     setError(undefined);

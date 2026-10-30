@@ -39,11 +39,17 @@ public class Project {
         return p;
     }
     public void updateDetails(String name, String description, LocalDate start, LocalDate end, Instant now) {
+        if (this.status == ProjectStatus.ARCHIVED) {
+            throw new IllegalStateException("Dự án đã lưu trữ chỉ được xem lại.");
+        }
         this.name = name;
         this.description = description;
         this.startsOn = start;
         this.endsOn = end;
         this.updatedAt = now;
+    }
+    public boolean isArchived() {
+        return this.status == ProjectStatus.ARCHIVED;
     }
     public void archive(String actorId, Instant now) {
         this.status = ProjectStatus.ARCHIVED;

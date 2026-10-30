@@ -41,6 +41,10 @@ export function PersonalInvitationsView({
         ? sentRequests.find((item) => item.id === id)
         : directInvitations.find((item) => item.id === id);
     if (!item) return;
+    if (item.projectArchived) {
+      setError('Dự án đã lưu trữ chỉ được xem lại.');
+      return;
+    }
     busy.current = true;
     setError(undefined);
     try {

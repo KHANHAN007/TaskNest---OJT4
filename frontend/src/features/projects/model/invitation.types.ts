@@ -21,6 +21,7 @@ export interface JoinRequest {
   sentAt: string;
   message: string;
   status: JoinRequestStatus;
+  projectArchived?: boolean;
 }
 
 export interface DirectInvitation {
@@ -35,6 +36,7 @@ export interface DirectInvitation {
   role: 'Owner' | 'Manager' | 'Member' | 'Viewer';
   message: string;
   status: InvitationStatus;
+  projectArchived?: boolean;
 }
 
 export type PersonalInvitationTab = 'direct_invitations' | 'sent_requests';

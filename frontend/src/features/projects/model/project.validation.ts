@@ -8,14 +8,25 @@ export function normalizeProjectName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
 }
 
+export function isProjectReadOnly(
+  project: Pick<MyProjectItem, 'status'> | null | undefined,
+): boolean {
+  if (!project) return false;
+  return project.status === 'ARCHIVED';
+}
+
+export function getProjectReadOnlyReason(
+  project: Pick<MyProjectItem, 'status'> | null | undefined,
+): string | undefined {
+  if (!isProjectReadOnly(project)) return undefined;
+  return 'Dự án đã lưu trữ chỉ được xem lại; không thể chỉnh sửa dữ liệu, tạo hoặc chuyển trạng thái nhiệm vụ, ghi giờ hay thay đổi thành viên.';
+}
+
 export function canEditProject(
   project: Pick<MyProjectItem, 'role' | 'status'> | null | undefined,
 ): boolean {
-  if (!project) return false;
-  return (
-    project.status === 'ACTIVE' &&
-    (project.role === 'Owner' || project.role === 'Manager')
-  );
+  if (!project || isProjectReadOnly(project)) return false;
+  return project.role === 'Owner' || project.role === 'Manager';
 }
 
 export function canArchiveOrReopenProject(

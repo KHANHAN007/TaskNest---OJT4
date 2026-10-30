@@ -8,7 +8,8 @@ interface SentRequestItemProps {
 }
 
 export function SentRequestItem({ request, onCancelRequest }: SentRequestItemProps) {
-  const canCancel = request.status === 'PENDING';
+  const isProjectArchived = Boolean(request.projectArchived);
+  const canCancel = request.status === 'PENDING' && !isProjectArchived;
 
   return (
     <div className="group flex flex-col gap-4 p-4 transition-colors hover:bg-surface/50 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -48,6 +49,10 @@ export function SentRequestItem({ request, onCancelRequest }: SentRequestItemPro
           >
             Hủy yêu cầu
           </button>
+        ) : request.status === 'PENDING' && isProjectArchived ? (
+          <span className="rounded-full border border-line bg-panel px-2.5 py-0.5 text-[11px] font-medium text-muted">
+            Dự án đã lưu trữ (Chỉ xem)
+          </span>
         ) : (
           <div className="w-16" aria-hidden="true" />
         )}

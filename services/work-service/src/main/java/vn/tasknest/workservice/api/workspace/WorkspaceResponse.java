@@ -10,6 +10,17 @@ public record WorkspaceResponse(List<Member> members, List<Task> tasks, List<Tim
     public record TimeEntry(Long id, Long projectId, Long taskId, String taskTitle, String projectName,
         Instant startedAt, Instant endedAt, String source, long version) {}
     public record Invitation(Long id, Long projectId, String projectName, String inviterId,
-        String inviterName, String inviterRole, String status, Instant createdAt, Instant expiresAt) {}
-    public record JoinRequest(Long id, Long projectId, String projectName, String reason, String status, Instant createdAt) {}
+        String inviterName, String inviterRole, String status, Instant createdAt, Instant expiresAt,
+        boolean projectArchived) {
+        public Invitation(Long id, Long projectId, String projectName, String inviterId,
+                String inviterName, String inviterRole, String status, Instant createdAt, Instant expiresAt) {
+            this(id, projectId, projectName, inviterId, inviterName, inviterRole, status, createdAt, expiresAt, false);
+        }
+    }
+    public record JoinRequest(Long id, Long projectId, String projectName, String reason, String status,
+        Instant createdAt, boolean projectArchived) {
+        public JoinRequest(Long id, Long projectId, String projectName, String reason, String status, Instant createdAt) {
+            this(id, projectId, projectName, reason, status, createdAt, false);
+        }
+    }
 }

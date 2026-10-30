@@ -14,6 +14,7 @@ export function DirectInvitationItem({
   onDecline,
 }: DirectInvitationItemProps) {
   const isPending = invitation.status === 'PENDING';
+  const isProjectArchived = Boolean(invitation.projectArchived);
 
   return (
     <div className="group flex flex-col gap-4 p-4 transition-colors hover:bg-surface/50 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -48,7 +49,7 @@ export function DirectInvitationItem({
 
       {/* Right: Actions or Status */}
       <div className="flex items-center justify-between gap-2.5 self-end sm:self-center sm:justify-end">
-        {isPending ? (
+        {isPending && !isProjectArchived ? (
           <>
             <button
               type="button"
@@ -66,7 +67,14 @@ export function DirectInvitationItem({
             </button>
           </>
         ) : (
-          <StatusBadge status={invitation.status} />
+          <div className="flex items-center gap-2">
+            <StatusBadge status={invitation.status} />
+            {isPending && isProjectArchived && (
+              <span className="rounded-full border border-line bg-panel px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                Dự án đã lưu trữ (Chỉ xem)
+              </span>
+            )}
+          </div>
         )}
       </div>
     </div>
