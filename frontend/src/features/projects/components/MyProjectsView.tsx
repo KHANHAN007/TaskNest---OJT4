@@ -53,7 +53,7 @@ export function MyProjectsView({
   );
   const [roleFilter, setRoleFilter] = useState<'ALL' | ProjectRole>('ALL');
   const [sortOrder, setSortOrder] = useState<
-    'updated_recent' | 'progress_desc' | 'name_asc' | 'name_desc'
+    'updated_recent' | 'created_recent' | 'progress_desc' | 'name_asc' | 'name_desc'
   >('updated_recent');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<MyProjectItem | null>(
@@ -103,6 +103,7 @@ export function MyProjectsView({
         return matchesSearch && matchesStatus && matchesRole;
       })
       .sort((a, b) => {
+        if (sortOrder === 'created_recent') return (b.createdAtMs??0)-(a.createdAtMs??0);
         if (sortOrder === 'progress_desc') return b.progress - a.progress;
         if (sortOrder === 'name_asc') return a.name.localeCompare(b.name, 'vi');
         if (sortOrder === 'name_desc')
@@ -355,6 +356,7 @@ export function MyProjectsView({
                   setSortOrder(
                     e.target.value as
                       | 'updated_recent'
+                      | 'created_recent'
                       | 'progress_desc'
                       | 'name_asc'
                       | 'name_desc',
@@ -363,6 +365,7 @@ export function MyProjectsView({
                 className="bg-transparent font-medium text-ink cursor-pointer focus:outline-hidden"
               >
                 <option value="updated_recent">Cập nhật gần nhất</option>
+                <option value="created_recent">Tạo gần nhất</option>
                 <option value="progress_desc">Tiến độ cao nhất</option>
                 <option value="name_asc">Tên A-Z</option>
                 <option value="name_desc">Tên Z-A</option>

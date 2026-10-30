@@ -34,7 +34,7 @@ public class VerificationOutboxPublisher {
         for (int i = 0; i < 10; i++) {
             Map<String, Object> event = tx.execute(status -> {
                 var rows = jdbc.queryForList("""
-                    SELECT * FROM outbox_events WHERE event_type='identity.email-verification.requested'
+                    SELECT * FROM outbox_events WHERE event_type IN ('identity.email-verification.requested','identity.password-reset.requested')
                     AND ((status='PENDING' AND available_at<=UTC_TIMESTAMP(6))
                       OR (status='PROCESSING' AND locked_until<UTC_TIMESTAMP(6)))
                     ORDER BY occurred_at LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -59,7 +59,7 @@ public class VerificationOutboxPublisher {
                 props.setContentType("application/json"); props.setMessageId(id);
                 props.setDeliveryMode(org.springframework.amqp.core.MessageDeliveryMode.PERSISTENT);
                 var correlation = new CorrelationData(id);
-                rabbit.send("tasknest.events", "identity.email-verification.requested", new Message(body, props), correlation);
+                rabbit.send("tasknest.events", event.get("event_type").toString(), new Message(body, props), correlation);
                 var confirm = correlation.getFuture().get(10, TimeUnit.SECONDS);
                 if (!confirm.isAck() || correlation.getReturned() != null) throw new IllegalStateException("Not routed");
                 jdbc.update("""

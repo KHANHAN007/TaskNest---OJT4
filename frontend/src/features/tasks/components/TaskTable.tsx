@@ -19,6 +19,7 @@ export function TaskTable({
   renderActions,
 }: TaskTableProps) {
   const [page, setPage] = useState(0);
+  const [size,setSize] = useState(20);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>(initialStatus);
 
@@ -37,7 +38,7 @@ export function TaskTable({
 
   const safePage = Math.min(
     page,
-    Math.max(0, Math.ceil(filteredTasks.length / 20) - 1),
+    Math.max(0, Math.ceil(filteredTasks.length / size) - 1),
   );
   return (
     <div className="space-y-4">
@@ -137,7 +138,7 @@ export function TaskTable({
             <tbody className="divide-y divide-line/70">
               {filteredTasks.length > 0 ? (
                 filteredTasks
-                  .slice(safePage * 20, safePage * 20 + 20)
+                  .slice(safePage * size, safePage * size + size)
                   .map((task) => (
                     <tr
                       key={task.id}
@@ -218,7 +219,9 @@ export function TaskTable({
             </tbody>
           </table>
         </div>
+        <label className="px-4 text-xs text-muted">Số kết quả mỗi trang <select value={size} onChange={e=>{setSize(Number(e.target.value));setPage(0);}} className="rounded border border-line bg-field p-1">{[10,20,50].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
         <Pagination
+          size={size}
           page={safePage}
           total={filteredTasks.length}
           onChange={setPage}

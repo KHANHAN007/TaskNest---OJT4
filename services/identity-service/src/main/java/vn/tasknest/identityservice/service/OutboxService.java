@@ -39,6 +39,15 @@ public class OutboxService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void enqueueEmailVerification(User user, String rawToken, Instant expiresAt) {
+        enqueue(user, rawToken, expiresAt, "EMAIL_VERIFICATION", EVENT_EMAIL_VERIFICATION_REQUESTED);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enqueuePasswordReset(User user, String rawToken, Instant expiresAt) {
+        enqueue(user, rawToken, expiresAt, "PASSWORD_RESET", "identity.password-reset.requested");
+    }
+
+    private void enqueue(User user, String rawToken, Instant expiresAt, String purpose, String type) {
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
 
         // Email chỉ chứa ký tự an toàn do regex đăng ký bảo đảm; token là base64url nên không cần escape.
@@ -49,10 +58,10 @@ public class OutboxService {
         event.setAggregateType(AGGREGATE_USER);
         event.setAggregateId(String.valueOf(user.getId()));
         event.setAggregateVersion(user.getVersion() == null ? 0L : user.getVersion());
-        event.setEventType(EVENT_EMAIL_VERIFICATION_REQUESTED);
+        event.setEventType(type);
         event.setSchemaVersion(2);
         event.setOccurredAt(now);
-        event.setPayload("{\"userId\":\"" + user.getId() + "\",\"purpose\":\"EMAIL_VERIFICATION\",\"expiresAt\":\""
+        event.setPayload("{\"userId\":\"" + user.getId() + "\",\"purpose\":\"" + purpose + "\",\"expiresAt\":\""
             + expiresAt + "\"}");
         event.setSensitivePayload(cipher.encrypt(sensitive.getBytes(StandardCharsets.UTF_8)));
         event.setEncryptionKeyId(cipher.keyId());

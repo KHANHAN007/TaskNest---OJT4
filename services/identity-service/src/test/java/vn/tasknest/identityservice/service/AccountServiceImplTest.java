@@ -72,7 +72,7 @@ class AccountServiceImplTest {
         request.setPassword("password123");
         request.setConfirmPassword("password123");
 
-        when(userRepository.existsByEmail("test@example.com")).thenReturn(false);
+        when(userRepository.findByEmail("test@example.com")).thenReturn(java.util.Optional.empty());
         when(passwordEncoder.encode("password123")).thenReturn("hashedPassword");
 
         User savedUser = new User("Nguyen Van A", "test@example.com", "hashedPassword");
@@ -129,7 +129,9 @@ class AccountServiceImplTest {
         req.setPassword("12345678");
         req.setConfirmPassword("12345678");
 
-        when(userRepository.existsByEmail("dup@example.com")).thenReturn(true);
+        User verified = new User("Existing", "dup@example.com", "hash");
+        verified.setEmailVerified(true);
+        when(userRepository.findByEmail("dup@example.com")).thenReturn(java.util.Optional.of(verified));
         assertThrows(DuplicateEmailException.class, () -> accountService.register(req));
     }
 
@@ -141,7 +143,7 @@ class AccountServiceImplTest {
         req.setPassword("12345678");
         req.setConfirmPassword("12345678");
 
-        when(userRepository.existsByEmail("dup@example.com")).thenReturn(false);
+        when(userRepository.findByEmail("dup@example.com")).thenReturn(java.util.Optional.empty());
         when(passwordEncoder.encode("12345678")).thenReturn("hashed");
         when(userRepository.saveAndFlush(any(User.class)))
             .thenThrow(new DataIntegrityViolationException("Duplicate", new java.sql.SQLException("Duplicate entry for key uq_users_email", "23000", 1062)));

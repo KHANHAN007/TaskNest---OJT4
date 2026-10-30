@@ -14,7 +14,7 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain security(HttpSecurity http, IdentitySessionVerifier verifier, ObjectMapper mapper) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/work/status", "/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/ws/work", "/api/work/status", "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/work/projects", "/api/work/projects/**").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

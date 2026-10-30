@@ -48,7 +48,7 @@ public class WorkspaceWriteService {
             return statement;
         },key);
         Long id=Objects.requireNonNull(key.getKey()).longValue();
-        audit(projectId,id,actor.userId(),"TASK_CREATED",null,"TODO");
+        db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,after_data) VALUES(?,?,?,'TASK_CREATED','TASK',?,JSON_OBJECT('assigneeId',?))",projectId,id,actor.userId(),String.valueOf(id),input.assigneeId());
         return id;
     }
     private Map<String,Object> task(WorkActor actor, Long projectId, Long taskId) {
@@ -100,6 +100,7 @@ public class WorkspaceWriteService {
             db.update("UPDATE project_join_requests SET status='CLOSED',resolved_at=?,resolved_by=?,close_reason='JOINED_BY_DIRECT_INVITATION' WHERE project_id=? AND user_id=? AND status='PENDING'",now(),actor.userId(),projectId,actor.userId());
         }
         db.update("UPDATE project_invitations SET status=?,resolved_at=?,resolved_by=? WHERE id=?",accept?"ACCEPTED":"REJECTED",now(),actor.userId(),id);
+        db.update("INSERT INTO activity_logs(project_id,actor_user_id,action,entity_type,entity_id,after_data) VALUES(?,?,?,'INVITATION',?,JSON_OBJECT('invitedBy',?))",projectId,actor.userId(),accept?"INVITATION_ACCEPTED":"INVITATION_REJECTED",String.valueOf(id),invitation.get("invited_by"));
     }
     @Transactional public void cancelRequest(WorkActor actor, Long projectId, Long id) {
         permissions.requireVerified(actor);
@@ -131,6 +132,8 @@ public class WorkspaceWriteService {
         if(!rejected.isEmpty() && instant(rejected.getFirst().get("resolved_at")).plus(Duration.ofHours(24)).isAfter(clock.instant())) throw conflict("Cần chờ đủ 24 giờ sau khi bị từ chối trước khi gửi lại.");
         Long linkId=db.queryForObject("SELECT id FROM project_invitation_links WHERE public_code=? AND status='ACTIVE'",Long.class,code);
         db.update("INSERT INTO project_join_requests(project_id,user_id,invitation_link_id,reason,status,created_at) VALUES(?,?,?,?,'PENDING',?)",info.projectId(),actor.userId(),linkId,reason,now());
+        Long requestId=db.queryForObject("SELECT id FROM project_join_requests WHERE project_id=? AND user_id=? AND status='PENDING'",Long.class,info.projectId(),actor.userId());
+        db.update("INSERT INTO activity_logs(project_id,actor_user_id,action,entity_type,entity_id) VALUES(?,?,'JOIN_REQUEST_CREATED','JOIN_REQUEST',?)",info.projectId(),actor.userId(),String.valueOf(requestId));
         return info.projectId();
     }
 

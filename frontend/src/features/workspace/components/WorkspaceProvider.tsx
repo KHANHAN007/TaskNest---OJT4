@@ -47,6 +47,7 @@ export function WorkspaceProvider({
       void refresh();
     };
     window.addEventListener('focus', onFocus);
+    window.addEventListener('tasknest:sync', onFocus);
     const interval = window.setInterval(() => {
       if (!document.hidden) void refresh();
     }, 30000);
@@ -58,6 +59,7 @@ export function WorkspaceProvider({
       cancelPending();
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('tasknest:sync', onFocus);
     };
   }, [refresh, userId]);
   const current = state.userId === userId ? state : {};

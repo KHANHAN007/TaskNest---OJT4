@@ -117,6 +117,16 @@ class ProjectControllerTest {
             .andExpect(status().isBadRequest());
         verifyNoInteractions(updating);
     }
+    @Test void rejectsUpdateWhenProjectIsArchived() throws Exception {
+        String validBody = "{\"name\":\"TaskNest Portal\",\"description\":\"Mô tả dự án cập nhật hợp lệ\",\"startsOn\":\"2026-10-19\",\"endsOn\":\"2026-11-20\",\"version\":1}";
+        when(updating.update(any(), eq(7L), any())).thenThrow(new WorkException(
+            org.springframework.http.HttpStatus.CONFLICT, "PROJECT_ARCHIVED", "Dự án đã lưu trữ chỉ được xem lại."));
+        mvc.perform(put("/api/work/projects/7").header("Authorization","Bearer test-token")
+            .contentType("application/json").content(validBody))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PROJECT_ARCHIVED"))
+            .andExpect(jsonPath("$.message").value("Dự án đã lưu trữ chỉ được xem lại."));
+    }
 
     @Test void readsCompleteProjectIndexThroughDedicatedService() throws Exception {
         when(reading.list(new WorkActor(USER,true))).thenReturn(List.of());

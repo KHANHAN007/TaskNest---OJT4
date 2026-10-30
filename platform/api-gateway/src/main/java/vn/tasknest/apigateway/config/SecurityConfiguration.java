@@ -23,9 +23,12 @@ public class SecurityConfiguration {
                 .pathMatchers(
                         "/actuator/health",
                         "/actuator/health/**",
+                        "/ws/work",
                         "/api/status",
                         "/api/identity/status",
                         "/api/identity/register",
+                        "/api/identity/auth/forgot-password", "/api/identity/auth/reset-password",
+                        "/api/identity/auth/change-password", "/api/identity/auth/sessions", "/api/identity/auth/sessions/*/revoke", "/api/identity/auth/logout-all",
                         "/api/identity/auth/register",
                         "/api/identity/login",
                         "/api/identity/auth/login",

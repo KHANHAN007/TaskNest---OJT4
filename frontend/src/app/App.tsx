@@ -1,6 +1,9 @@
+import { countActionableInvitations } from '../features/projects';
+import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
 import { useCallback } from 'react';
 import {
   ForgotPasswordPage,
+  ResetPasswordPage,
   LoginPage,
   RegisterPage,
   WelcomePage,
@@ -94,6 +97,7 @@ export default function App() {
         }}
       />
     );
+  if (route.kind === 'reset-password') return <ResetPasswordPage />;
   if (route.kind === 'forgot-password') return <ForgotPasswordPage />;
   return (
     <ProtectedRoute pathname={pathname}>
@@ -156,8 +160,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
   const shell = {
     unreadCount: inbox.data?.unreadCount,
     hasPendingInvitations:
-      workspace.data?.invitations.some((item) => item.status === 'PENDING') ??
-      false,
+      countActionableInvitations(workspace.data?.invitations ?? []) > 0,
     recentProjects: projects
       .filter((project) => project.status === 'ACTIVE')
       .slice(0, 5)
@@ -317,6 +320,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
           </button>
         </p>
       )}
+      <RealtimeBridge userId={sessionUser?.id} />
       {content}
     </AppLayout>
   );
