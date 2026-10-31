@@ -17,6 +17,12 @@ describe('route resolution', () => {
   it('resolves the protected profile page', () => {
     expect(resolveRoute('/profile')).toEqual({ kind: 'profile' });
   });
+  it('resolves and protects the review queue, retaining the personal review filter', () => {
+    expect(resolveRoute('/tasks-needing-review')).toEqual({ kind: 'placeholder', title: 'Nhiệm vụ cần duyệt' });
+    expect(requiresSession('/tasks-needing-review')).toBe(true);
+    expect(safeReturnTo('/tasks-needing-review')).toBe('/tasks-needing-review');
+    expect(safeReturnTo('/my-tasks?status=awaiting_review')).toBe('/my-tasks?status=awaiting_review');
+  });
   it('resolves unfinished menu and detail URLs explicitly', () => {
     for (const path of [
       '/my-tasks',

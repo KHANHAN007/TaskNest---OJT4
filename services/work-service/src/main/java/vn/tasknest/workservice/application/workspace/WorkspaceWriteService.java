@@ -61,6 +61,7 @@ public class WorkspaceWriteService {
         var task=task(actor,projectId,taskId);
         if(!actor.userId().equals(task.get("assignee_user_id"))) throw forbidden();
         if(!"IN_PROGRESS".equals(task.get("status"))) throw conflict("Chỉ ghi giờ khi nhiệm vụ đang thực hiện.");
+        if(Boolean.TRUE.equals(task.get("is_blocked")) || (task.get("is_blocked") instanceof Number flag && flag.intValue()!=0)) throw conflict("Nhiệm vụ đang bị chặn. Hãy gỡ cờ bị chặn trước khi ghi giờ.");
         db.update("INSERT INTO time_entry_locks(user_id) VALUES(?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)",actor.userId());
         db.queryForList("SELECT user_id FROM time_entry_locks WHERE user_id=? FOR UPDATE",actor.userId());
         if(!db.queryForList("SELECT id FROM time_entries WHERE user_id=? AND ended_at IS NULL",actor.userId()).isEmpty()) throw conflict("Bạn đang có phiên ghi giờ khác. Hãy dừng phiên đó trước.");

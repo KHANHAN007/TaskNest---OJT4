@@ -11,7 +11,7 @@ export function ProfileForm({ user }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const bioId = useId();
   const initials = form.values.fullName.trim().split(/\s+/).map((part) => part[0]).slice(-2).join('').toUpperCase() || 'T';
-  return <form onSubmit={(event) => { event.preventDefault(); void form.save(); }} className="rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:p-7" noValidate>
+  return <form onSubmit={(event) => { event.preventDefault(); void form.save(); }} className="panel profile-form" noValidate>
     <fieldset disabled={form.saving} className="min-w-0">
     <legend className="sr-only">Thông tin hồ sơ</legend>
     <div className="flex flex-wrap items-center gap-4 border-b border-line pb-6">

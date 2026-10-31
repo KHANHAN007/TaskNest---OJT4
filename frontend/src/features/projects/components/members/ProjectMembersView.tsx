@@ -1,3 +1,10 @@
+import { ConfirmDialog, type Confirmation } from '../../../../shared/ui/ConfirmDialog';
+import { Pagination } from '../../../../shared/ui/Pagination';
+import { RoleBadge } from '../../../../shared/ui/RoleBadge';
+import { UserAvatar } from '../../../profile/components/UserAvatar';
+import { SectionHeader } from '../../../../shared/ui/SectionHeader';
+import { Button } from '../../../../shared/ui/Button';
+import { Tabs } from '../../../../shared/ui/Tabs';
 import { useRef, useState } from 'react';
 import { useSession } from '../../../auth';
 import { useWorkspace } from '../../../workspace';
@@ -49,6 +56,7 @@ function Members({
   project: MyProjectItem;
   userId: string;
 }) {
+  const [confirmation, setConfirmation] = useState<Confirmation>();
   const [tab, setTab] = useState<ProjectMemberTab>('members');
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
@@ -98,54 +106,9 @@ function Members({
     : (['members'] as const);
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-ink">Thành viên & lời mời</h2>
-          <p className="mt-1 text-sm text-muted">
-            Quản lý người tham gia và các yêu cầu vào dự án.
-          </p>
-        </div>
-        {editable && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setShareOpen(true)}
-              className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold"
-            >
-              Chia sẻ link / QR
-            </button>
-            <button
-              onClick={() => setInviteOpen(true)}
-              className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent"
-            >
-              Mời thành viên
-            </button>
-          </div>
-        )}
-      </div>
-      <div
-        className="flex gap-2 overflow-x-auto border-b border-line pb-3"
-        aria-label="Danh sách thành viên và lời mời"
-      >
-        {tabs.map((value) => (
-          <button
-            key={value}
-            aria-pressed={tab === value}
-            onClick={() => {
-              setTab(value);
-              setPage(0);
-              setError('');
-              setFeedback('');
-            }}
-            className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === value ? 'bg-tint text-accent' : 'text-muted hover:text-ink'}`}
-          >
-            {value === 'members'
-              ? 'Thành viên'
-              : value === 'invitations'
-                ? 'Lời mời đã gửi'
-                : 'Yêu cầu tham gia'}
-          </button>
-        ))}
-      </div>
+      <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(undefined)} />
+      <SectionHeader title="Thành viên & lời mời" description="Quản lý người tham gia và các yêu cầu vào dự án." actions={editable && <><Button kind="secondary" icon="users" onClick={() => setShareOpen(true)}>Chia sẻ link / QR</Button><Button icon="plus" onClick={() => setInviteOpen(true)}>Mời thành viên</Button></>} />
+      <Tabs value={tab} onChange={(value) => { setTab(value); setPage(0); setError(''); setFeedback(''); }} items={tabs.map(value => ({ value, label: value === 'members' ? 'Thành viên' : value === 'invitations' ? 'Lời mời đã gửi' : 'Yêu cầu tham gia' }))} />
       {(error || loadError) && (
         <p
           role="alert"
@@ -185,15 +148,7 @@ function Members({
                 className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tint text-xs font-bold text-accent">
-                    {item.name
-                      .trim()
-                      .split(/\s+/)
-                      .slice(-2)
-                      .map((part) => part[0])
-                      .join('')
-                      .toUpperCase()}
-                  </span>
+                  <UserAvatar name={item.name} userId={item.userId} projectId={project.id} className="size-10" />
                   <div className="min-w-0">
                     <p className="break-words text-sm font-semibold text-ink">
                       {item.name}
@@ -235,23 +190,7 @@ function Members({
                               const role = event.target.value as
                                 | 'Member'
                                 | 'Manager';
-                              if (
-                                window.confirm(
-                                  role === 'Manager'
-                                    ? 'Chỉ định Manager mới sẽ đưa Manager hiện tại về Member. Tiếp tục?'
-                                    : 'Đổi thành viên này về vai trò Member?',
-                                )
-                              )
-                                void action(
-                                  () =>
-                                    setProjectMemberRole(
-                                      userId,
-                                      project.id,
-                                      item.userId,
-                                      role,
-                                    ),
-                                  'Đã cập nhật vai trò.',
-                                );
+                              setConfirmation({ title: 'Thay đổi vai trò', description: role === 'Manager' ? 'Chỉ định Manager mới sẽ đưa Manager hiện tại về Member. Tiếp tục?' : 'Đổi thành viên này về vai trò Member?', run: () => { void action(() => setProjectMemberRole(userId, project.id, item.userId, role), 'Đã cập nhật vai trò.'); } });
                             }}
                             className="ml-2 rounded-lg border border-line bg-field p-2 text-sm text-ink"
                           >
@@ -260,25 +199,14 @@ function Members({
                           </select>
                         </label>
                       ) : (
-                        <span className="rounded-full bg-tint px-3 py-1 text-xs text-accent">
-                          {roles[item.role]}
-                        </span>
+                        <RoleBadge role={item.role} label={roles[item.role]} className="rounded-full px-3" />
                       )}
                       {owner && item.role !== 'Owner' && (
                         <button
                           disabled={pending}
                           className="text-xs font-semibold text-red-500 disabled:opacity-50"
                           onClick={() => {
-                            if (window.confirm(`Xóa ${item.name} khỏi dự án?`))
-                              void action(
-                                () =>
-                                  removeProjectMember(
-                                    userId,
-                                    project.id,
-                                    item.userId,
-                                  ),
-                                'Đã xóa thành viên.',
-                              );
+                            setConfirmation({ title: 'Xóa thành viên', description: `Xóa ${item.name} khỏi dự án? Thành viên sẽ mất quyền truy cập dự án.`, run: () => { void action(() => removeProjectMember(userId, project.id, item.userId), 'Đã xóa thành viên.'); } });
                           }}
                         >
                           Xóa khỏi dự án
@@ -360,13 +288,7 @@ function Members({
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-            <span>
-              {data.total} kết quả · Trang {page + 1}/
-              {Math.max(1, Math.ceil(data.total / size))}
-            </span>
-            <div className="flex items-center gap-3">
-              <select
+          <div className="flex justify-end py-2">              <select
                 aria-label="Số kết quả mỗi trang"
                 value={size}
                 onChange={(event) => {
@@ -380,23 +302,8 @@ function Members({
                     {value} / trang
                   </option>
                 ))}
-              </select>
-              <button
-                disabled={page === 0 || pending}
-                onClick={() => setPage((value) => value - 1)}
-                className="disabled:opacity-40"
-              >
-                Trước
-              </button>
-              <button
-                disabled={(page + 1) * size >= data.total || pending}
-                onClick={() => setPage((value) => value + 1)}
-                className="disabled:opacity-40"
-              >
-                Sau
-              </button>
-            </div>
-          </div>
+              </select></div>
+          <Pagination page={page} size={size} total={data.total} disabled={pending} onChange={setPage} />
         </>
       )}
       {editable && (

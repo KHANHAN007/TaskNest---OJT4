@@ -33,6 +33,25 @@ const task = (
   createdAt: '',
 });
 describe('dashboard from persisted data', () => {
+  it('keeps own submissions separate from other members results needing review', () => {
+    const own = task('own-review', 'REVIEW');
+    const other = { ...task('other-review', 'REVIEW'), assignee: { id: 'other', name: 'Other', role: 'Member' as const } };
+    const data = buildDashboard('Owner', [own, other], [project], []);
+    expect(data.awaitingTasks?.map(task => task.id)).toEqual(['own-review']);
+    expect(data.reviewTasks?.map(task => task.id)).toEqual(['other-review']);
+    expect(data.stats.find(stat => stat.key === 'awaiting_review')?.count).toBe(1);
+    expect(data.stats.find(stat => stat.key === 'needs_review')?.count).toBe(1);
+  });
+  it('includes other assignees pending review only in active projects managed by the viewer', () => {
+    const pending = { ...task('member-review', 'REVIEW'), assignee: { id: 'other', name: 'Thành viên', role: 'Member' as const } };
+    for (const role of ['Owner', 'Manager'] as const) {
+      const data = buildDashboard('Lead', [pending], [{ ...project, role }], []);
+      expect(data.stats.find(stat => stat.key === 'needs_review')?.count).toBe(1);
+      expect(data.reviewTasks).toEqual([expect.objectContaining({ id: pending.id, canReview: true })]);
+    }
+    expect(buildDashboard('Member', [pending], [{ ...project, role: 'Member' }], []).reviewTasks).toEqual([]);
+    expect(buildDashboard('Owner', [pending], [{ ...project, status: 'ARCHIVED' }], []).reviewTasks).toEqual([]);
+  });
   it('uses Vietnam dates and excludes review from overdue execution', () => {
     const data = buildDashboard(
       'Tên thật',
@@ -55,6 +74,7 @@ describe('dashboard from persisted data', () => {
       { key: 'due_soon', count: 1 },
       { key: 'overdue', count: 1 },
       { key: 'awaiting_review', count: 1 },
+      { key: 'needs_review', count: 0 },
     ]);
     expect(data.attentionTasks.map((task) => task.id)).toEqual(['late']);
   });

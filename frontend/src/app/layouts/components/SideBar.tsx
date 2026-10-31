@@ -23,6 +23,11 @@ const personalNav: NavItem[] = [
     icon: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
   },
   {
+    href: '/tasks-needing-review',
+    label: 'Nhiệm vụ cần duyệt',
+    icon: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="m8 12 3 3 5-6" /></>,
+  },
+  {
     href: '/my-projects',
     label: 'Dự án của tôi',
     icon: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />,
@@ -69,7 +74,7 @@ function SidebarContent({ pathname, mobile = false, onClose, myTaskCount, hasPen
     <div className="flex h-full min-h-0 flex-col" onClick={(event) => {
       if (mobile && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.target instanceof Element && event.target.closest('a')) onClose();
     }}>
-      <div className="flex h-16 shrink-0 items-center gap-3 px-5">
+      <div className="flex h-[68px] shrink-0 items-center gap-3 px-5">
         <a href="/dashboard" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-accent">
           <span className="inline-flex size-8 items-center justify-center rounded-lg bg-accent text-base font-bold text-on-accent">T</span>
           <span className="text-lg font-bold tracking-tight">TaskNest</span>
@@ -98,7 +103,7 @@ function SidebarContent({ pathname, mobile = false, onClose, myTaskCount, hasPen
                   className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${active ? 'bg-tint font-semibold text-accent' : 'text-muted hover:bg-field hover:text-ink'}`}
                 >
                   <NavIcon>{item.icon}</NavIcon>
-                  <span className="flex-1 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 whitespace-normal leading-5">{item.label}</span>
                   {item.badge !== undefined && myTaskCount !== undefined && (
                     <span className="min-w-5 rounded-md bg-field px-1.5 text-center text-[11px] font-semibold text-muted">{myTaskCount}</span>
                   )}
@@ -167,14 +172,14 @@ export function SideBar({ open, onClose, ...data }: SideBarProps) {
 
   return (
     <>
-      <aside aria-label="Điều hướng chính" className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line bg-panel text-ink lg:block">
+      <aside aria-label="Điều hướng chính" className="sticky top-0 hidden h-screen w-[228px] shrink-0 border-r border-line bg-surface text-ink lg:block">
         <SidebarContent {...data} pathname={pathname} onClose={onClose} />
       </aside>
       <dialog
         ref={dialogRef}
         id="app-sidebar"
         aria-label="Điều hướng chính"
-        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-64 max-w-none border-0 bg-panel p-0 text-ink backdrop:bg-black/40 lg:hidden"
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[228px] max-w-none border-0 bg-surface p-0 text-ink backdrop:bg-black/40 lg:hidden"
         onCancel={(event) => { event.preventDefault(); onClose(); }}
         onClick={(event) => {
           const bounds = event.currentTarget.getBoundingClientRect();

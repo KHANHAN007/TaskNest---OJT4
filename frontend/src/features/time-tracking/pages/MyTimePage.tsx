@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button';
+import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Pagination } from '../../../shared/ui/Pagination';
 import { useWorkspace, type TimeEntry } from '../../workspace';
 import { useProjects } from '../../projects';
@@ -78,24 +79,8 @@ export function MyTimePage({ now, timer, onStopTimer }: MyTimePageProps) {
   const control =
     'min-w-0 rounded-xl border border-line bg-field px-3 py-2 text-sm text-ink';
   return (
-    <main className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-            Không gian cá nhân
-          </p>
-          <h1 className="mt-2 text-3xl font-bold">Giờ làm của tôi</h1>
-          <p className="mt-2 text-sm text-muted">
-            Thời gian đã ghi trên hệ thống, theo múi giờ Việt Nam.
-          </p>
-        </div>
-        <Button
-          onClick={() => setAdding(true)}
-          disabled={!eligibleTasks.length}
-        >
-          + Bổ sung giờ
-        </Button>
-      </header>
+    <main className="my-time-page space-y-6">
+      <PageHeader eyebrow="KHÔNG GIAN CÁ NHÂN" title="Giờ làm của tôi" description="Thời gian đã ghi trên hệ thống, theo múi giờ Việt Nam." actions={<Button onClick={() => setAdding(true)} disabled={!eligibleTasks.length}>+ Bổ sung giờ</Button>} />
       {timer ? (
         <ActiveTimerCard timer={timer} onStop={onStopTimer} />
       ) : (

@@ -1,3 +1,4 @@
+import { AuthHeading } from '../components/AuthHeading';
 import { useRef, useState, type FormEvent } from 'react';
 import { AuthCardLayout } from '../components/AuthCardLayout';
 import { PasswordField } from '../../../shared/ui/PasswordField';
@@ -15,5 +16,5 @@ export function ResetPasswordPage() {
     catch(error){setError(error instanceof Error?error.message:'Không thể đặt lại mật khẩu.');}
     finally{busy.current=false;setPending(false);}
   }
-  return <AuthCardLayout><h1 className="text-center text-3xl font-bold">Đặt lại mật khẩu</h1>{done?<div role="status" className="mt-6 space-y-4"><p>Đã đặt lại mật khẩu và đăng xuất các thiết bị.</p><a className="text-accent" href="/login">Đăng nhập</a></div>:<form onSubmit={submit} className="mt-7 space-y-5"><p className="text-sm text-muted">Liên kết có hiệu lực 15 phút và chỉ dùng một lần.</p><PasswordField label="Mật khẩu mới" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required/><PasswordField label="Xác nhận mật khẩu" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required/>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" disabled={pending||!token} className="w-full">Lưu mật khẩu mới</Button><a className="block text-sm text-accent" href="/forgot-password">Yêu cầu liên kết mới</a></form>}</AuthCardLayout>;
+  return <AuthCardLayout><AuthHeading title="Đặt lại mật khẩu" eyebrow="Bảo mật tài khoản" icon="check" />{done?<div role="status" className="mt-6 space-y-4"><p>Đã đặt lại mật khẩu và đăng xuất các thiết bị.</p><a className="text-accent" href="/login">Đăng nhập</a></div>:<form onSubmit={submit} className="mt-7 space-y-5"><p className="text-sm text-muted">Liên kết có hiệu lực 15 phút và chỉ dùng một lần.</p><PasswordField label="Mật khẩu mới" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required/><PasswordField label="Xác nhận mật khẩu" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required/>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" disabled={pending||!token} className="w-full">Lưu mật khẩu mới</Button><a className="block text-sm text-accent" href="/forgot-password">Yêu cầu liên kết mới</a></form>}</AuthCardLayout>;
 }

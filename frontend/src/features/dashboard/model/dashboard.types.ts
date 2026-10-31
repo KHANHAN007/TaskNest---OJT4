@@ -1,4 +1,4 @@
-export type TaskStatKey = 'in_progress' | 'due_soon' | 'overdue' | 'awaiting_review';
+export type TaskStatKey = 'in_progress' | 'due_soon' | 'overdue' | 'awaiting_review' | 'needs_review';
 
 export type TaskStat = {
   key: TaskStatKey;
@@ -32,7 +32,11 @@ export type ActiveProject = {
   tone: 'accent' | 'danger' | 'success' | 'warning' | 'review';
 };
 
+export type ReviewTask = { id: string; title: string; projectName: string; assigneeName: string; canReview: boolean };
+
 export type DashboardData = {
+  awaitingTasks?: ReviewTask[];
+  reviewTasks?: ReviewTask[];
   userName: string;
   stats: TaskStat[];
   attentionTasks: AttentionTask[];

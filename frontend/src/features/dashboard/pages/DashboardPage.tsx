@@ -4,6 +4,7 @@ import { ActiveTimerCard, type ActiveTimer } from '../../time-tracking';
 import { AttentionTaskList } from '../components/AttentionTaskList';
 import { TaskStatCards } from '../components/TaskStatCards';
 import type { DashboardData } from '../model/dashboard.types';
+import { PageHeader } from '../../../shared/ui/PageHeader';
 
 function formatToday(date: Date) {
   const text = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(date);
@@ -20,23 +21,23 @@ type DashboardPageProps = {
 export function DashboardPage({ data, timer, onCreateTask, onStopTimer }: DashboardPageProps) {
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-accent">{formatToday(new Date())}</p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight">Chào {data.userName},</h1>
-          <p className="mt-1.5 text-sm text-muted">Đây là những việc cần bạn tập trung hôm nay.</p>
-        </div>
-        <Button size="sm" onClick={onCreateTask}>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          Tạo nhiệm vụ
-        </Button>
-      </header>
+      <PageHeader eyebrow={formatToday(new Date())} title={`Chào ${data.userName},`} description="Đây là những việc cần bạn tập trung hôm nay." actions={<Button icon="plus" size="sm" onClick={onCreateTask}>Tạo nhiệm vụ</Button>} />
 
       <TaskStatCards stats={data.stats} />
 
       {timer && <ActiveTimerCard timer={timer} onStop={onStopTimer} />}
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="overview-columns">
+        {[
+          { id: 'dashboard-awaiting', title: 'Chờ duyệt', description: 'Nhiệm vụ của bạn đã gửi và đang chờ duyệt.', tasks: data.awaitingTasks, label: 'Chờ duyệt', href: '/my-tasks?status=awaiting_review' },
+          { id: 'dashboard-review', title: 'Cần duyệt', description: 'Nhiệm vụ của người khác trong dự án bạn làm Owner/Manager.', tasks: data.reviewTasks, label: 'Cần bạn duyệt', href: '/tasks-needing-review' },
+        ].map(section => <section key={section.id} id={section.id} className="panel scroll-mt-20 p-5">
+          <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{section.title}</h2><a className="text-sm font-medium text-accent" href={section.href}>Xem tất cả →</a></div>
+          <p className="mt-1 text-sm text-muted">{section.description}</p>
+          {section.tasks?.length ? <ul className="mt-4 divide-y divide-line">{section.tasks.map(task => <li key={task.id}><a className="flex items-center justify-between gap-4 py-4 hover:text-accent" href={`/tasks/${task.id}`}><span className="min-w-0"><strong className="block">{task.title}</strong><small className="text-muted">{task.projectName} · {task.assigneeName}</small></span><span className="shrink-0 rounded-md bg-review-soft px-2 py-1 text-xs font-semibold text-review">{section.label} →</span></a></li>)}</ul> : <p className="py-6 text-sm text-muted">Không có nhiệm vụ {section.title.toLowerCase()}.</p>}
+        </section>)}
+      </div>
+      <div className="overview-columns">
         <AttentionTaskList tasks={data.attentionTasks} />
         <ActiveProjectList projects={data.activeProjects} />
       </div>

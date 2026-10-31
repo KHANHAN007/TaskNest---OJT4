@@ -47,8 +47,19 @@ public class TaskDetailsService {
     }
     @Transactional public void block(WorkActor actor,long project,long task,long version,boolean blocked,String reason){
         var access=permissions.requireWritable(project,actor);var before=lock(project,task,version);
-        if(access.role()==ProjectRole.MEMBER&&!actor.userId().equals(before.get("assignee_user_id")))throw new WorkException(HttpStatus.FORBIDDEN,"TASK_FORBIDDEN","Bạn không có quyền thay đổi cờ bị chặn.");
+        boolean isAssignee=actor.userId().equals(before.get("assignee_user_id"));
+        boolean currentlyBlocked=Boolean.TRUE.equals(before.get("is_blocked")) || (before.get("is_blocked") instanceof Number flag && flag.intValue()!=0);
+        boolean managerUnblock=access.role()!=ProjectRole.MEMBER && !blocked && currentlyBlocked;
+        if(!isAssignee&&!managerUnblock)throw new WorkException(HttpStatus.FORBIDDEN,"TASK_FORBIDDEN","Chỉ người phụ trách được bật cờ; Owner hoặc Manager chỉ được gỡ cờ đang chặn kèm lý do.");
         if(reason==null||reason.isBlank()||reason.strip().length()>2000)throw conflict("Cần lý do từ 1 đến 2000 ký tự.");
+        if(blocked){
+            String assignee=(String)before.get("assignee_user_id");
+            db.update("INSERT INTO time_entry_locks(user_id) VALUES(?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)",assignee);
+            db.queryForList("SELECT user_id FROM time_entry_locks WHERE user_id=? FOR UPDATE",assignee);
+            var stoppedAt=Timestamp.from(clock.instant());
+            int stopped=db.update("UPDATE time_entries SET ended_at=?,updated_at=?,updated_by=?,version=version+1 WHERE project_id=? AND task_id=? AND ended_at IS NULL",stoppedAt,stoppedAt,actor.userId(),project,task);
+            if(stopped>0) audit(project,task,actor.userId(),"TIMER_STOPPED",Map.of("status","RUNNING"),Map.of("status","STOPPED","reason","TASK_BLOCKED"));
+        }
         db.update("UPDATE tasks SET is_blocked=?,blocked_reason=?,updated_at=?,version=version+1 WHERE id=?",blocked,blocked?reason.strip():null,Timestamp.from(clock.instant()),task);
         audit(project,task,actor.userId(),"TASK_BLOCK_CHANGED",Map.of("blocked",before.get("is_blocked"),"reason",Objects.toString(before.get("blocked_reason"),"")),Map.of("blocked",blocked,"reason",reason.strip()));
     }

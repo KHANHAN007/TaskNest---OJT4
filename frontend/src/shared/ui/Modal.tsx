@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Icon } from './Icon';
 
 export interface ModalProps {
   open: boolean;
@@ -71,11 +72,11 @@ export function Modal({
             onClose();
         }
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:p-7 dark:border-[#22293d] dark:bg-[#121624]`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:p-7`}
     >
       {open && (
         <>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-4 border-b border-line pb-5">
             <div>
               <h2
                 id={`${id}-title`}
@@ -93,21 +94,12 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Đóng cửa sổ"
-              className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-line/60 text-muted transition hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent dark:border-[#2b354f] dark:bg-[#181f32] dark:text-slate-400 dark:hover:text-white"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
             >
-              <svg
-                className="size-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path strokeLinecap="round" d="m6 6 12 12M6 18 18 6" />
-              </svg>
+              <Icon name="close" size={16} />
             </button>
           </div>
-          <div className="mt-6">{children}</div>
+          <div className="figma-form mt-6">{children}</div>
         </>
       )}
     </dialog>

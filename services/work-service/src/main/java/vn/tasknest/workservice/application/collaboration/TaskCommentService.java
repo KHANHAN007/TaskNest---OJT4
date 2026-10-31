@@ -38,15 +38,23 @@ public class TaskCommentService {
         return Map.of("items",items,"total",total,"page",page,"size",size);
     }
     @Transactional public long save(WorkActor actor,long project,long task,Long id,Input input){
-        permissions.requireWritable(project,actor);var taskRow=task(project,task);validate(input,project);
+        permissions.requireWritable(project,actor);var taskRow=task(project,task);
+        Map<String,Object> existing=null;
+        if(id!=null){
+            var rows=db.queryForList("SELECT * FROM task_comments WHERE id=? AND project_id=? AND task_id=? FOR UPDATE",id,project,task);
+            if(rows.isEmpty())throw conflict("Bình luận không còn tồn tại.");
+            existing=rows.getFirst();
+            if(!actor.userId().equals(existing.get("author_user_id")))throw new WorkException(HttpStatus.FORBIDDEN,"COMMENT_FORBIDDEN","Chỉ được sửa bình luận của mình.");
+        }
+        validate(input,project);
+        if(input.mentions().contains(actor.userId()))throw conflict("Không thể nhắc tên chính mình trong bình luận.");
         var now=Timestamp.from(clock.instant());boolean creating=id==null;
         byte[] requestHash=ProjectFileService.hash(json.writeValueAsBytes(input));
         if(creating){UUID.fromString(input.requestId());var prior=db.queryForList("SELECT id,request_hash FROM task_comments WHERE project_id=? AND author_user_id=? AND creation_request_id=?",project,actor.userId(),input.requestId());if(!prior.isEmpty()){if(!java.security.MessageDigest.isEqual(requestHash,(byte[])prior.getFirst().get("request_hash")))throw conflict("Mã yêu cầu đã được dùng cho bình luận khác.");return ((Number)prior.getFirst().get("id")).longValue();}
             if(input.parentId()!=null){var parent=db.queryForList("SELECT id FROM task_comments WHERE id=? AND project_id=? AND task_id=? AND parent_comment_id IS NULL AND deleted_at IS NULL FOR UPDATE",input.parentId(),project,task);if(parent.isEmpty())throw conflict("Chỉ phản hồi bình luận gốc còn tồn tại trong nhiệm vụ.");}
             var key=new GeneratedKeyHolder();db.update(connection->{var statement=connection.prepareStatement("INSERT INTO task_comments(project_id,task_id,author_user_id,body,creation_request_id,request_hash,parent_comment_id,thread_level,parent_thread_level,image_count,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",java.sql.Statement.RETURN_GENERATED_KEYS);Object[] values={project,task,actor.userId(),body(input),input.requestId(),requestHash,input.parentId(),input.parentId()==null?0:1,input.parentId()==null?null:0,input.imageIds().size(),now};for(int i=0;i<values.length;i++)statement.setObject(i+1,values[i]);return statement;},key);id=Objects.requireNonNull(key.getKey()).longValue();
         } else {
-            var rows=db.queryForList("SELECT * FROM task_comments WHERE id=? AND project_id=? AND task_id=? FOR UPDATE",id,project,task);if(rows.isEmpty())throw conflict("Bình luận không còn tồn tại.");var row=rows.getFirst();
-            if(!actor.userId().equals(row.get("author_user_id")))throw new WorkException(HttpStatus.FORBIDDEN,"COMMENT_FORBIDDEN","Chỉ được sửa bình luận của mình.");
+            var row=Objects.requireNonNull(existing);
             if(row.get("deleted_at")!=null||input.version()==null||((Number)row.get("version")).longValue()!=input.version())throw conflict("Bình luận đã thay đổi hoặc bị xóa. Vui lòng tải lại.");
             if(!Objects.equals(input.parentId(),row.get("parent_comment_id")==null?null:((Number)row.get("parent_comment_id")).longValue()))throw conflict("Không được chuyển bình luận sang luồng khác.");
             db.update("UPDATE task_comments SET body=?,image_count=?,edited_at=?,version=version+1 WHERE id=?",body(input),input.imageIds().size(),now,id);

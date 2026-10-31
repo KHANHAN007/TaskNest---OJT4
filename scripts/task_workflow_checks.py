@@ -7,8 +7,8 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
         return result[1]['data']
     task_id = create('Kanban workflow fixture')
     prefix = path + '/' + str(task_id)
-    def move(status, version, token='valid-owner', note='', confirmed=False, endpoint=prefix):
-        return request(gateway, token, body={'status': status, 'version': version, 'note': note, 'confirmed': confirmed}, path=endpoint+'/status', method='PUT')
+    def move(status, version, token='valid-owner', note='', confirmed=False, endpoint=prefix, **plan):
+        return request(gateway, token, body={'status': status, 'version': version, 'note': note, 'confirmed': confirmed, **({'resultUrl':'https://example.com/result'} if status=='REVIEW' else {}), **plan}, path=endpoint+'/status', method='PUT')
     def state():
         return sql(f"SELECT CONCAT(status,':',version) FROM tasks WHERE id={task_id};")
     assert state() == 'TODO:0'
@@ -21,15 +21,21 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     assert move('REVIEW', 1, 'valid-other', note='  ')[0] == 409
     timer = request(gateway, 'valid-other', path=prefix+'/timer', method='POST')
     assert timer[0] == 201, timer
+    assert move('REVIEW', 1, 'valid-other', note='Thiếu kết quả', resultUrl=None)[0] == 409
+    assert move('REVIEW', 1, 'valid-other', note='Link không an toàn', resultUrl='javascript:alert(1)')[0] == 409
     assert move('REVIEW', 1, 'valid-other', note='Kết quả lần một')[0] == 200
     assert state() == 'IN_REVIEW:2'
     latest = request(gateway,path=prefix+'/submission')[1]['data']
+    assert latest['resultUrl'] == 'https://example.com/result' and latest['fileId'] is None
     assert latest['number'] == 1 and latest['resultNote'] == 'Kết quả lần một' and latest['decision'] == 'PENDING', latest
     assert request(gateway,'valid-outsider',path=prefix+'/submission')[0] == 404
     assert sql(f"SELECT COUNT(*) FROM time_entries WHERE task_id={task_id} AND ended_at IS NULL") == '0'
     assert move('DONE', 2, 'valid-other', confirmed=True)[0] == 403
     assert move('DONE', 2)[0] == 409
-    assert move('IN_PROGRESS', 2, note='Cần sửa API')[0] == 200
+    assert move('IN_PROGRESS', 2, note='Cần sửa API')[0] == 409
+    assert state() == 'IN_REVIEW:2'
+    assert move('IN_PROGRESS', 2, note='Cần sửa API', deadlineOn='2099-12-31', estimatedSeconds=7200)[0] == 200
+    assert sql(f"SELECT CONCAT(deadline_on,':',estimated_seconds) FROM tasks WHERE id={task_id}") == '2099-12-31:7200'
     assert sql(f"SELECT CONCAT(submission_no,':',decision,':',HEX(rejection_reason)) FROM task_submissions WHERE task_id={task_id}") == '1:REJECTED:' + 'Cần sửa API'.encode().hex().upper()
     assert move('REVIEW', 3, 'valid-other', note='Kết quả lần hai')[0] == 200
     assert move('DONE', 4, confirmed=True)[0] == 200

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useProjects } from '../../projects';
 import { CreateTaskModal } from '../components/modals/CreateTaskModal';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Panel } from '../../../shared/ui/Panel';
+import { Button } from '../../../shared/ui/Button';
 export function NewTaskPage() {
   const projects = useProjects().filter(
     (project) => project.status === 'ACTIVE',
@@ -11,8 +14,8 @@ export function NewTaskPage() {
   const project = projects.find((project) => project.id === projectId);
   return (
     <main className="space-y-5">
-      <h1 className="text-3xl font-bold">Tạo nhiệm vụ</h1>
-      <section className="space-y-4 rounded-2xl border border-line bg-surface p-6">
+      <PageHeader eyebrow="NHIỆM VỤ" title="Tạo nhiệm vụ" description="Chọn dự án và nhập thông tin công việc cần phân công." />
+      <Panel className="space-y-4">
         {projects.length ? (
           <>
             <label
@@ -34,13 +37,12 @@ export function NewTaskPage() {
                 </option>
               ))}
             </select>
-            <button
+            <Button
               disabled={!project}
               onClick={() => setOpen(true)}
-              className="rounded-xl bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
             >
               Nhập thông tin nhiệm vụ
-            </button>
+            </Button>
           </>
         ) : (
           <p className="text-muted">
@@ -52,7 +54,7 @@ export function NewTaskPage() {
             {message}
           </p>
         )}
-      </section>
+      </Panel>
       {project && (
         <CreateTaskModal
           projectId={project.id}

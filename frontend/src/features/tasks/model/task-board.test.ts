@@ -102,6 +102,13 @@ describe('Kanban filters and workflow', () => {
     expect(availableTransitions(task, 'owner', 'Owner', true)).toEqual([]);
     expect(availableTransitions(task, undefined, 'Owner', false)).toEqual([]);
   });
+  it('only allows the assigned user to submit results, including owners and managers', () => {
+    const doing = { ...task, status: 'IN_PROGRESS' as const };
+    for (const role of ['Owner', 'Manager', 'Member']) {
+      expect(availableTransitions(doing, 'other', role, false)).not.toContain('REVIEW');
+      expect(availableTransitions(doing, 'assigned', role, false)).toContain('REVIEW');
+    }
+  });
   it('requires result notes and reasons for rework, reopen and cancellation', () => {
     expect(needsTransitionNote('TODO', 'IN_PROGRESS')).toBe(false);
     expect(needsTransitionNote('IN_PROGRESS', 'REVIEW')).toBe(true);

@@ -34,18 +34,18 @@ export function AttentionTaskList({ tasks }: { tasks: AttentionTask[] }) {
               <li key={task.id}>
                 <a
                   href={`/tasks/${task.id}`}
-                  className="-mx-2 my-1 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-field focus-visible:outline-2 focus-visible:outline-accent"
+                  className="attention-row hover:bg-field focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <span role="img" aria-label={priority.label} className={`h-9 w-1 shrink-0 rounded-full ${priority.className}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{task.title}</span>
-                    <span className="mt-0.5 block truncate text-xs text-muted">{task.projectName} · {task.dueLabel}</span>
-                    <span className="mt-1 flex flex-wrap gap-1">
+                  <span className="task-main min-w-0">
+                    <strong className="truncate">{task.title}</strong>
+                    <small className="truncate">{task.projectName} · {task.dueLabel}</small>
+                  </span>
+                    <span className="flex flex-wrap gap-1">
                       {task.reasons.map((key) => (
                         <span key={key} className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${reasonConfig[key].className}`}>{reasonConfig[key].label}</span>
                       ))}
                     </span>
-                  </span>
                   <span
                     title={task.assignee.name}
                     aria-label={`Người thực hiện: ${task.assignee.name}`}

@@ -23,9 +23,9 @@ public class WorkspaceWriteController {
     }
     public record Transition(@NotNull @PositiveOrZero Long version,
         @NotNull @Pattern(regexp="IN_PROGRESS|REVIEW|DONE|CANCELLED") String status,
-        @Size(max=4000) String note, boolean confirmed) {}
+        @Size(max=4000) String note, boolean confirmed, java.time.LocalDate deadlineOn, @Positive Long estimatedSeconds, @Size(max=2048) String resultUrl, @Positive Long resultFileId) {}
     @PutMapping("/tasks/{taskId}/status") public WorkResponse<Void> transition(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId,@Valid @RequestBody Transition request) {
-        workflow.transition(actor,projectId,taskId,request.version(),request.status(),request.note(),request.confirmed());
+        workflow.transition(actor,projectId,taskId,request.version(),request.status(),request.note(),request.confirmed(),request.deadlineOn(),request.estimatedSeconds(),request.resultUrl(),request.resultFileId());
         return WorkResponse.ok("Đã cập nhật trạng thái nhiệm vụ.",null);
     }
     @PostMapping("/tasks/{taskId}/timer") @ResponseStatus(org.springframework.http.HttpStatus.CREATED) public WorkResponse<Long> timer(@AuthenticationPrincipal WorkActor actor,@PathVariable Long projectId,@PathVariable Long taskId) {

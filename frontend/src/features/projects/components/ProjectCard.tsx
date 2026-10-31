@@ -1,3 +1,5 @@
+import { RoleBadge } from '../../../shared/ui/RoleBadge';
+import { Badge } from '../../../shared/ui/Badge';
 import { useEffect, useRef, useState } from 'react';
 import type { MyProjectItem } from '../model/project.types';
 
@@ -55,7 +57,7 @@ export function ProjectCard({
   }, [menuOpen]);
 
   return (
-    <div className="group relative flex flex-col justify-between rounded-2xl border border-line bg-surface/85 p-5 shadow-xs transition-all duration-200 hover:border-accent/40 hover:shadow-md dark:hover:border-accent/50">
+    <div className="catalog-card group relative">
       <div>
         {/* Top Header Row */}
         <div className="flex items-center justify-between gap-3">
@@ -76,17 +78,7 @@ export function ProjectCard({
 
           {/* Right Status Badge & Menu */}
           <div className="flex items-center gap-2">
-            {isActive ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-400">
-                <span className="size-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-                Đang hoạt động
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-500/25 bg-slate-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-slate-500/30 dark:bg-slate-800/40 dark:text-slate-400">
-                <span className="size-1.5 rounded-full bg-slate-400" />
-                Đã lưu trữ
-              </span>
-            )}
+            <Badge tone={isActive ? 'green' : 'neutral'}>{isActive ? 'Đang hoạt động' : 'Đã lưu trữ'}</Badge>
 
             {/* Three-dots menu */}
             <div className="relative">
@@ -275,7 +267,7 @@ export function ProjectCard({
                 d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"
               />
             </svg>
-            <span className="font-medium">{project.role}</span>
+            <RoleBadge role={project.role} />
           </div>
 
           {/* Date range Row */}

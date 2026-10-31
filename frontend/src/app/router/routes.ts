@@ -1,4 +1,5 @@
 const placeholders: Record<string, string> = {
+  '/tasks-needing-review': 'Nhiệm vụ cần duyệt',
   '/my-tasks': 'Công việc của tôi',
   '/my-projects': 'Dự án của tôi',
   '/projects': 'Dự án của tôi',

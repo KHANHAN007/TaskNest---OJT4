@@ -28,6 +28,16 @@ describe('task workflow API', () => {
     });
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual(body);
   });
+  it.each([
+    { resultUrl: 'https://example.com/review' },
+    { resultFileId: 123 },
+  ])('preserves the selected deliverable in a submission request: %j', async (deliverable) => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ data: null }));
+    vi.stubGlobal('fetch', fetch);
+    const body = { version: 2, status: 'REVIEW', note: 'Kết quả để duyệt', confirmed: false, ...deliverable };
+    await transitionTask('u1', '7', '42', body);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual(body);
+  });
   it('loads the pending result note before a manager can review it', async () => {
     const submission = {
       number: 2,

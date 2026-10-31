@@ -90,7 +90,8 @@ Ba vai trò quyền hạn: **Owner — Chủ dự án**, **Manager — Quản l�
 | Xóa bình luận/phản hồi | Mọi bình luận trong dự án | Mọi bình luận trong dự án | Chỉ của mình |
 | Thêm tài liệu/liên kết dự án | Có | Có | Có |
 | Sửa/xóa tài liệu hoặc liên kết dự án | Mọi mục trong dự án | Mọi mục trong dự án | Chỉ mục của mình |
-| Bật/tắt cờ Đang bị chặn | Có | Có | Chỉ nhiệm vụ được giao |
+| Bật cờ Đang bị chặn | Chỉ nhiệm vụ được giao | Chỉ nhiệm vụ được giao | Chỉ nhiệm vụ được giao |
+| Gỡ cờ Đang bị chặn (bắt buộc lý do) | Có | Có | Chỉ nhiệm vụ được giao |
 
 | Mã | Quy tắc |
 |---|---|
@@ -195,15 +196,18 @@ Luồng chính: **Chưa bắt đầu → Đang thực hiện → Chờ duyệt �
 | FLOW-04 | Owner/Manager được duyệt nhiệm vụ của chính mình; hệ thống vẫn ghi người duyệt. |
 | FLOW-05 | Dùng hủy nhiệm vụ thay cho xóa vĩnh viễn trong phiên bản đầu. |
 | FLOW-06 | Mỗi lần gửi chờ duyệt tạo một mốc nộp kết quả. Nếu bị yêu cầu làm lại, lần gửi sau tạo mốc mới. Khi duyệt, ghi nhận đúng lần nộp dẫn tới kết quả được chấp nhận. |
+| FLOW-07 | Chỉ người đang được giao nhiệm vụ được gửi kết quả Chờ duyệt. Owner/Manager không được gửi thay thành viên; chỉ được gửi khi chính họ là người phụ trách. Giao diện và API đều phải kiểm tra điều kiện này. |
+| FLOW-08 | Khi yêu cầu làm lại từ Chờ duyệt, Owner/Manager phải nhập lý do, deadline giao lại từ hôm nay và không trước ngày bắt đầu, cùng tổng giờ ước tính mới lớn hơn 0. Cập nhật kế hoạch và chuyển trạng thái trong cùng giao dịch; giữ người phụ trách, giờ đã ghi và lịch sử nộp/duyệt. Không tự khởi động lại timer. |
+| FLOW-09 | Khi gửi Chờ duyệt, người phụ trách phải chọn một hình thức: một tệp kết quả (tối đa 20 MiB, theo định dạng được phép của tài liệu dự án) hoặc liên kết HTTP/HTTPS, kèm ghi chú kết quả. Mỗi lần nộp lưu riêng kết quả; tệp kiểm tra nội dung/quyền tại backend và tính vào hạn mức dự án. Người duyệt xem kết quả trước khi quyết định. Các lần nộp cũ trước thay đổi vẫn được giữ. |
 
 ### Công việc đang bị chặn
 
 | Mã | Quy tắc |
 |---|---|
 | BLOCK-01 | Nhiệm vụ hỗ trợ cờ Đang bị chặn và lý do, ví dụ chờ API, thiếu tài liệu hoặc chờ quyết định. Đây là thuộc tính bổ sung, không phải trạng thái hoặc cột Kanban mới. |
-| BLOCK-02 | Người phụ trách, Owner hoặc Manager được bật/tắt cờ trên nhiệm vụ chưa Hoàn thành/Đã hủy trong dự án đang hoạt động; mỗi thay đổi phải có lý do và được lưu lịch sử. |
-| BLOCK-03 | Cờ bị chặn hiển thị trên thẻ Kanban, danh sách, chi tiết và dashboard; không tự đổi trạng thái, deadline hoặc dừng đồng hồ. |
-| BLOCK-04 | Thời gian bị chặn không tự cộng vào giờ làm. Nếu phiên đang chạy, giao diện nhắc người dùng chủ động dừng; thời gian vẫn tính đến khi phiên thực sự kết thúc theo rule TIME. |
+| BLOCK-02 | Chỉ người đang được giao nhiệm vụ được bật cờ bị chặn. Người phụ trách, Owner hoặc Manager được gỡ cờ đang chặn trên nhiệm vụ chưa Hoàn thành/Đã hủy trong dự án đang hoạt động. Mỗi lần bật/gỡ cờ bắt buộc có lý do từ 1 đến 2000 ký tự và lưu người thao tác, thời điểm, thay đổi cùng lý do trong lịch sử. Owner/Manager không được bật cờ thay thành viên. |
+| BLOCK-03 | Cờ bị chặn hiển thị trên thẻ Kanban, danh sách, chi tiết và dashboard; không tự đổi trạng thái hoặc deadline. Khi bật cờ, hệ thống kết thúc phiên ghi giờ đang chạy của nhiệm vụ trong cùng giao dịch. |
+| BLOCK-04 | Nhiệm vụ đang bị chặn không được bắt đầu ghi giờ; backend phải từ chối cả yêu cầu gọi trực tiếp API. Chỉ sau khi gỡ cờ, người phụ trách mới có thể bắt đầu phiên mới nếu nhiệm vụ đang thực hiện và đáp ứng các rule TIME. Không tự khởi động lại timer; thời gian bị chặn không được tự cộng vào giờ làm. |
 
 ## 10. Ghi nhận giờ làm
 
@@ -337,7 +341,7 @@ Email xác nhận đăng ký thuộc luồng AUTH, không yêu cầu người nh
 
 | Mã | Quy tắc |
 |---|---|
-| DASH-01 | Dashboard cá nhân hiển thị nhiệm vụ được giao: đang làm, sắp đến hạn, quá hạn thực hiện và đang chờ duyệt; có đường dẫn mở danh sách tương ứng. |
+| DASH-01 | Dashboard cá nhân hiển thị nhiệm vụ được giao: đang làm, sắp đến hạn, quá hạn thực hiện và Chờ duyệt. Tách mục Cần duyệt cho nhiệm vụ của người khác đang chờ duyệt trong dự án đang hoạt động mà người dùng làm Owner/Manager; không tính nhiệm vụ của chính mình vào mục này. Hai mục có số đếm và danh sách riêng, mở được chi tiết nhiệm vụ. |
 | DASH-02 | Dashboard dự án hiển thị lịch dự kiến, tổng nhiệm vụ, hoàn thành, chờ duyệt, quá hạn thực hiện, chờ duyệt sau deadline, đang bị chặn và tỷ lệ hoàn thành theo PROG-03. |
 | DASH-03 | Số liệu và nhãn tách rõ Quá hạn thực hiện với Chờ duyệt sau deadline; không quy trách nhiệm nộp muộn từ thời điểm quản lý duyệt. |
 | DASH-04 | Biểu đồ trạng thái thể hiện số nhiệm vụ theo trạng thái; nhiệm vụ Đã hủy được ghi riêng, không tính vào mẫu số tỷ lệ hoàn thành. |

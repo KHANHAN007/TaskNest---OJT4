@@ -1,3 +1,6 @@
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Tabs } from '../../../shared/ui/Tabs';
+import { Button } from '../../../shared/ui/Button';
 import { countActionableInvitations } from '../model/invitation.selectors';
 import { respondInvitation, cancelJoinRequest } from '../api/invitation.api';
 import { useRef, useState } from 'react';
@@ -111,99 +114,11 @@ export function PersonalInvitationsView({
         </div>
       )}
 
-      {/* Header Section */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-accent">
-            KHÔNG GIAN CÁ NHÂN
-          </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Lời mời &amp; yêu cầu của tôi
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Theo dõi quyền tham gia dự án của tài khoản này.
-          </p>
-        </div>
-
-        {/* Action Button: Nhập liên kết tham gia */}
-        <div className="shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsQrModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface/80 px-4 py-2.5 text-xs font-semibold text-ink shadow-xs backdrop-blur-xs transition hover:border-accent hover:bg-surface hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <svg
-              className="size-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"
-              />
-            </svg>
-            Nhập liên kết tham gia
-          </button>
-        </div>
-      </div>
-
-      {/* Tabs Row */}
-      <div className="border-b border-line">
-        <nav
-          className="-mb-px flex space-x-6 sm:space-x-8"
-          aria-label="Tabs lời mời và yêu cầu"
-        >
-          {/* Tab 1: Lời mời trực tiếp */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('direct_invitations')}
-            className={`group inline-flex items-center gap-2 border-b-2 py-3.5 text-xs font-semibold transition sm:text-sm ${
-              activeTab === 'direct_invitations'
-                ? 'border-accent text-ink'
-                : 'border-transparent text-muted hover:border-line hover:text-ink'
-            }`}
-          >
-            <span>Lời mời trực tiếp</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                activeTab === 'direct_invitations'
-                  ? 'bg-accent/20 text-accent'
-                  : 'bg-field text-muted group-hover:text-ink'
-              }`}
-            >
-              {pendingInvitationsCount > 0
-                ? pendingInvitationsCount
-                : directInvitations.length}
-            </span>
-          </button>
-
-          {/* Tab 2: Yêu cầu đã gửi (Active in screenshot) */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('sent_requests')}
-            className={`group inline-flex items-center gap-2 border-b-2 py-3.5 text-xs font-semibold transition sm:text-sm ${
-              activeTab === 'sent_requests'
-                ? 'border-accent text-ink'
-                : 'border-transparent text-muted hover:border-line hover:text-ink'
-            }`}
-          >
-            <span>Yêu cầu đã gửi</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                activeTab === 'sent_requests'
-                  ? 'bg-accent/20 text-accent'
-                  : 'bg-field text-muted group-hover:text-ink'
-              }`}
-            >
-              {pendingRequestsCount}
-            </span>
-          </button>
-        </nav>
-      </div>
+      <PageHeader eyebrow="KHÔNG GIAN CÁ NHÂN" title="Lời mời & yêu cầu của tôi" description="Theo dõi quyền tham gia dự án của tài khoản này." actions={<Button kind="secondary" icon="users" onClick={() => setIsQrModalOpen(true)}>Nhập liên kết tham gia</Button>} />
+      <Tabs value={activeTab} onChange={setActiveTab} items={[
+        { value: 'direct_invitations', label: 'Lời mời trực tiếp', count: pendingInvitationsCount > 0 ? pendingInvitationsCount : directInvitations.length },
+        { value: 'sent_requests', label: 'Yêu cầu đã gửi', count: pendingRequestsCount },
+      ]} />
 
       {/* Main Content List Container */}
       <div className="overflow-hidden rounded-2xl border border-line bg-surface/70 shadow-xs backdrop-blur-xs">

@@ -1,8 +1,10 @@
+import { TaskDeadlineAlert } from './TaskDeadlineAlert';
 import { useState } from 'react';
 import { Pagination } from '../../../shared/ui/Pagination';
 import { businessToday } from '../../../shared/utils/business-date';
 import type { MyTaskItem, TaskPriority, TaskStatus } from '../model/task.types';
 import { TaskStatusBadge } from './TaskStatusBadge';
+import { PageHeader } from '../../../shared/ui/PageHeader';
 
 export function MyTasksView({
   tasks,
@@ -97,28 +99,9 @@ export function MyTasksView({
     selectedPriority !== 'ALL';
 
   return (
-    <div className="space-y-6">
+    <div className="my-work-page space-y-6">
       {/* 1. Header Section */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-accent">
-            KHÔNG GIAN CÁ NHÂN
-          </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Công việc của tôi
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Nhiệm vụ được giao cho bạn trên tất cả dự án đang tham gia.
-          </p>
-        </div>
-
-        {/* Right badge: 7 nhiệm vụ được giao (NO add task button!) */}
-        <div className="shrink-0">
-          <span className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface/80 px-4 py-2.5 text-xs font-semibold text-muted shadow-xs backdrop-blur-xs">
-            {tasks.length} nhiệm vụ được giao
-          </span>
-        </div>
-      </div>
+      <PageHeader eyebrow="KHÔNG GIAN CÁ NHÂN" title="Công việc của tôi" description="Nhiệm vụ được giao cho bạn trên tất cả dự án đang tham gia." actions={<span className="inline-flex items-center rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold text-muted">{tasks.length} nhiệm vụ được giao</span>} />
 
       {/* 2. Informational Alert Banner */}
       <div className="flex items-center gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3.5 text-xs leading-relaxed text-indigo-300">
@@ -340,7 +323,7 @@ export function MyTasksView({
 
                       {/* Column 3: Status */}
                       <td className="py-3.5 px-4">
-                        <TaskStatusBadge status={task.status as TaskStatus} />
+                        <TaskStatusBadge status={task.status as TaskStatus} /><div className="mt-2"><TaskDeadlineAlert task={task} now={now} /></div>
                         {task.isBlocked && (
                           <span className="ml-2 text-xs text-danger">
                             Đang bị chặn

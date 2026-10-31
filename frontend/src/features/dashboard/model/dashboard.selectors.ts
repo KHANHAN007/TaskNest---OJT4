@@ -1,3 +1,4 @@
+import { selectTasksNeedingReview } from '../../tasks/model/task.selectors';
 import { businessToday } from '../../../shared/utils/business-date';
 import type { MyProjectItem } from '../../projects';
 import type { Task } from '../../tasks';
@@ -22,7 +23,11 @@ export function buildDashboard(
       .map((project) => project.id),
   );
   const active = personal.filter((task) => activeIds.has(task.projectId));
+  const reviewableIds = new Set(projects.filter(project => project.status === 'ACTIVE' && ['owner', 'manager'].includes(project.role.toLowerCase())).map(project => project.id));
+  const reviews = selectTasksNeedingReview(tasks, projects);
   return {
+    awaitingTasks: active.filter(task => task.status === 'REVIEW').map(task => ({ id: task.id, title: task.title, projectName: projects.find(project => project.id === task.projectId)?.name ?? '', assigneeName: task.assignee.name, canReview: false })),
+    reviewTasks: reviews.map(task => ({ id: task.id, title: task.title, projectName: projects.find(project => project.id === task.projectId)?.name ?? '', assigneeName: task.assignee.name, canReview: reviewableIds.has(task.projectId) })),
     userName,
     stats: [
       {
@@ -47,7 +52,11 @@ export function buildDashboard(
       },
       {
         key: 'awaiting_review',
-        count: active.filter((task) => task.status === 'REVIEW').length,
+        count: active.filter(task => task.status === 'REVIEW').length,
+      },
+      {
+        key: 'needs_review',
+        count: reviews.length,
       },
     ],
     attentionTasks: active

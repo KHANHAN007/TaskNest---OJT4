@@ -34,12 +34,15 @@ export async function transitionTask(
   userId: string,
   projectId: string,
   taskId: string,
-  input: { version: number; status: string; note: string; confirmed: boolean },
+  input: { version: number; status: string; note: string; confirmed: boolean; deadlineOn?: string; estimatedSeconds?: number; resultUrl?: string; resultFileId?: number },
 ) {
   return workAction(userId, `${projectId}/tasks/${taskId}/status`, input);
 }
 
 export interface TaskSubmission {
+  resultUrl?: string;
+  fileId?: number;
+  fileName?: string;
   number: number;
   resultNote: string;
   decision: 'PENDING' | 'ACCEPTED' | 'REJECTED';
