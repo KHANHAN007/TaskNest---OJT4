@@ -1,3 +1,4 @@
+import { BrandLogo } from '../../../shared/ui/BrandLogo';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { ShellData } from '../layout.types';
 import { usePathname } from '../../router/usePathname';
@@ -76,8 +77,7 @@ function SidebarContent({ pathname, mobile = false, onClose, myTaskCount, hasPen
     }}>
       <div className="flex h-[68px] shrink-0 items-center gap-3 px-5">
         <a href="/dashboard" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-accent">
-          <span className="inline-flex size-8 items-center justify-center rounded-lg bg-accent text-base font-bold text-on-accent">T</span>
-          <span className="text-lg font-bold tracking-tight">TaskNest</span>
+          <BrandLogo />
         </a>
         {mobile && <button
           type="button"
@@ -138,6 +138,12 @@ function SidebarContent({ pathname, mobile = false, onClose, myTaskCount, hasPen
           })}
         </ul>
       </nav>
+      <footer className="shrink-0 px-5 py-4 text-center">
+        <a href="/dashboard" aria-label="TaskNest · Trang tổng quan" className="mx-auto block w-[120px] rounded-md focus-visible:outline-2 focus-visible:outline-accent">
+          <BrandLogo wordmark />
+        </a>
+        <p className="m-0 text-[10px] text-muted">© 2026 TaskNest</p>
+      </footer>
     </div>
   );
 }

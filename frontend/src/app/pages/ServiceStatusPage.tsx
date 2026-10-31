@@ -1,3 +1,4 @@
+import { BrandLogo } from '../../shared/ui/BrandLogo';
 import { useEffect, useState } from 'react';
 import { getJson } from '../../shared/api/client';
 import { useTheme } from '../../shared/theme/useTheme';
@@ -27,7 +28,7 @@ export default function ServiceStatusPage() {
     <div className="min-h-screen bg-canvas text-ink">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-          <a href="/" className="text-xl font-bold tracking-tight">TaskNest<span className="text-accent">.</span></a>
+          <a href="/" className="text-xl font-bold tracking-tight"><BrandLogo /></a>
           <ThemeSwitcher value={theme} onChange={setTheme} />
         </div>
       </header>

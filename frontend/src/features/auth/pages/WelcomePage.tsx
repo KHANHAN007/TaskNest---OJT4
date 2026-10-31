@@ -1,3 +1,4 @@
+import { BrandLogo } from '../../../shared/ui/BrandLogo';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
 import { AuthIntroPanel } from '../components/AuthIntroPanel';
@@ -9,7 +10,7 @@ export function WelcomePage() {
       <AuthIntroPanel />
       <main className="flex min-w-0 flex-col px-6 py-7 sm:px-12 lg:px-14">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <a href="/" className="text-lg font-bold text-accent lg:invisible">TaskNest.</a>
+          <a href="/" className="text-lg font-bold text-accent lg:invisible"><BrandLogo /></a>
           <ThemeSwitcher value={theme} onChange={setTheme} />
         </header>
         <div className="mx-auto my-auto w-full max-w-[420px] py-16">

@@ -1,3 +1,4 @@
+import { BrandLogo } from '../../../shared/ui/BrandLogo';
 import type { ReactNode } from 'react';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
@@ -9,7 +10,7 @@ export function AuthCardLayout({ children }: { children: ReactNode }) {
       <div aria-hidden="true" className="pointer-events-none absolute -left-72 top-20 -z-10 size-[450px] rounded-full border border-accent/15" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-52 -z-10 size-[500px] rounded-full border border-accent/15" />
       <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6">
-        <a href="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight"><span className="flex size-9 items-center justify-center rounded-xl bg-accent text-on-accent">T</span>TaskNest</a>
+        <a href="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight"><BrandLogo /></a>
         <ThemeSwitcher value={theme} onChange={setTheme} />
       </header>
       <main className="relative mx-auto flex w-full max-w-lg flex-1 items-center px-6 py-12 sm:py-16">
