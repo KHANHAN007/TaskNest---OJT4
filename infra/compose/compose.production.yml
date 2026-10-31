@@ -5,6 +5,11 @@ x-startup: &startup
   retries: 60
   start_period: 90s
 services:
+  mysql:
+    # Local-only by default. Public access requires an explicit bind and source-IP firewall.
+    ports: ['${MYSQL_ACCESS_BIND:-127.0.0.1}:${MYSQL_ACCESS_PORT:-13307}:3306']
+    labels:
+      tasknest.mysql.allowed-ip: '${MYSQL_ACCESS_ALLOWED_IP:-}'
   config-server:
     image: ${IMAGE_PREFIX:?Missing image registry}/config-server:${RELEASE_SHA:?Missing release SHA}
     healthcheck:

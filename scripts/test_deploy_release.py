@@ -30,7 +30,7 @@ with open(os.environ['TRACE'],'a') as f:f.write(' '.join(a)+'\\n')
 mode=os.environ['TEST_MODE']
 if a[0]=='login': sys.stdin.read();sys.exit(0)
 if 'config' in a and '--format' in a:
- print(json.dumps({'services':{'notification-service':{'environment':{'PUBLIC_APP_ORIGIN':'http://bad.test' if mode=='insecure' else 'https://tasknest.tech'}},'identity-service':{'environment':{'IDENTITY_COOKIE_SECURE':'true','IDENTITY_ALLOWED_ORIGINS':'https://tasknest.tech'}}}}))
+ print(json.dumps({'services':{'mysql':{'ports':[{'target':3306,'published':'13307','host_ip':'0.0.0.0'}],'labels':{'tasknest.mysql.allowed-ip':'' if mode=='missing-db-ip' else '116.96.44.176'}} if mode in ('public-db','missing-db-ip') else {},'notification-service':{'environment':{'PUBLIC_APP_ORIGIN':'http://bad.test' if mode=='insecure' else 'https://tasknest.tech'}},'identity-service':{'environment':{'IDENTITY_COOKIE_SECURE':'true','IDENTITY_ALLOWED_ORIGINS':'https://tasknest.tech'}}}}))
 elif 'pull' in a and mode=='pull-failed':sys.exit(1)
 elif 'ps' in a:print('existing-mysql')
 elif 'exec' in a:
@@ -40,6 +40,9 @@ elif 'up' in a and mode=='unhealthy':sys.exit(1)
 elif 'port' in a:print('127.0.0.1:3000')
 ''')
             docker.chmod(0o700)
+            iptables = binary / 'iptables'
+            iptables.write_text('#!/bin/sh\necho "firewall $*" >> "$TRACE"\nif [ "$1" = "-C" ]; then exit 1; fi\n')
+            iptables.chmod(0o700)
             # macOS may not ship flock; real deployments require Linux flock.
             flock = binary / 'flock'
             flock.write_text('#!/bin/sh\nexit 0\n')
@@ -56,6 +59,18 @@ elif 'port' in a:print('127.0.0.1:3000')
         self.assertEqual(len(backups), 1)
         self.assertIn('--no-build --wait', trace)
         self.assertNotIn('temporary-registry-token', trace + output)
+
+    def test_public_database_restricts_source_before_start(self):
+        code, _, trace, _, output = self.run_release('public-db')
+        self.assertEqual(code, 0, output)
+        self.assertIn('firewall -I DOCKER-USER 1', trace)
+        self.assertIn('116.96.44.176/32', trace)
+        self.assertLess(trace.index('firewall -I'), trace.index(' up '))
+
+    def test_public_database_requires_client_ip(self):
+        code, _, trace, _, _ = self.run_release('missing-db-ip')
+        self.assertNotEqual(code, 0)
+        self.assertNotIn(' up ', trace)
 
     def test_failed_backup_never_updates_services(self):
         code, marker, trace, _, _ = self.run_release('backup-failed')
