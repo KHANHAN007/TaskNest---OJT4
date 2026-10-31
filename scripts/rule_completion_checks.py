@@ -100,7 +100,9 @@ def run(auth,schema,work_port,notification_port,fake,wait):
     root=request(task_path+'/comments',comment,status=201)
     assert request(task_path+'/comments',comment,status=201)==root
     assert schema.sql(f'SELECT COUNT(*) FROM task_comments WHERE task_id={task};','work')=='1'
+    request(task_path+'/comments',{**comment,'requestId':str(uuid.uuid4()),'imageIds':[],'mentions':[owner_id]},status=409)
     request(task_path+'/comments/'+str(root),{**comment,'version':0,'body':'Forged edit'},token=member_token,method='PUT',status=403)
+    assert request(task_path+'/comments')['items'][0]['version']==0
     request(task_path+'/comments/'+str(root),{**comment,'version':0,'mentions':[]},method='PUT')
     request(task_path+'/comments/'+str(root),{**comment,'version':1},method='PUT')
     wait(lambda:schema.sql(f"SELECT COUNT(*) FROM tasknest_notification.notifications WHERE recipient_user_id='{member_id}' AND event_type LIKE 'task.comment.%';",'notification')=='1','one mention notification')
