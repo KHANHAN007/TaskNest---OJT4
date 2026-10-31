@@ -80,3 +80,26 @@ Repository cần cho phép workflow `GITHUB_TOKEN` ghi packages. GHCR dùng toke
 Để tạm dừng CD mà vẫn chạy CI và publish image, đặt `DEPLOY_ENABLED=false`.
 
 Tham khảo chính thức: [GitHub Container Registry trong Actions](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images), [Docker Compose up và health wait](https://docs.docker.com/reference/cli/docker/compose/up/).
+
+
+## Truy cập MySQL trực tiếp từ IntelliJ
+
+Compose production giữ cổng MySQL qua mỗi lần CD. Mặc định chỉ bind loopback.
+Để truy cập trực tiếp, đặt trong `.env` trên VPS:
+
+```dotenv
+MYSQL_ACCESS_BIND=0.0.0.0
+MYSQL_ACCESS_PORT=13307
+MYSQL_ACCESS_ALLOWED_IP=116.96.44.176
+```
+
+Deploy cần quyền chạy iptables. Script cài rule DOCKER-USER trước khi mở cổng,
+chặn các IPv4 khác; thiếu IP hợp lệ hoặc không cài được rule thì deploy dừng.
+Dùng tài khoản database riêng từng service, mật khẩu trong `.env` VPS.
+IntelliJ kết nối IP VPS, port 13307, không bật SSH tunnel.
+
+Rule được kiểm tra lại mỗi lần deploy, nhưng chưa được lưu qua reboot/Docker restart.
+Để bảo vệ cả lúc khởi động VPS, cấu hình thêm firewall của nhà cung cấp:
+chỉ cho TCP 13307 từ IP cá nhân /32 và chặn các nguồn khác.
+Khi IP mạng cá nhân đổi, cập nhật cả `.env` và firewall nhà cung cấp rồi deploy lại.
+Không cần xóa volume hoặc tạo lại database.

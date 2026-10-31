@@ -26,7 +26,7 @@ compose=(docker compose --env-file "$root/.env" -f "$release/infra/compose/compo
 "${compose[@]}" config --quiet
 # Require a real HTTPS origin and secure cookies without printing secret values.
 "${compose[@]}" config --format json | python3 -c '
-import json,sys,urllib.parse
+import json,sys,urllib.parse,ipaddress,subprocess
 c=json.load(sys.stdin)["services"]
 origin=c["notification-service"]["environment"]["PUBLIC_APP_ORIGIN"]
 u=urllib.parse.urlsplit(origin)
@@ -34,6 +34,22 @@ assert u.scheme=="https" and u.hostname and not u.username and not u.query and n
 env=c["identity-service"]["environment"]
 assert str(env["IDENTITY_COOKIE_SECURE"]).lower()=="true", "Production cookies must be Secure"
 assert origin.rstrip("/") in [x.strip().rstrip("/") for x in env["IDENTITY_ALLOWED_ORIGINS"].split(",")], "Add production domain to IDENTITY_ALLOWED_ORIGINS"
+# Install the source restriction before Compose can publish a public DB port.
+mysql=c.get("mysql", {})
+for mapping in mysql.get("ports", []):
+ if int(mapping["target"]) != 3306: continue
+ bind=ipaddress.ip_address(mapping.get("host_ip") or "0.0.0.0")
+ if bind.is_loopback: continue
+ assert bind.version == 4, "Public MySQL access supports IPv4 only"
+ allowed=mysql.get("labels", {}).get("tasknest.mysql.allowed-ip", "")
+ address=ipaddress.IPv4Address(allowed)
+ assert not address.is_unspecified and not address.is_multicast, "Set MYSQL_ACCESS_ALLOWED_IP to your client IPv4"
+ port=str(int(mapping["published"]))
+ rule=["DOCKER-USER", "-p", "tcp", "!", "-s", str(address)+"/32", "-m", "conntrack", "--ctdir", "ORIGINAL", "--ctorigdstport", port, "-j", "DROP"]
+ checked=subprocess.run(["iptables", "-C", *rule], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+ if checked.returncode:
+  subprocess.run(["iptables", "-I", rule[0], "1", *rule[1:]], check=True)
+
 '
 "${compose[@]}" pull
 mysql=$("${compose[@]}" ps --all --quiet mysql)
