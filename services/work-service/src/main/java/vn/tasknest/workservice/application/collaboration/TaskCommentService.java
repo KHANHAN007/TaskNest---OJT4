@@ -39,6 +39,7 @@ public class TaskCommentService {
     }
     @Transactional public long save(WorkActor actor,long project,long task,Long id,Input input){
         permissions.requireWritable(project,actor);var taskRow=task(project,task);validate(input,project);
+        if(input.mentions().contains(actor.userId()))throw conflict("Không thể nhắc tên chính mình trong bình luận.");
         var now=Timestamp.from(clock.instant());boolean creating=id==null;
         byte[] requestHash=ProjectFileService.hash(json.writeValueAsBytes(input));
         if(creating){UUID.fromString(input.requestId());var prior=db.queryForList("SELECT id,request_hash FROM task_comments WHERE project_id=? AND author_user_id=? AND creation_request_id=?",project,actor.userId(),input.requestId());if(!prior.isEmpty()){if(!java.security.MessageDigest.isEqual(requestHash,(byte[])prior.getFirst().get("request_hash")))throw conflict("Mã yêu cầu đã được dùng cho bình luận khác.");return ((Number)prior.getFirst().get("id")).longValue();}

@@ -1,110 +1,87 @@
+import { useMemo, useState } from 'react';
+import { navigateTo } from '../../../app/router/location';
+import { Button } from '../../../shared/ui/Button';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Pagination } from '../../../shared/ui/Pagination';
+import type { NotificationItem } from '../api/inbox.api';
 import type { useInbox } from '../hooks/useInbox';
-export function NotificationsPage({
-  inbox,
-}: {
-  inbox: ReturnType<typeof useInbox>;
-}) {
+
+function category(item: NotificationItem) {
+  const type = item.eventType ?? '';
+  if (/comment/.test(type)) return 'comment';
+  if (/invitation|join|member/.test(type)) return 'invite';
+  if (/warning|deadline|estimate|overdue/.test(type)) return 'warning';
+  return 'task';
+}
+const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check' };
+
+function destination(item: NotificationItem) {
+  if (item.eventType === 'work.project-invitation.created') return '/invitations?tab=invitations';
+  if (['work.member_removed', 'work.join_request_rejected'].includes(item.eventType ?? '')) return '/invitations?tab=requests';
+  if (item.taskId) return `/tasks/${item.taskId}`;
+  if (item.projectId) return `/projects/${item.projectId}`;
+  return undefined;
+}
+
+export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [pending, setPending] = useState(false);
+  const items = useMemo(() => (inbox.data?.items ?? []).filter(item =>
+    (!unreadOnly || !item.readAt) && (filter === 'all' || category(item) === filter)
+  ), [inbox.data?.items, unreadOnly, filter]);
+
+  async function open(item: NotificationItem) {
+    if (pending) return;
+    setPending(true);
+    try {
+      if (!item.readAt && !(await inbox.read(item.id))) return;
+      const href = destination(item);
+      if (href) navigateTo(href);
+    } finally { setPending(false); }
+  }
+
   return (
-    <main className="space-y-5">
-      <header>
-        <p className="text-xs font-bold text-accent">TÀI KHOẢN</p>
-        <h1 className="mt-2 text-3xl font-bold">Thông báo</h1>
-        <p className="mt-2 text-sm text-muted">
-          Lời mời và cập nhật gửi đến tài khoản của bạn.
-        </p>
-      </header>
-      {inbox.error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-danger p-4 text-sm text-danger"
-        >
-          {inbox.error}
-          <button
-            className="ml-3 font-semibold"
-            onClick={() => {
-              void inbox.refresh();
-            }}
-          >
-            Thử lại
-          </button>
+    <main className="notifications-page space-y-6">
+      <PageHeader eyebrow="KHÔNG GIAN CÁ NHÂN" title="Thông báo"
+        description="Cập nhật từ nhiệm vụ, dự án và yêu cầu tham gia."
+        actions={<Button kind="secondary" loading={pending} disabled={!inbox.data?.unreadCount}
+          onClick={async () => {
+            setPending(true);
+            try { await inbox.readAll(); } finally { setPending(false); }
+          }}>Đánh dấu tất cả đã đọc</Button>} />
+      <div className="notification-toolbar">
+        <div className="segmented" role="group" aria-label="Trạng thái thông báo">
+          <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Tất cả <span>{inbox.data?.total ?? 0}</span></button>
+          <button type="button" className={unreadOnly ? 'active' : ''} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Chưa đọc <span>{inbox.data?.unreadCount ?? 0}</span></button>
         </div>
-      )}
-      {!inbox.data && !inbox.error && (
-        <p role="status">Đang tải thông báo...</p>
-      )}
-      {inbox.data && (
-        <>
-          <p className="text-sm text-muted">
-            {inbox.data.total} thông báo · {inbox.data.unreadCount} chưa đọc
-          </p>
-          <section className="divide-y divide-line rounded-2xl border border-line bg-surface">
-            {inbox.data.items.length ? (
-              inbox.data.items.map((item) => (
-                <article
-                  key={item.id}
-                  className={`p-5 ${!item.readAt ? 'bg-tint/30' : ''}`}
-                >
-                  <h2 className="font-semibold">{item.title}</h2>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-muted">
-                    {item.body}
-                  </p>
-                  <p className="mt-3 text-xs text-muted">
-                    {new Date(item.createdAt).toLocaleString('vi-VN', {
-                      timeZone: 'Asia/Ho_Chi_Minh',
-                    })}
-                  </p>
-                  <div className="mt-3 flex gap-4 text-sm">
-                    {!item.readAt && (
-                      <button
-                        className="text-accent"
-                        onClick={() => {
-                          void inbox.read(item.id);
-                        }}
-                      >
-                        Đánh dấu đã đọc
-                      </button>
-                    )}
-                    {item.taskId && (
-                      <a className="text-accent" href={`/tasks/${item.taskId}`}>
-                        Xem nhiệm vụ →
-                      </a>
-                    )}
-                    {!item.taskId && item.projectId && (
-                      <a
-                        className="text-accent"
-                        href={item.eventType === 'work.project-invitation.created' ? '/invitations?tab=invitations' : ['work.member_removed','work.join_request_rejected'].includes(item.eventType??'') ? '/invitations?tab=requests' : `/projects/${item.projectId}`}
-                      >
-                        {item.eventType === 'work.project-invitation.created' ? 'Xem lời mời →' : 'Xem dự án →'}
-                      </a>
-                    )}
-                  </div>
-                </article>
-              ))
-            ) : (
-              <p className="p-10 text-center text-sm text-muted">
-                Bạn chưa có thông báo nào.
-              </p>
-            )}
-          </section>
-          <div className="flex flex-wrap gap-4 text-sm"><label>Số kết quả mỗi trang <select value={inbox.size} onChange={e=>inbox.setSize(Number(e.target.value))} className="rounded border border-line bg-field p-1">{[10,20,50].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
-            <button
-              disabled={inbox.page === 0}
-              onClick={() => inbox.setPage(inbox.page - 1)}
-              className="disabled:opacity-40"
-            >
-              Trang trước
-            </button>
-            <span>Trang {inbox.page + 1}</span>
-            <button
-              disabled={(inbox.page + 1) * inbox.size >= inbox.data.total}
-              onClick={() => inbox.setPage(inbox.page + 1)}
-              className="disabled:opacity-40"
-            >
-              Trang sau
-            </button>
-          </div>
-        </>
-      )}
+        <label className="button secondary">
+          <Icon name="filter" />
+          <select aria-label="Loại thông báo" className="bg-surface text-ink outline-none" value={filter} onChange={event => setFilter(event.target.value)}>
+            <option value="all">Loại thông báo</option><option value="task">Nhiệm vụ</option>
+            <option value="comment">Bình luận</option><option value="invite">Lời mời & thành viên</option><option value="warning">Cảnh báo</option>
+          </select>
+        </label>
+      </div>
+      {inbox.error && <p role="alert" className="rounded-xl bg-danger-soft p-4 text-sm text-danger">{inbox.error} <button type="button" className="ml-3 underline" onClick={() => void inbox.refresh()}>Thử lại</button></p>}
+      <section className="panel notification-list" aria-label="Danh sách thông báo">
+        {!inbox.data && !inbox.error && <p role="status" className="p-10 text-center text-muted">Đang tải thông báo…</p>}
+        {items.map(item => (
+          <button type="button" key={item.id} disabled={pending} onClick={() => void open(item)} className={`notification-row ${!item.readAt ? 'unread' : ''}`}>
+            <span className={`notification-symbol ${category(item)}`}><Icon name={icons[category(item)]} /></span>
+            <span className="notification-copy">
+              <strong>{item.title} {!item.readAt && <i aria-label="Chưa đọc" />}</strong>
+              <p>{item.body}</p>
+              <time className="block text-[10px] text-muted" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</time>
+            </span>
+            <Icon name="chevron" size={16} />
+          </button>
+        ))}
+        {inbox.data && !items.length && <p className="p-10 text-center text-sm text-muted">{unreadOnly || filter !== 'all' ? 'Không có thông báo phù hợp trên trang này.' : 'Bạn chưa có thông báo nào.'}</p>}
+        <div className="notification-policy"><Icon name="alert" /><p>Trạng thái đã đọc trong ứng dụng không thay đổi trạng thái email.</p></div>
+        {inbox.data && <Pagination page={inbox.page} total={inbox.data.total} size={inbox.size} onChange={inbox.setPage} />}
+      </section>
     </main>
   );
 }

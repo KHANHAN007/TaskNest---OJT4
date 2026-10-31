@@ -47,7 +47,7 @@ def run(request, sql, gateway, payload, owner, other):
     # Locked tasks and archived projects reject both inserts and edits.
     prefix=f'/api/work/projects/{p1}/tasks/{t1}'
     def move(status,version,note='',confirmed=False):
-        result=request(gateway,body={'status':status,'version':version,'note':note,'confirmed':confirmed},path=prefix+'/status',method='PUT')
+        result=request(gateway,body={'status':status,'version':version,'note':note,'confirmed':confirmed,**({'resultUrl':'https://example.com/result'} if status=='REVIEW' else {})},path=prefix+'/status',method='PUT')
         assert result[0]==200,result
     move('IN_PROGRESS',0);move('REVIEW',1,'Kết quả');move('DONE',2,confirmed=True)
     assert add(p1,t1,base+timedelta(days=1),base+timedelta(days=1,hours=1))[0]==409

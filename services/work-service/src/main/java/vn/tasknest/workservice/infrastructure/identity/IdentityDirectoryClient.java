@@ -46,5 +46,16 @@ public class IdentityDirectoryClient {
         }
     }
     public record Recipient(String id, String email) {}
+    public byte[] avatar(String id) {
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        try {
+            return client.get().uri("/internal/identity/profiles/{id}/avatar", id)
+                .header("Authorization",request.getHeader("Authorization")).retrieve().body(byte[].class);
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new WorkException(HttpStatus.NOT_FOUND,"AVATAR_NOT_FOUND","Tài khoản chưa có ảnh đại diện.");
+        } catch (RestClientException ex) {
+            throw new WorkException(HttpStatus.SERVICE_UNAVAILABLE,"AVATAR_UNAVAILABLE","Không thể tải ảnh đại diện.");
+        }
+    }
     public record DisplayUser(String id, String fullName) {}
 }

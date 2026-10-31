@@ -1,3 +1,4 @@
+import { TasksNeedingReviewPage } from '../features/tasks/pages/TasksNeedingReviewPage';
 import { countActionableInvitations } from '../features/projects';
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
 import { useCallback } from 'react';
@@ -11,7 +12,6 @@ import {
   registerAccount,
   SessionPage,
   useSession,
-  LogoutButton,
 } from '../features/auth';
 import { JoinProjectPage } from '../features/projects/pages/JoinProjectPage';
 import { ProjectDetailRoute } from '../features/projects/pages/ProjectDetailRoute';
@@ -264,6 +264,8 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
       />
     ) : pathname === '/invitations' || pathname === '/my-invitations' ? (
       <MyInvitationsPage />
+    ) : pathname === '/tasks-needing-review' ? (
+      <TasksNeedingReviewPage tasks={tasks} projects={projects} />
     ) : pathname === '/my-tasks' || pathname === '/tasks' ? (
       <MyTasksPage tasks={personalTasks} now={now} />
     ) : pathname === '/my-projects' || pathname === '/projects' ? (
@@ -291,7 +293,6 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
   return (
     <AppLayout
       data={shell}
-      actions={route.kind === 'profile' ? undefined : <LogoutButton />}
       title={project?.name ?? 'Không gian cá nhân'}
       timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}
     >

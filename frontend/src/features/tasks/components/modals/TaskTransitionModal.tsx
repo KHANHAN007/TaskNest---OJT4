@@ -1,3 +1,5 @@
+import { uploadFile } from '../../../collaboration/api/collaboration.api';
+import { ProtectedFile } from '../../../collaboration/components/ProtectedFile';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
 import { Button } from '../../../../shared/ui/Button';
@@ -9,6 +11,7 @@ import {
 } from '../../api/task.api';
 import { needsTransitionNote, statusLabels } from '../../model/task-board';
 import type { Task, TaskStatus } from '../../model/task.types';
+import { businessToday } from '../../../../shared/utils/business-date';
 
 export function TaskTransitionModal({
   task,
@@ -21,6 +24,14 @@ export function TaskTransitionModal({
 }) {
   const workspace = useWorkspace();
   const [note, setNote] = useState('');
+  const [resultType, setResultType] = useState<'FILE' | 'LINK'>('FILE');
+  const [resultUrl, setResultUrl] = useState('');
+  const [resultFile, setResultFile] = useState<File>();
+  const uploadRef = useRef<{file: File; id: number} | undefined>(undefined);
+
+  const rework = task.status === 'REVIEW' && target === 'IN_PROGRESS';
+  const [deadline, setDeadline] = useState('');
+  const [estimate, setEstimate] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -47,6 +58,17 @@ export function TaskTransitionModal({
   const required = needsTransitionNote(task.status, target);
   const submit = async () => {
     if (!workspace.userId || busy.current) return;
+    if (target === 'REVIEW') {
+      if (resultType === 'FILE' && (!resultFile || resultFile.size === 0 || resultFile.size > 20 * 1024 * 1024)) { setError('Chọn tệp kết quả từ 1 byte đến 20 MiB.'); return; }
+      if (resultType === 'LINK') {
+        try { const url = new URL(resultUrl.trim()); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(); }
+        catch { setError('Nhập liên kết HTTP/HTTPS hợp lệ.'); return; }
+      }
+    }
+    if (rework && (!deadline || deadline < businessToday(Date.now()) || (task.startDate && deadline < task.startDate) || !Number.isFinite(Number(estimate)) || Number(estimate) <= 0 || !Number.isSafeInteger(Math.round(Number(estimate) * 3600)))) {
+      setError('Nhập deadline giao lại từ hôm nay, không trước ngày bắt đầu và giờ ước tính lớn hơn 0.');
+      return;
+    }
     if (task.status === 'REVIEW' && !submission) {
       setError('Cần tải kết quả đang chờ duyệt trước khi xác nhận.');
       return;
@@ -59,11 +81,21 @@ export function TaskTransitionModal({
     setSaving(true);
     setError('');
     try {
+      let resultFileId: number | undefined;
+      if (target === 'REVIEW' && resultType === 'FILE' && resultFile) {
+        if (uploadRef.current?.file !== resultFile) {
+          const uploaded = await uploadFile(task.projectId, resultFile, 'PROJECT_DOCUMENT', crypto.randomUUID());
+          uploadRef.current = { file: resultFile, id: uploaded.data.id };
+        }
+        resultFileId = uploadRef.current.id;
+      }
       await transitionTask(workspace.userId, task.projectId, task.id, {
         version: task.version,
         status: target,
         note: note.trim(),
         confirmed,
+        ...(target === 'REVIEW' ? (resultType === 'LINK' ? { resultUrl: resultUrl.trim() } : { resultFileId }) : {}),
+        ...(rework ? { deadlineOn: deadline, estimatedSeconds: Math.max(1, Math.round(Number(estimate) * 3600)) } : {}),
       });
       await workspace.refresh();
       onClose();
@@ -86,7 +118,7 @@ export function TaskTransitionModal({
       onClose={() => {
         if (!busy.current) onClose();
       }}
-      title={statusLabels[target]}
+      title={rework ? 'Giao lại nhiệm vụ' : statusLabels[target]}
       description={`${task.code} · ${task.title}`}
     >
       <form
@@ -116,12 +148,28 @@ export function TaskTransitionModal({
                 <p className="mt-2 whitespace-pre-wrap break-words text-muted">
                   {submission.resultNote}
                 </p>
+                {submission.resultUrl && <a className="text-accent break-all" href={submission.resultUrl} target="_blank" rel="noopener noreferrer">Mở liên kết kết quả ↗</a>}
+                {submission.fileId && <ProtectedFile project={task.projectId} id={submission.fileId} name={submission.fileName || 'kết quả'}/>}
+
               </>
             ) : (
               <p role="status">Đang tải kết quả đã nộp...</p>
             )}
           </section>
         )}
+        {rework && <section className="space-y-4 rounded-xl border border-line bg-panel p-4">
+          <h3 className="text-sm font-semibold">Kế hoạch thực hiện lại</h3>
+          <p className="text-xs text-muted">Người phụ trách: {task.assignee.name}. Deadline cũ: {task.deadline || 'Chưa có'} · Ước tính cũ: {task.estimatedHours} giờ.</p>
+          <div className="field-row"><label className="field"><span>Deadline giao lại *</span><input type="date" required disabled={saving} value={deadline} onChange={e => setDeadline(e.target.value)} /></label><label className="field"><span>Ước tính mới (giờ) *</span><input type="number" min="0.01" step="0.01" required disabled={saving} value={estimate} onChange={e => setEstimate(e.target.value)} /></label></div>
+          <p className="text-xs text-muted">Ước tính mới là tổng thời gian dự kiến của nhiệm vụ. Giờ đã ghi và các lần nộp cũ được giữ nguyên; timer không tự chạy lại.</p>
+        </section>}
+        {target === 'REVIEW' && <section className="space-y-4">
+          <div className="segmented" aria-label="Hình thức nộp kết quả">
+            <button type="button" disabled={saving} className={resultType === 'FILE' ? 'active' : ''} onClick={() => setResultType('FILE')}>Gửi file</button>
+            <button type="button" disabled={saving} className={resultType === 'LINK' ? 'active' : ''} onClick={() => setResultType('LINK')}>Gửi link</button>
+          </div>
+          {resultType === 'FILE' ? <label className="field"><span>Tệp kết quả *</span><input type="file" required disabled={saving} accept=".png,.jpg,.jpeg,.pdf,.docx,.xlsx,.pptx,.txt,.csv,.zip" onChange={e => setResultFile(e.target.files?.[0])}/><small>PNG, JPG, PDF, DOCX, XLSX, PPTX, TXT, CSV hoặc ZIP · tối đa 20 MiB.</small></label> : <label className="field"><span>Liên kết kết quả *</span><input type="url" required maxLength={2048} placeholder="https://..." disabled={saving} value={resultUrl} onChange={e => setResultUrl(e.target.value)}/><small>Đảm bảo người duyệt có quyền truy cập liên kết.</small></label>}
+        </section>}
         {required && (
           <label className="grid gap-2 text-sm font-medium">
             {target === 'REVIEW' ? 'Ghi chú kết quả' : 'Lý do'}

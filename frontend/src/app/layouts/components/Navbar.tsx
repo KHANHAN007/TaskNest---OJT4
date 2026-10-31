@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
 import type { LayoutUser } from '../layout.types';
+import { Icon } from '../../../shared/ui/Icon';
 
 type NavbarProps = {
   title?: string;
@@ -24,7 +25,7 @@ export function Navbar({
 }: NavbarProps) {
   const { theme, setTheme } = useTheme();
   return (
-    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-20 flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6">
       <button
         type="button"
         onClick={onMenuClick}
@@ -46,7 +47,7 @@ export function Navbar({
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
       </button>
-      <p className="hidden truncate text-sm text-muted sm:block">{title}</p>
+      <nav aria-label="Đường dẫn" className="hidden min-w-0 items-center gap-2 text-xs text-muted sm:flex">{title !== 'Không gian cá nhân' ? <><a href="/my-projects" className="shrink-0 hover:text-accent">Dự án</a><Icon name="chevron" size={14} /><strong className="truncate text-ink">{title}</strong></> : <span>{title}</span>}</nav>
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         {timer && <div className="hidden sm:block">{timer}</div>}
         {actions}
@@ -96,12 +97,13 @@ export function Navbar({
               {user.initials}
             </span>
           )}
-          <span className="hidden text-left leading-tight sm:block">
-            <span className="block text-sm font-semibold">{user.name}</span>
-            <span className="block text-[11px] text-muted">
+          <span className="hidden max-w-40 text-right leading-tight sm:block">
+            <span className="block truncate text-xs font-semibold">{user.name}</span>
+            <span className="block truncate text-[10px] text-muted">
               {user.specialty}
             </span>
           </span>
+          <span className="hidden text-muted sm:block"><Icon name="chevron" size={14} /></span>
         </a>
       </div>
     </header>

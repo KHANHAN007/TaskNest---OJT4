@@ -1,5 +1,8 @@
+import { AccountName } from '../../profile/components/AccountName';
+import { TaskDeadlineAlert } from './TaskDeadlineAlert';
 import { useState, type ReactNode } from 'react';
 import { Pagination } from '../../../shared/ui/Pagination';
+import { UserAvatar } from '../../profile/components/UserAvatar';
 import type { Task } from '../model/task.types';
 import { TaskPriorityBadge, TaskStatusBadge } from './TaskStatusBadge';
 
@@ -121,13 +124,13 @@ export function TaskTable({
       {/* Task List Table */}
       <div className="overflow-hidden rounded-2xl border border-line bg-surface/70 shadow-xs backdrop-blur-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="task-list-table">
             <thead>
               <tr className="border-b border-line bg-panel/50 text-muted">
                 <th className="py-3 px-4 font-semibold">Nhiệm vụ</th>
                 <th className="py-3 px-4 font-semibold">Người phụ trách</th>
-                <th className="py-3 px-4 font-semibold">Trạng thái</th>
                 <th className="py-3 px-4 font-semibold">Ưu tiên</th>
+                <th className="py-3 px-4 font-semibold">Trạng thái</th>
                 <th className="py-3 px-4 font-semibold">Deadline</th>
                 <th className="py-3 px-4 font-semibold">Ước tính</th>
                 {renderActions && (
@@ -146,13 +149,13 @@ export function TaskTable({
                     >
                       {/* Task Title & Code */}
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-[11px] font-semibold text-muted">
+                        <div className="grid gap-1.5">
+                          <span className="text-[11px] text-muted">
                             {task.code}
                           </span>
                           <a
                             href={`/tasks/${task.id}`}
-                            className="font-medium text-ink group-hover:text-accent"
+                            className="font-semibold text-ink group-hover:text-accent"
                           >
                             {task.title}
                           </a>
@@ -162,11 +165,14 @@ export function TaskTable({
                       {/* Assignee */}
                       <td className="py-3 px-4 text-ink/90">
                         <div className="flex items-center gap-2">
-                          <span className="flex size-6 items-center justify-center rounded-full bg-tint text-[10px] font-bold text-accent">
-                            {task.assignee.avatarText || 'U'}
-                          </span>
-                          <span>{task.assignee.name}</span>
+                          <UserAvatar userId={task.assignee.id} projectId={task.projectId} name={task.assignee.name} className="size-6" />
+                          <AccountName userId={task.assignee.id} name={task.assignee.name} />
                         </div>
+                      </td>
+
+                      {/* Priority */}
+                      <td className="py-3 px-4">
+                        <TaskPriorityBadge priority={task.priority} />
                       </td>
 
                       {/* Status */}
@@ -179,14 +185,9 @@ export function TaskTable({
                         )}
                       </td>
 
-                      {/* Priority */}
-                      <td className="py-3 px-4">
-                        <TaskPriorityBadge priority={task.priority} />
-                      </td>
-
                       {/* Deadline */}
                       <td className="py-3 px-4 text-muted">
-                        {task.deadline || '—'}
+                        <div className="space-y-2"><span>{task.deadline || '—'}</span><TaskDeadlineAlert task={task} /></div>
                       </td>
 
                       {/* Estimated Hours */}

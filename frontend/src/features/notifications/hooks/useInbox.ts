@@ -50,11 +50,21 @@ export function useInbox(userId?: string) {
     };
   }, [refresh, userId]);
   const read = async (id: number) => {
-    if (!userId || busy.current) return;
+    if (!userId || busy.current || activeUser.current !== userId) return false;
     busy.current = true;
     try {
       await markNotificationRead(userId, id);
+      if (activeUser.current !== userId) return false;
+      setState(previous => {
+        if (previous.userId !== userId || !previous.data) return previous;
+        const unread = previous.data.items.some(item => item.id === id && !item.readAt);
+        return { ...previous, data: { ...previous.data,
+          unreadCount: Math.max(0, previous.data.unreadCount - (unread ? 1 : 0)),
+          items: previous.data.items.map(item => item.id === id && !item.readAt ? { ...item, readAt: new Date().toISOString() } : item),
+        } };
+      });
       await refresh();
+      return true;
     } catch (error) {
       if (activeUser.current === userId)
         setState((previous) => ({
@@ -64,9 +74,30 @@ export function useInbox(userId?: string) {
               ? error.message
               : 'Không thể đánh dấu đã đọc.',
         }));
+      return false;
     } finally {
       busy.current = false;
     }
+  };
+  const readAll = async () => {
+    if (!userId || busy.current) return;
+    busy.current = true;
+    try {
+      const first = await getInbox(userId, 0, 50);
+      const unread = first.items.filter(item => !item.readAt).map(item => item.id);
+      for (let next = 1; next * 50 < first.total; next++) {
+        if (activeUser.current !== userId) return;
+        const batch = await getInbox(userId, next, 50);
+        unread.push(...batch.items.filter(item => !item.readAt).map(item => item.id));
+      }
+      for (const id of unread) {
+        if (activeUser.current !== userId) return;
+        await markNotificationRead(userId, id);
+      }
+      await refresh();
+    } catch (error) {
+      if (activeUser.current === userId) setState(previous => ({ ...previous, error: error instanceof Error ? error.message : 'Không thể đánh dấu tất cả đã đọc.' }));
+    } finally { busy.current = false; }
   };
   return {
     ...(state.userId === userId ? state : {}),
@@ -76,5 +107,6 @@ export function useInbox(userId?: string) {
     setSize: (value: number) => { setSize(value);setPage(0); },
     refresh,
     read,
+    readAll,
   };
 }

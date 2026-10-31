@@ -1,3 +1,4 @@
+import { ConfirmDialog, type Confirmation } from '../../../../shared/ui/ConfirmDialog';
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Modal } from '../../../../shared/ui/Modal';
@@ -20,6 +21,7 @@ export function ShareProjectModal({
   projectName: string;
   onClose: () => void;
 }) {
+  const [confirmation, setConfirmation] = useState<Confirmation>();
   const [link, setLink] = useState<ProjectShareLink | null>();
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -49,15 +51,6 @@ export function ShareProjectModal({
   const url = link ? projectJoinUrl(window.location.origin, link.code) : '';
   const update = async (action: 'CREATE' | 'ROTATE' | 'DISABLE') => {
     if (busy.current) return;
-    if (
-      action !== 'CREATE' &&
-      !window.confirm(
-        action === 'ROTATE'
-          ? 'Tạo lại sẽ vô hiệu hóa link và QR cũ. Tiếp tục?'
-          : 'Tắt link và QR hiện tại?',
-      )
-    )
-      return;
     busy.current = true;
     setPending(true);
     setError('');
@@ -74,6 +67,7 @@ export function ShareProjectModal({
     }
   };
   return (
+    <>
     <Modal
       open={open}
       onClose={() => {
@@ -135,14 +129,14 @@ export function ShareProjectModal({
             <div className="flex gap-3">
               <button
                 disabled={pending}
-                onClick={() => void update('ROTATE')}
+                onClick={() => setConfirmation({ title: 'Tạo lại link / QR', description: 'Link và QR cũ sẽ bị vô hiệu hóa. Các yêu cầu đã gửi được giữ lại.', run: () => void update('ROTATE') })}
                 className="flex-1 rounded-xl border border-line p-2 text-sm disabled:opacity-50"
               >
                 Tạo lại link / QR
               </button>
               <button
                 disabled={pending}
-                onClick={() => void update('DISABLE')}
+                onClick={() => setConfirmation({ title: 'Tắt liên kết', description: 'Người dùng sẽ không thể gửi yêu cầu mới qua link hoặc QR hiện tại. Các yêu cầu đã gửi được giữ lại.', run: () => void update('DISABLE') })}
                 className="rounded-xl border border-line p-2 text-sm text-red-500 disabled:opacity-50"
               >
                 Tắt liên kết
@@ -171,5 +165,7 @@ export function ShareProjectModal({
         )}
       </div>
     </Modal>
+    <ConfirmDialog confirmation={open ? confirmation : undefined} onClose={() => setConfirmation(undefined)} />
+    </>
   );
 }

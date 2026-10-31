@@ -24,6 +24,8 @@ import {
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { EditProjectModal } from './modals/EditProjectModal';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Button } from '../../../shared/ui/Button';
 
 export function MyProjectsView({
   progressByProject = {},
@@ -178,7 +180,7 @@ export function MyProjectsView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="my-projects-page space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -191,45 +193,7 @@ export function MyProjectsView({
         </div>
       )}
 
-      {/* 1. Header Row */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-accent">
-            KHÔNG GIAN CÁ NHÂN
-          </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Dự án của tôi
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Những dự án bạn đang sở hữu hoặc tham gia.
-          </p>
-        </div>
-
-        {/* Action Button: + Tạo dự án */}
-        <div className="shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-on-accent shadow-xs transition hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <svg
-              className="size-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="2.5"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 4.5v15m7.5-7.5h-15"
-              />
-            </svg>
-            Tạo dự án
-          </button>
-        </div>
-      </div>
+      <PageHeader eyebrow="KHÔNG GIAN CÁ NHÂN" title="Dự án của tôi" description="Những dự án bạn đang sở hữu hoặc tham gia." actions={<Button onClick={() => setIsCreateModalOpen(true)}>Tạo dự án</Button>} />
 
       {/* 2. Filter Toolbar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface/60 p-3 backdrop-blur-xs sm:flex-row sm:items-center sm:justify-between">
@@ -386,7 +350,7 @@ export function MyProjectsView({
       {/* 4. Project Cards Grid */}
       {filteredProjects.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="project-catalog">
             {visibleProjects.map((project) => (
               <ProjectCard
                 key={project.id}

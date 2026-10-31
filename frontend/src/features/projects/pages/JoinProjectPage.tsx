@@ -6,6 +6,7 @@ import {
 } from '../api/invitation.api';
 import { navigateTo } from '../../../app/router/location';
 import { useWorkspace } from '../../workspace';
+import { Button } from '../../../shared/ui/Button';
 export function JoinProjectPage({
   code,
   userId,
@@ -122,12 +123,9 @@ export function JoinProjectPage({
                 className="mt-2 w-full resize-none rounded-xl border border-line bg-canvas p-3 font-normal text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
               />
             </label>
-            <button
-              disabled={pending}
-              className="w-full rounded-xl bg-accent p-3 text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
+            <Button type="submit" loading={pending} className="w-full">
               {pending ? 'Đang gửi…' : 'Yêu cầu tham gia'}
-            </button>
+            </Button>
           </form>
         ))}
       </section>

@@ -21,24 +21,26 @@ public class TaskWorkflowService {
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final Clock clock;
+    private final vn.tasknest.workservice.application.collaboration.ProjectFileService files;
 
-    public TaskWorkflowService(JdbcTemplate db, ProjectPermissionService permissions, Clock clock) {
+    public TaskWorkflowService(JdbcTemplate db, ProjectPermissionService permissions, Clock clock, vn.tasknest.workservice.application.collaboration.ProjectFileService files) {
         this.db = db;
         this.permissions = permissions;
         this.clock = clock;
+        this.files = files;
     }
 
     private WorkException conflict(String message) {
         return new WorkException(HttpStatus.CONFLICT, "TASK_TRANSITION_CONFLICT", message);
     }
 
-    public record Submission(int number, String resultNote, String decision, java.time.Instant submittedAt) {}
+    public record Submission(int number, String resultNote, String decision, java.time.Instant submittedAt, String resultUrl, Long fileId, String fileName) {}
 
     @Transactional(readOnly = true)
     public Submission latestSubmission(WorkActor actor, Long projectId, Long taskId) {
         permissions.requireMember(projectId, actor);
-        var rows = db.query("SELECT s.submission_no,s.result_note,s.decision,s.submitted_at FROM tasks t LEFT JOIN task_submissions s ON s.id=t.latest_submission_id AND s.task_id=t.id WHERE t.project_id=? AND t.id=?",
-            (rs, index) -> rs.getObject("submission_no") == null ? null : new Submission(rs.getInt("submission_no"), rs.getString("result_note"), rs.getString("decision"), rs.getTimestamp("submitted_at").toInstant()), projectId, taskId);
+        var rows = db.query("SELECT s.submission_no,s.result_note,s.decision,s.submitted_at,s.result_url,s.result_file_id,f.original_name FROM tasks t LEFT JOIN task_submissions s ON s.id=t.latest_submission_id AND s.task_id=t.id LEFT JOIN stored_files f ON f.id=s.result_file_id AND f.project_id=t.project_id WHERE t.project_id=? AND t.id=?",
+            (rs, index) -> rs.getObject("submission_no") == null ? null : new Submission(rs.getInt("submission_no"), rs.getString("result_note"), rs.getString("decision"), rs.getTimestamp("submitted_at").toInstant(),rs.getString("result_url"),rs.getObject("result_file_id",Long.class),rs.getString("original_name")), projectId, taskId);
         if (rows.isEmpty()) throw new WorkException(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "Không tìm thấy nhiệm vụ trong dự án.");
         return rows.getFirst();
     }
@@ -46,6 +48,12 @@ public class TaskWorkflowService {
     @Transactional
     public void transition(WorkActor actor, Long projectId, Long taskId, long version,
             String target, String note, boolean confirmed) {
+        transition(actor,projectId,taskId,version,target,note,confirmed,null,null,null,null);
+    }
+
+    @Transactional
+    public void transition(WorkActor actor, Long projectId, Long taskId, long version,
+            String target, String note, boolean confirmed, java.time.LocalDate deadlineOn, Long estimatedSeconds, String resultUrl, Long resultFileId) {
         var access = permissions.requireWritable(projectId, actor);
         var rows = db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE", projectId, taskId);
         if (rows.isEmpty()) throw new WorkException(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "Không tìm thấy nhiệm vụ trong dự án.");
@@ -64,12 +72,30 @@ public class TaskWorkflowService {
         boolean cancel = Set.of("TODO", "IN_PROGRESS", "IN_REVIEW").contains(before) && "CANCELLED".equals(after);
         if (!(start || submit || approve || reject || reopen || cancel))
             throw conflict("Không được chuyển nhiệm vụ theo luồng trạng thái này.");
+        if(submit && !assignee)
+            throw new WorkException(HttpStatus.FORBIDDEN, "TASK_FORBIDDEN", "Chỉ người phụ trách nhiệm vụ được gửi kết quả chờ duyệt.");
         if ((!manager && !assignee) || (!manager && (approve || reject || reopen || cancel)))
             throw new WorkException(HttpStatus.FORBIDDEN, "TASK_FORBIDDEN", "Bạn không có quyền chuyển trạng thái nhiệm vụ này.");
         String text = note == null ? "" : note.trim();
         if ((submit || reject || reopen || cancel) && (text.isEmpty() || text.length() > 4000))
             throw conflict("Vui lòng nhập ghi chú hoặc lý do từ 1 đến 4000 ký tự.");
         if (approve && !confirmed) throw conflict("Cần xác nhận kết quả đạt yêu cầu trước khi duyệt.");
+        if(reject){
+            var today=java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+            if(deadlineOn==null || deadlineOn.isBefore(today) || estimatedSeconds==null || estimatedSeconds<=0)
+                throw conflict("Yêu cầu làm lại phải có deadline từ hôm nay và giờ ước tính lớn hơn 0.");
+            if(task.get("starts_on") instanceof java.sql.Date startDate && deadlineOn.isBefore(startDate.toLocalDate()))
+                throw conflict("Deadline giao lại không được trước ngày bắt đầu nhiệm vụ.");
+        } else if(deadlineOn!=null || estimatedSeconds!=null) throw conflict("Chỉ cập nhật kế hoạch giao lại trong thao tác Yêu cầu làm lại.");
+        String url=resultUrl==null?"":resultUrl.trim();
+        if(submit){
+            if(url.isEmpty()==(resultFileId==null)) throw conflict("Chọn gửi một tệp hoặc một liên kết kết quả.");
+            if(!url.isEmpty()) {
+                try { var uri=java.net.URI.create(url); if(url.length()>2048 || uri.getHost()==null || uri.getUserInfo()!=null || !Set.of("https","http").contains(uri.getScheme())) throw new IllegalArgumentException(); }
+                catch(IllegalArgumentException ex){throw conflict("Liên kết kết quả phải là địa chỉ HTTP/HTTPS hợp lệ.");}
+            }
+            if(resultFileId!=null) files.attach(actor,projectId,resultFileId,"PROJECT_DOCUMENT");
+        } else if(!url.isEmpty() || resultFileId!=null) throw conflict("Chỉ đính kèm kết quả khi gửi chờ duyệt.");
         Timestamp now = Timestamp.from(clock.instant());
         Long latest = task.get("latest_submission_id") == null ? null : ((Number) task.get("latest_submission_id")).longValue();
         if (submit) {
@@ -83,6 +109,7 @@ public class TaskWorkflowService {
                 return statement;
             }, key);
             latest = Objects.requireNonNull(key.getKey()).longValue();
+            db.update("UPDATE task_submissions SET result_url=?,result_file_id=? WHERE id=?",url.isEmpty()?null:url,resultFileId,latest);
         }
         if (approve || reject || (cancel && "IN_REVIEW".equals(before))) {
             if (latest == null) throw conflict("Nhiệm vụ không có lần nộp kết quả đang chờ duyệt.");
@@ -102,6 +129,11 @@ public class TaskWorkflowService {
         }
         db.update("UPDATE tasks SET status=?,latest_submission_id=?,accepted_submission_id=?,completed_at=?,cancelled_at=?,cancellation_reason=?,version=version+1,updated_at=? WHERE id=? AND project_id=?",
             after, latest, approve ? latest : null, approve ? now : null, cancel ? now : null, cancel ? text : null, now, taskId, projectId);
+        if(reject){
+            db.update("UPDATE tasks SET deadline_on=?,estimated_seconds=? WHERE id=? AND project_id=?",deadlineOn,estimatedSeconds,taskId,projectId);
+            db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,before_data,after_data,created_at) VALUES(?,?,?,'TASK_UPDATED','TASK',?,JSON_OBJECT('deadline_on',?,'estimated_seconds',?),JSON_OBJECT('deadline_on',?,'estimated_seconds',?,'reason',?),?)",
+                projectId,taskId,actor.userId(),String.valueOf(taskId),task.get("deadline_on"),task.get("estimated_seconds"),deadlineOn,estimatedSeconds,text,now);
+        }
         db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,before_data,after_data,created_at) VALUES(?,?,?,?,'TASK',?,JSON_OBJECT('status',?),JSON_OBJECT('status',?,'note',?,'submissionId',?,'assigneeId',?),?)",
             projectId, taskId, actor.userId(), "TASK_" + (start ? "STARTED" : submit ? "SUBMITTED" : approve ? "APPROVED" : reject ? "REJECTED" : reopen ? "REOPENED" : "CANCELLED"), String.valueOf(taskId), before, after, text, latest, task.get("assignee_user_id"), now);
     }

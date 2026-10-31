@@ -16,7 +16,7 @@ export function AuthCardLayout({ children }: { children: ReactNode }) {
         <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -z-10 hidden size-[580px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-accent/15 sm:block" />
         <div className="auth-card w-full rounded-2xl border border-line bg-surface p-6 shadow-auth-card sm:p-8">{children}</div>
       </main>
-      <footer className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-3 px-6 py-6 text-xs text-muted"><span>© 2025 TaskNest</span><a href="/" className="hover:text-accent">Về trang giới thiệu</a></footer>
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-3 px-6 py-6 text-xs text-muted"><span>TaskNest · Quản lý công việc và dự án</span><a href="/" className="hover:text-accent">Về trang giới thiệu</a></footer>
     </div>
   );
 }

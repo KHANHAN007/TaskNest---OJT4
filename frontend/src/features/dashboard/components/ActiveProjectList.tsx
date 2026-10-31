@@ -1,4 +1,5 @@
-import type { ActiveProject, ProjectRole } from '../model/dashboard.types';
+import type { ActiveProject } from '../model/dashboard.types';
+import { RoleBadge } from '../../../shared/ui/RoleBadge';
 import { getCompletionPercentage } from '../model/progress';
 import { DashboardPanel } from './DashboardPanel';
 
@@ -10,11 +11,6 @@ const toneClasses: Record<ActiveProject['tone'], string> = {
   review: 'bg-review-soft text-review',
 };
 
-const roleLabel: Record<ProjectRole, string> = {
-  owner: 'Owner',
-  manager: 'Manager',
-  member: 'Member',
-};
 
 export function ActiveProjectList({ projects }: { projects: ActiveProject[] }) {
   return (
@@ -38,7 +34,7 @@ export function ActiveProjectList({ projects }: { projects: ActiveProject[] }) {
                       <span className="text-sm font-bold tabular-nums">{percent === null ? 'Chưa có nhiệm vụ' : `${percent}%`}</span>
                     </span>
                     <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[11px] text-muted">
-                      <span className="truncate">{project.memberCount} thành viên · Bạn là {roleLabel[project.role]}</span>
+                      <span>{project.memberCount} thành viên · <RoleBadge role={project.role} prefix="Bạn là " /></span>
                     </span>
                     <span className="mt-1.5 flex items-center gap-3">
                       {percent !== null && <span

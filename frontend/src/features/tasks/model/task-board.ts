@@ -73,7 +73,7 @@ export function availableTransitions(
     case 'TODO':
       return manager ? ['IN_PROGRESS', 'CANCELLED'] : ['IN_PROGRESS'];
     case 'IN_PROGRESS':
-      return manager ? ['REVIEW', 'CANCELLED'] : ['REVIEW'];
+      return assignee ? (manager ? ['REVIEW', 'CANCELLED'] : ['REVIEW']) : manager ? ['CANCELLED'] : [];
     case 'REVIEW':
       return manager ? ['DONE', 'IN_PROGRESS', 'CANCELLED'] : [];
     case 'DONE':
