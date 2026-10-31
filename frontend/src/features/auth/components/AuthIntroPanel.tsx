@@ -1,9 +1,10 @@
+import { BrandLogo } from '../../../shared/ui/BrandLogo';
 export function AuthIntroPanel() {
   return (
     <aside className="relative isolate hidden flex-col overflow-hidden bg-panel px-12 py-10 text-ink lg:flex xl:px-16">
           <div aria-hidden="true" className="pointer-events-none absolute -left-52 top-24 -z-10 size-[550px] rounded-full border border-accent/15" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-28 top-48 -z-10 size-[360px] rounded-full border border-accent/15" />
-          <a href="/" className="flex w-fit items-center gap-3 text-xl font-semibold tracking-tight"><span className="flex size-9 items-center justify-center rounded-xl bg-accent text-on-accent text-lg font-bold">T</span>TaskNest</a>
+          <a href="/" className="flex w-fit items-center gap-3 text-xl font-semibold tracking-tight"><BrandLogo /></a>
           <div className="my-auto max-w-md py-16">
             <p className="mb-6 text-xs font-medium uppercase tracking-[0.24em] text-accent">Không gian làm việc của nhóm</p>
             <h1 className="text-4xl font-semibold leading-[1.2] tracking-tight xl:text-5xl">Cùng một mục tiêu.<br /><span className="text-accent">Cùng một nơi làm việc.</span></h1>
@@ -16,7 +17,7 @@ export function AuthIntroPanel() {
               </ul>
             </div>
           </div>
-          <p className="text-xs text-muted">© 2025 TaskNest</p>
+          <p className="text-xs text-muted">© 2026 TaskNest</p>
         </aside>
   );
 }
