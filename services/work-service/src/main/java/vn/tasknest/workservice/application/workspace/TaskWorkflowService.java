@@ -72,8 +72,8 @@ public class TaskWorkflowService {
         boolean cancel = Set.of("TODO", "IN_PROGRESS", "IN_REVIEW").contains(before) && "CANCELLED".equals(after);
         if (!(start || submit || approve || reject || reopen || cancel))
             throw conflict("Không được chuyển nhiệm vụ theo luồng trạng thái này.");
-        if(submit && !assignee)
-            throw new WorkException(HttpStatus.FORBIDDEN, "TASK_FORBIDDEN", "Chỉ người phụ trách nhiệm vụ được gửi kết quả chờ duyệt.");
+        if((start || submit) && !assignee)
+            throw new WorkException(HttpStatus.FORBIDDEN, "TASK_FORBIDDEN", "Chỉ người phụ trách nhiệm vụ được bắt đầu hoặc gửi kết quả chờ duyệt.");
         if ((!manager && !assignee) || (!manager && (approve || reject || reopen || cancel)))
             throw new WorkException(HttpStatus.FORBIDDEN, "TASK_FORBIDDEN", "Bạn không có quyền chuyển trạng thái nhiệm vụ này.");
         String text = note == null ? "" : note.trim();
