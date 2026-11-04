@@ -1,7 +1,7 @@
 import { TasksNeedingReviewPage } from '../features/tasks/pages/TasksNeedingReviewPage';
 import { countActionableInvitations } from '../features/projects';
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
   ForgotPasswordPage,
   ResetPasswordPage,
@@ -10,6 +10,7 @@ import {
   WelcomePage,
   VerifyEmailPage,
   registerAccount,
+  checkSession,
   SessionPage,
   useSession,
 } from '../features/auth';
@@ -52,10 +53,31 @@ export default function App() {
   const pathname = usePathname();
   useClientNavigation();
   const route = resolveRoute(pathname);
+  const session = useSession();
+  const guestPage = ['welcome', 'login', 'register'].includes(route.kind);
+  useEffect(() => {
+    if (guestPage) void checkSession();
+  }, [guestPage]);
+  useEffect(() => {
+    if (guestPage && session.status === 'authenticated')
+      replaceTo(safeReturnTo(new URLSearchParams(window.location.search).get('returnTo')));
+  }, [guestPage, session.status]);
   const finishVerification = useCallback(
     () => replaceTo('/login', { emailVerified: true }),
     [],
   );
+  if (guestPage && session.status !== 'guest') {
+    return (
+      <main role="status" className="p-8 text-center">
+        {session.status === 'error' ? (
+          <>
+            <p>{session.message}</p>
+            <button onClick={() => void checkSession()}>Thử lại</button>
+          </>
+        ) : 'Đang kiểm tra phiên đăng nhập…'}
+      </main>
+    );
+  }
   if (route.kind === 'welcome') return <WelcomePage />;
   if (route.kind === 'register')
     return (
