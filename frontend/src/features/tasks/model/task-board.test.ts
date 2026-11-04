@@ -86,11 +86,12 @@ describe('Kanban filters and workflow', () => {
         availableTransitions({ ...task, status }, 'assigned', 'Member', false),
       ).toEqual([]);
   });
-  it('allows manager start/review and approval while keeping archived projects read-only', () => {
-    expect(availableTransitions(task, 'manager', 'Manager', false)).toEqual([
-      'IN_PROGRESS',
-      'CANCELLED',
-    ]);
+  it('allows managers to cancel and review while keeping archived projects read-only', () => {
+    expect(availableTransitions(task, 'manager', 'Manager', false)).toEqual(['CANCELLED']);
+    for (const role of ['Owner', 'Manager', 'Member']) {
+      expect(availableTransitions(task, 'other', role, false)).not.toContain('IN_PROGRESS');
+      expect(availableTransitions(task, 'assigned', role, false)).toContain('IN_PROGRESS');
+    }
     expect(
       availableTransitions(
         { ...task, status: 'REVIEW' },

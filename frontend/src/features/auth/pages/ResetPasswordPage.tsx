@@ -1,3 +1,4 @@
+import { isAccountPassword } from '../model/credential-policy';
 import { AuthHeading } from '../components/AuthHeading';
 import { useRef, useState, type FormEvent } from 'react';
 import { AuthCardLayout } from '../components/AuthCardLayout';
@@ -10,7 +11,7 @@ export function ResetPasswordPage() {
   const token=new URLSearchParams(window.location.search).get('token')??'';
   async function submit(event:FormEvent) {
     event.preventDefault();if(busy.current)return;
-    if(password.length<8 || new TextEncoder().encode(password).length>72 || password!==confirm){setError('Mật khẩu cần ít nhất 8 ký tự, tối đa 72 byte và xác nhận phải khớp.');return;}
+    if(!isAccountPassword(password) || password!==confirm){setError('Mật khẩu cần ít nhất 8 ký tự, tối đa 72 byte và xác nhận phải khớp.');return;}
     busy.current=true;setPending(true);setError('');
     try { await resetPassword(token,password,confirm);setPassword('');setConfirm('');window.history.replaceState(null,'','/reset-password');setDone(true); }
     catch(error){setError(error instanceof Error?error.message:'Không thể đặt lại mật khẩu.');}

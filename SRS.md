@@ -453,7 +453,7 @@ Tiền điều kiện: người thao tác có quyền theo dự án hoạt độ
 
 | Từ | Đến | Người được thực hiện | Dữ liệu/điều kiện bổ sung |
 | :---- | :---- | :---- | :---- |
-| Chưa bắt đầu | Đang thực hiện | Người phụ trách, Owner, Manager | Kiểm tra trạng thái hiện tại |
+| Chưa bắt đầu | Đang thực hiện | Người phụ trách | Kiểm tra trạng thái hiện tại |
 | Đang thực hiện | Chờ duyệt | Người phụ trách, Owner, Manager | Ghi chú kết quả; kết thúc phiên chạy; lưu lần nộp/deadline |
 | Chờ duyệt | Hoàn thành | Owner, Manager | Ghi người/thời điểm duyệt và lần nộp được chấp nhận |
 | Chờ duyệt | Đang thực hiện | Owner, Manager | Lý do yêu cầu làm lại |

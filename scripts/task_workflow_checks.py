@@ -16,7 +16,8 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     assert move('DONE', 0, confirmed=True)[0] == 409
     assert move('IN_PROGRESS', 0, 'valid-member')[0] == 404  # not a project member
     assert move('IN_PROGRESS', 0, endpoint=f'/api/work/projects/{other_project}/tasks/{task_id}')[0] == 404
-    assert move('IN_PROGRESS', 0)[0] == 200  # owner may start another assignee's task
+    assert move('IN_PROGRESS', 0)[0] == 403  # only the assignee may start
+    assert move('IN_PROGRESS', 0, 'valid-other')[0] == 200
     assert move('REVIEW', 0, 'valid-other', note='Stale version')[0] == 409
     assert move('REVIEW', 1, 'valid-other', note='  ')[0] == 409
     timer = request(gateway, 'valid-other', path=prefix+'/timer', method='POST')
@@ -34,8 +35,9 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     assert move('DONE', 2)[0] == 409
     assert move('IN_PROGRESS', 2, note='Cần sửa API')[0] == 409
     assert state() == 'IN_REVIEW:2'
-    assert move('IN_PROGRESS', 2, note='Cần sửa API', deadlineOn='2099-12-31', estimatedSeconds=7200)[0] == 200
-    assert sql(f"SELECT CONCAT(deadline_on,':',estimated_seconds) FROM tasks WHERE id={task_id}") == '2099-12-31:7200'
+    assert move('IN_PROGRESS', 2, note='Cần sửa API', deadlineOn='2099-12-31', estimatedSeconds=task_body['estimatedSeconds'] + 1)[0] == 409
+    assert move('IN_PROGRESS', 2, note='Cần sửa API', deadlineOn='2099-12-31')[0] == 200
+    assert sql(f"SELECT CONCAT(deadline_on,':',estimated_seconds) FROM tasks WHERE id={task_id}") == f"2099-12-31:{task_body['estimatedSeconds']}"
     assert sql(f"SELECT CONCAT(submission_no,':',decision,':',HEX(rejection_reason)) FROM task_submissions WHERE task_id={task_id}") == '1:REJECTED:' + 'Cần sửa API'.encode().hex().upper()
     assert move('REVIEW', 3, 'valid-other', note='Kết quả lần hai')[0] == 200
     assert move('DONE', 4, confirmed=True)[0] == 200
@@ -65,7 +67,7 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     from concurrent.futures import ThreadPoolExecutor
     concurrent_path = path + '/' + str(archived_task)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: move('IN_PROGRESS', 0, endpoint=concurrent_path)[0], range(2)))
+        results = list(pool.map(lambda _: move('IN_PROGRESS', 0, 'valid-other', endpoint=concurrent_path)[0], range(2)))
     assert sorted(results) == [200, 409], results
     # A removed assignee cannot keep using an already loaded board.
     removed_task = create('Kanban removed assignee')

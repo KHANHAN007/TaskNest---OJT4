@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { usePathname } from '../../router/usePathname';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
 import type { LayoutUser } from '../layout.types';
@@ -24,6 +25,7 @@ export function Navbar({
   onMenuClick,
 }: NavbarProps) {
   const { theme, setTheme } = useTheme();
+  const notificationsActive = usePathname() === '/notifications';
   return (
     <header className="sticky top-0 z-20 flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6">
       <button
@@ -54,12 +56,13 @@ export function Navbar({
         <ThemeSwitcher value={theme} onChange={setTheme} />
         <a
           href="/notifications"
+          aria-current={notificationsActive ? 'page' : undefined}
           aria-label={
             unreadCount === undefined
               ? 'Thông báo'
               : `Thông báo (${unreadCount} chưa đọc)`
           }
-          className="relative inline-flex size-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+          className={`relative inline-flex size-9 items-center justify-center rounded-xl border focus-visible:outline-2 focus-visible:outline-accent ${notificationsActive ? 'border-accent bg-tint text-accent' : 'border-line bg-surface text-muted hover:text-ink'}`}
         >
           <svg
             aria-hidden="true"
