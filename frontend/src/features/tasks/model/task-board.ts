@@ -71,7 +71,7 @@ export function availableTransitions(
   if (!manager && !assignee) return [];
   switch (task.status) {
     case 'TODO':
-      return manager ? ['IN_PROGRESS', 'CANCELLED'] : ['IN_PROGRESS'];
+      return assignee ? (manager ? ['IN_PROGRESS', 'CANCELLED'] : ['IN_PROGRESS']) : manager ? ['CANCELLED'] : [];
     case 'IN_PROGRESS':
       return assignee ? (manager ? ['REVIEW', 'CANCELLED'] : ['REVIEW']) : manager ? ['CANCELLED'] : [];
     case 'REVIEW':

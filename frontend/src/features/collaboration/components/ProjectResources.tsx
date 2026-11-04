@@ -6,7 +6,7 @@ import {useWorkspace} from '../../workspace';
 import {Button} from '../../../shared/ui/Button';
 import {Modal} from '../../../shared/ui/Modal';
 import {Pagination} from '../../../shared/ui/Pagination';
-import {deleteResource,listResources,saveResource} from '../api/collaboration.api';
+import {deleteResource,listResources,saveResource,uploadFile,discardFile} from '../api/collaboration.api';
 import {useReloadableData as useCollaborationData} from '../../../shared/hooks/useReloadableData';
 import type {Resource} from '../model/collaboration.types';
 import {FilePicker,type PickedFile} from './FilePicker';
@@ -57,7 +57,34 @@ export function ProjectResources({project,role,archived}:{project:string;role:'O
 }
 function ResourceEditor({project,initial,onClose,onSaved}:{project:string;initial?:Resource;onClose:()=>void;onSaved:()=>void}) {
   const [title,setTitle]=useState(initial?.title??'');const [description,setDescription]=useState(initial?.description??'');const [kind,setKind]=useState<'FILE'|'LINK'>(initial?.resource_type??'LINK');const [url,setUrl]=useState(initial?.link_url??'');const [files,setFiles]=useState<PickedFile[]>([]);const [requestId]=useState(()=>crypto.randomUUID());const [pending,setPending]=useState(false);const [error,setError]=useState('');
-  async function submit(event:FormEvent){event.preventDefault();if(pending)return;setPending(true);setError('');try{await saveResource(project,{requestId,version:initial?.version,title:title.trim(),description:description.trim(),fileId:kind==='FILE'?(initial?.stored_file_id??files[0]?.id??null):null,url:kind==='LINK'?url.trim():null},initial?.id);onSaved();}catch(error){setError(error instanceof Error?error.message:'Không thể lưu.');}finally{setPending(false);}}
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError('');
+    try {
+      let fileId = initial?.stored_file_id ?? null;
+      if (kind === 'FILE' && !initial && files[0]) {
+        const uploaded = await uploadFile(project, files[0].file, 'PROJECT_DOCUMENT', crypto.randomUUID());
+        fileId = uploaded.data.id;
+      }
+      try {
+        await saveResource(project, {
+          requestId, version: initial?.version, title: title.trim(), description: description.trim(),
+          fileId: kind === 'FILE' ? fileId : null, url: kind === 'LINK' ? url.trim() : null,
+        }, initial?.id);
+      } catch (cause) {
+        // Discard only unattached uploads. A lost successful save response must not delete a saved resource.
+        if (!initial && fileId) await discardFile(project, fileId).catch(() => {});
+        throw cause;
+      }
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể lưu.');
+    } finally {
+      setPending(false);
+    }
+  }
   const control='rounded-xl border border-line bg-field p-3';
-  return <Modal open title={initial?'Sửa thông tin tài liệu':'Thêm tài liệu / liên kết'} onClose={()=>{if(!pending)onClose();}}><form onSubmit={submit} className="space-y-4"><label className="grid gap-2 text-sm">Tên hiển thị<input required maxLength={150} className={control} value={title} onChange={e=>setTitle(e.target.value)} disabled={pending}/></label><label className="grid gap-2 text-sm">Mô tả<textarea maxLength={500} className={control} value={description} onChange={e=>setDescription(e.target.value)} disabled={pending}/></label>{!initial&&<label className="grid gap-2 text-sm">Loại mục<select className={control} value={kind} onChange={e=>setKind(e.target.value as 'FILE'|'LINK')} disabled={pending}><option value="LINK">Liên kết</option><option value="FILE">Tệp</option></select></label>}{kind==='LINK'?<label className="grid gap-2 text-sm">Liên kết http/https<input type="url" required maxLength={2048} value={url} onChange={e=>setUrl(e.target.value)} className={control} disabled={pending}/></label>:initial?<p className="text-sm text-muted">{initial.original_name}. Thay nội dung tệp bằng cách xóa mục và thêm tệp mới.</p>:<FilePicker project={project} images={false} value={files} onChange={setFiles} disabled={pending}/>}<p className="text-xs text-muted">Liên kết ngoài vẫn chịu quyền của dịch vụ đích. Tệp được kiểm tra quyền trước khi tải.</p>{error&&<p role="alert" className="text-danger">{error}</p>}<Button type="submit" disabled={pending||(kind==='FILE'&&!initial&&(!files[0]?.id||files[0].status!=='ready'))}>Lưu</Button></form></Modal>;
+  return <Modal open title={initial?'Sửa thông tin tài liệu':'Thêm tài liệu / liên kết'} onClose={()=>{if(!pending)onClose();}}><form onSubmit={submit} className="space-y-4"><label className="grid gap-2 text-sm">Tên hiển thị<input required maxLength={150} className={control} value={title} onChange={e=>setTitle(e.target.value)} disabled={pending}/></label><label className="grid gap-2 text-sm">Mô tả<textarea maxLength={500} className={control} value={description} onChange={e=>setDescription(e.target.value)} disabled={pending}/></label>{!initial&&<label className="grid gap-2 text-sm">Loại mục<select className={control} value={kind} onChange={e=>setKind(e.target.value as 'FILE'|'LINK')} disabled={pending}><option value="LINK">Liên kết</option><option value="FILE">Tệp</option></select></label>}{kind==='LINK'?<label className="grid gap-2 text-sm">Liên kết http/https<input type="url" required maxLength={2048} value={url} onChange={e=>setUrl(e.target.value)} className={control} disabled={pending}/></label>:initial?<p className="text-sm text-muted">{initial.original_name}. Thay nội dung tệp bằng cách xóa mục và thêm tệp mới.</p>:<FilePicker autoUpload={false} project={project} images={false} value={files} onChange={setFiles} disabled={pending}/>}<p className="text-xs text-muted">Liên kết ngoài vẫn chịu quyền của dịch vụ đích. Tệp được kiểm tra quyền trước khi tải.</p>{error&&<p role="alert" className="text-danger">{error}</p>}<Button type="submit" disabled={pending||(kind==='FILE'&&!initial&&!files[0])}>Lưu</Button></form></Modal>;
 }
