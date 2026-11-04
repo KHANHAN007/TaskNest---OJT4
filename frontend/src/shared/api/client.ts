@@ -42,7 +42,7 @@ export async function requestBlob(path: string, accessToken: string): Promise<Bl
 
 export async function requestForm<T>(path: string, body: FormData, accessToken: string): Promise<T> {
   if (!path.startsWith('/api/') || path.includes('..')) throw new Error('Đường dẫn API không hợp lệ.');
-  const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json',Authorization:`Bearer ${accessToken}`},body,signal:AbortSignal.timeout(60000)});
+  const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json',Authorization:`Bearer ${accessToken}`},body,signal:AbortSignal.timeout(120000)});
   const result=await response.json().catch(()=>null) as {message?:string}|null;
   if(!response.ok)throw new ApiError(response.status,result?.message||'Không thể tải tệp.');
   return result as T;

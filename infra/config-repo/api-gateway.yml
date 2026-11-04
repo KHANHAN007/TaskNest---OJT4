@@ -14,6 +14,13 @@ spring:
               uri: lb://identity-service
               predicates:
                 - Path=/api/identity/**,/api/v1/auth/**,/.well-known/**
+            - id: work-file-upload
+              uri: lb://work-service
+              predicates:
+                - Path=/api/work/projects/*/files
+                - Method=POST
+              metadata:
+                response-timeout: 120000
             - id: work-api
               uri: lb://work-service
               predicates:
