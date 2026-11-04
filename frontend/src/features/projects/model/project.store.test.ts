@@ -37,6 +37,18 @@ describe('project server cache', () => {
     acceptProject('user-a', project(26, 1));
     expect(getProjectSnapshot().projects).toHaveLength(26);
   });
+  it('keeps loaded forms mounted while refreshing the same account', async () => {
+    vi.mocked(listProjects).mockResolvedValueOnce([project(1)]);
+    await loadProjects('user-a');
+    let resolve!: (data: ProjectApiResponse[]) => void;
+    vi.mocked(listProjects).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    const refresh = loadProjects('user-a');
+    expect(getProjectSnapshot()).toMatchObject({ status: 'ready', userId: 'user-a' });
+    expect(getProjectSnapshot().projects).toHaveLength(1);
+    resolve([project(1, 2)]);
+    await refresh;
+    expect(getProjectSnapshot().projects[0].version).toBe(2);
+  });
   it('discards a response after logout and never accepts a previous account write', async () => {
     let resolve!: (data: ProjectApiResponse[]) => void;
     vi.mocked(listProjects).mockImplementation(() => new Promise(done => { resolve = done; }));

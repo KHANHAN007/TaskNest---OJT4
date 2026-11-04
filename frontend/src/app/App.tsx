@@ -199,7 +199,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     !projectMatch &&
     (projectRoute ||
       (route.kind !== 'profile' && pathname !== '/notifications')) &&
-    collection.status !== 'ready' ? (
+    collection.status !== 'ready' && !pathname.startsWith('/join/') ? (
       <div
         role="status"
         className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"

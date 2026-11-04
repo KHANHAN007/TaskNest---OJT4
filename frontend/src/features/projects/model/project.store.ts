@@ -34,7 +34,7 @@ export function clearProjects() {
 }
 export async function loadProjects(userId: string) {
   const request = ++generation;
-  publish({ userId, projects: snapshot.userId === userId ? snapshot.projects : empty, status: 'loading' });
+  publish({ userId, projects: snapshot.userId === userId ? snapshot.projects : empty, status: snapshot.userId === userId && snapshot.status === 'ready' ? 'ready' : 'loading' });
   try {
     const data = await listProjects(userId);
     if (request !== generation) return;
