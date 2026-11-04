@@ -94,7 +94,7 @@ tasknest.ai.max-completion-tokens=1500
                 assert request('/api/ai/status')[0] == 401
                 assert request('/api/ai/status', 'test-revoked')[0] == 401
                 code, payload = request('/api/ai/status', 'test-active')
-                assert code == 200 and payload['data']['businessDataAccess'] is False
+                assert code == 200 and payload['data']['businessDataAccess'] is True
                 code, payload = request('/api/ai/chat', 'test-active', {'message': 'Xin chào'})
                 assert code == 503 and payload['code'] == 'AI_NOT_CONFIGURED'
                 tables = subprocess.check_output(['docker', 'exec', container, 'sh', '-c', 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -e "SELECT COUNT(*) FROM tasknest_ai.flyway_schema_history WHERE success=1"'], text=True).strip()

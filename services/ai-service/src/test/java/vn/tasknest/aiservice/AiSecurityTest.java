@@ -27,6 +27,7 @@ class AiSecurityTest {
     @MockitoBean IdentitySessions sessions;
     @MockitoBean AiChatService service;
     @MockitoBean AiProperties properties;
+    @MockitoBean vn.tasknest.aiservice.infrastructure.work.TaskContext context;
     @Test void anonymousCannotCallChat() throws Exception {
         mvc.perform(post("/api/ai/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Xin chào\"}"))
             .andExpect(status().isUnauthorized()); verifyNoInteractions(service);
@@ -58,5 +59,28 @@ class AiSecurityTest {
         when(sessions.verify("valid")).thenReturn("real-user");
         mvc.perform(post("/api/ai/chat").header("Authorization", "Bearer valid").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\" \"}"))
             .andExpect(status().isBadRequest()); verifyNoInteractions(service);
+    }
+    @Test void deniedContextNeverCallsModel() throws Exception {
+        when(sessions.verify("valid")).thenReturn("real-user");
+        when(context.read("valid", 9L)).thenThrow(new AiException(HttpStatus.NOT_FOUND, "AI_TASK_NOT_FOUND", "Không có quyền xem"));
+        mvc.perform(post("/api/ai/chat").header("Authorization", "Bearer valid").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"message\":\"Phân tích\",\"taskId\":9}"))
+            .andExpect(status().isNotFound());
+        verifyNoInteractions(service);
+    }
+    @Test void usesServerSnapshotAndReturnsAuthoritativeSource() throws Exception {
+        when(sessions.verify("valid")).thenReturn("real-user");
+        when(context.read("valid", 9L)).thenReturn(new vn.tasknest.aiservice.infrastructure.work.TaskContext.Snapshot(
+            java.util.Map.of("estimatedHours", 3.0),
+            new vn.tasknest.aiservice.infrastructure.work.TaskContext.Source("TSK-9", "/tasks/9", "2026-11-05", 3.0, null)));
+        when(service.chat(eq("real-user"), anyString())).thenReturn(new AiProvider.Answer("Gợi ý", "model", 1, 1));
+        mvc.perform(post("/api/ai/chat").header("Authorization", "Bearer valid").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"message\":\"Phân tích\",\"taskId\":9,\"context\":\"forged private data\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.sources[0].estimatedHours").value(3.0))
+            .andExpect(jsonPath("$.data.sources[0].href").value("/tasks/9"));
+        var prompt = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(service).chat(eq("real-user"), prompt.capture());
+        org.assertj.core.api.Assertions.assertThat(prompt.getValue()).contains("estimatedHours").doesNotContain("forged private data");
     }
 }

@@ -1,10 +1,13 @@
-# TaskNest — AI Foundation (chặng 1)
+# TaskNest — Trợ lý AI (chặng 1–2)
 
 ## Phạm vi
 
 Service `ai-service` (Spring Boot), Gateway `/api/ai/**`, Groq `openai/gpt-oss-120b`.
-Hiện chỉ nhận một câu hỏi và trả lời; chưa đọc database nghiệp vụ, bình luận, tài liệu,
-chưa có chatbot frontend/dashboard AI hoặc công cụ thay đổi dữ liệu. Không tự chuyển model/nhà cung cấp trả phí.
+Có cửa sổ trợ lý trên các trang đã đăng nhập. Mỗi câu hỏi được xử lý độc lập.
+Người dùng có thể chọn một nhiệm vụ; backend gọi API Work bằng phiên hiện tại,
+chỉ gửi trạng thái, lịch, ước tính và giờ được phép xem của nhiệm vụ đó đến Groq.
+Không gửi mô tả, bình luận, tài liệu hoặc tệp. Chưa có dashboard AI hay công cụ thay đổi dữ liệu.
+Không tự chuyển model/nhà cung cấp trả phí.
 
 Luồng: frontend/API client → Gateway → kiểm tra phiên Identity → ai-service → kiểm tra lại phiên Identity → quota MySQL → Groq HTTPS.
 
@@ -64,7 +67,7 @@ Qua frontend local `http://localhost:3000` hoặc cùng origin đang cấu hình
 Các request đều cần `Authorization: Bearer <Access Token hiện tại>`; token chỉ giữ trong bộ nhớ.
 Có thể dùng Postman: Authorization → Bearer Token. Không ghi token vào file đã commit.
 
-- `GET /api/ai/status`: tên service, provider, model, configured và `businessDataAccess: false`.
+- `GET /api/ai/status`: tên service, provider, model, configured và `businessDataAccess: true` (phạm vi một nhiệm vụ được chọn).
 - `POST /api/ai/chat`, Content-Type `application/json`:
 
 ```json
@@ -74,11 +77,10 @@ Có thể dùng Postman: Authorization → Bearer Token. Không ghi token vào f
 Ví dụ response:
 
 ```json
-{"success":true,"data":{"text":"Nội dung trả lời…","model":"openai/gpt-oss-120b","inputTokens":100,"outputTokens":200}}
+{"success":true,"data":{"text":"Nội dung trả lời…","model":"openai/gpt-oss-120b","sources":[]}}
 ```
 
-Frontend ở chặng sau cần timeout trên 45 giây cho API AI; client chung hiện tại chỉ có 15 giây,
-không dùng nguyên client này cho API AI rồi hiểu nhầm là backend hỏng.
+Frontend dùng timeout riêng 55 giây cho API AI; các API khác giữ timeout cũ.
 Output AI phải hiển thị dạng text/Markdown đã lọc, không thực thi HTML hoặc mã trả về.
 
 Mã lỗi: 401 phiên không hợp lệ; 403 email chưa xác minh; 400 câu hỏi rỗng/>1.000 ký tự;
@@ -124,3 +126,17 @@ python3 scripts/test-ai-foundation.py
 
 Test tích hợp tạo/xóa MySQL tạm, không chạm database đang chạy và không gọi Groq thật.
 Cần một lần thử bằng key thật sau khi người dùng cấu hình; chưa coi HTTP mock là xác nhận tài khoản Groq hoạt động.
+
+## Giao diện trợ lý và dữ liệu nhiệm vụ
+
+Nút **Trợ lý AI** ở góc phải bên dưới các trang đã đăng nhập. Chọn tư vấn chung
+hoặc một nhiệm vụ, nhập câu hỏi rồi gửi. Backend tải lại dữ liệu bằng phiên hiện tại;
+frontend không tự gửi bản chụp dữ liệu hoặc quyền. Mất quyền thì dừng trước khi gọi Groq.
+
+Nguồn TSK, deadline, giờ ước tính và giờ được phép xem do backend tạo, hiển thị riêng
+để đối chiếu với lời giải thích của model. Các con số trong câu trả lời AI vẫn cần kiểm tra.
+Giờ không được xem giữ nguyên trạng thái ẩn; AI không dùng tài khoản service đặc quyền.
+
+Hội thoại chỉ nằm trong bộ nhớ trình duyệt, tối đa 10 lượt hiển thị; bị xóa khi tải lại,
+đăng xuất hoặc đổi tài khoản. Lịch sử không được gửi lại model. Câu trả lời hiển thị
+dạng văn bản thuần, không thực thi HTML hoặc mã. Không tự gửi lại khi timeout/lỗi quota.

@@ -16,6 +16,9 @@ public class AiConfiguration {
     @Bean RestClient aiIdentityClient(@org.springframework.beans.factory.annotation.Qualifier("aiIdentityBuilder") RestClient.Builder builder) {
         return builder.baseUrl("http://identity-service").build();
     }
+    @Bean RestClient aiWorkClient(@org.springframework.beans.factory.annotation.Qualifier("aiIdentityBuilder") RestClient.Builder builder) {
+        return builder.clone().baseUrl("http://work-service").build();
+    }
     @Bean RestClient groqClient() {
         // A fixed HTTPS origin prevents user-controlled provider URLs and credential forwarding.
         return RestClient.builder().baseUrl("https://api.groq.com/openai/v1").requestFactory(factory(40)).build();
