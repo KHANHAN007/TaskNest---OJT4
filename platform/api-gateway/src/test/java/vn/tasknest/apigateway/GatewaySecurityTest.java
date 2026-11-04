@@ -36,6 +36,12 @@ class GatewaySecurityTest {
     }
 
     @Test
+    void protectsAiRouteAndIgnoresForgedUserHeaders() {
+        client.post().uri("/api/ai/chat").header("X-User-Id", "owner").header("X-Role", "Owner")
+                .bodyValue(java.util.Map.of("message", "hello")).exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
     void blocksWebsocketUntilAuthenticationExists() {
         client.get().uri("/ws").exchange().expectStatus().isUnauthorized();
     }

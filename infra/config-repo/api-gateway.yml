@@ -10,6 +10,12 @@ spring:
             connect-timeout: 3000
             response-timeout: 5s
           routes:
+            - id: ai-api
+              uri: lb://ai-service
+              predicates:
+                - Path=/api/ai/**
+              metadata:
+                response-timeout: 45000
             - id: identity-api
               uri: lb://identity-service
               predicates:

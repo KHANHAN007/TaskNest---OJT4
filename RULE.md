@@ -513,3 +513,17 @@ Kiến trúc monorepo với Gateway, Discovery, Config, ba service nghiệp vụ
 Các cấu hình bảo mật còn cần duyệt gồm thuật toán JWT/băm, issuer/audience, xử lý đổi/reset mật khẩu, giới hạn gửi/reset/rate limit, cookie/CSRF/origin, payload realtime và tải ảnh. Các yêu cầu AUTH/SEC/RT-SEC đã chốt vẫn bắt buộc.
 
 Cần thông tin vận hành khi chuẩn bị triển khai: domain cụ thể, hệ điều hành/tài nguyên máy chủ, địa chỉ sender Brevo và quyền tài khoản GitHub/registry. Không yêu cầu cung cấp mật khẩu hoặc khóa bí mật trong hội thoại. Không cần chốt thêm giờ làm cá nhân để xây dựng bảng task.
+
+## 23. Nền tảng AI — chặng 1
+
+| Mã | Quy tắc |
+| --- | --- |
+| AI-01 | AI được cung cấp bởi `ai-service` qua API Gateway. Chặng 1 dùng Groq với `openai/gpt-oss-120b`; khóa chỉ lưu ở backend, không tự chuyển sang dịch vụ trả phí. |
+| AI-02 | Gateway và AI Service kiểm tra phiên Identity hiện tại; phiên hết hạn/thu hồi và tài khoản chưa xác minh email không được gọi AI. ID người dùng lấy từ phiên, không nhận quyền do client tự khai. |
+| AI-03 | Chặng 1 chưa truy cập dữ liệu nghiệp vụ và chưa có công cụ thực thi. Các chặng sau chỉ lấy dữ liệu liên quan trong quyền hiện tại của người dùng; không gửi khóa, token, mật khẩu, bản băm hoặc thông tin phiên. |
+| AI-04 | Giới hạn 20 lượt/người/ngày, 100 lượt/hệ thống/ngày; thêm giới hạn phút/token. Bộ đếm bền vững và cập nhật nguyên tử. Các hạn mức áp dụng đồng thời; lỗi đã gửi provider vẫn tính lượt. |
+| AI-05 | AI không sẵn sàng không ngăn hoạt động nghiệp vụ. Lỗi API không chứa thông tin bí mật hoặc nội dung lỗi thô của provider; không tự retry lời gọi Groq. |
+| AI-06 | Không lưu prompt hoặc câu trả lời trong chặng 1; chỉ lưu counter sử dụng. Bật Zero Data Retention ở Groq trước khi dùng dữ liệu thật. |
+| AI-07 | Nội dung AI là gợi ý; không được tuyên bố đã đọc dữ liệu hoặc thực hiện thao tác khi hệ thống chưa cung cấp khả năng đó. |
+
+Hướng dẫn cấu hình, giới hạn và phạm vi kiểm thử: `docs/ai/GROQ_SETUP.md`.
