@@ -196,8 +196,9 @@ Luồng chính: **Chưa bắt đầu → Đang thực hiện → Chờ duyệt �
 | FLOW-04 | Owner/Manager được duyệt nhiệm vụ của chính mình; hệ thống vẫn ghi người duyệt. |
 | FLOW-05 | Dùng hủy nhiệm vụ thay cho xóa vĩnh viễn trong phiên bản đầu. |
 | FLOW-06 | Mỗi lần gửi chờ duyệt tạo một mốc nộp kết quả. Nếu bị yêu cầu làm lại, lần gửi sau tạo mốc mới. Khi duyệt, ghi nhận đúng lần nộp dẫn tới kết quả được chấp nhận. |
-| FLOW-07 | Chỉ người đang được giao nhiệm vụ được bắt đầu thực hiện hoặc gửi kết quả Chờ duyệt. Owner/Manager không được gửi thay thành viên; chỉ được gửi khi chính họ là người phụ trách. Giao diện và API đều phải kiểm tra điều kiện này. |
-| FLOW-08 | Khi yêu cầu làm lại từ Chờ duyệt, Owner/Manager phải nhập lý do, deadline giao lại từ hôm nay và không trước ngày bắt đầu, cùng tổng giờ ước tính mới lớn hơn 0. Cập nhật kế hoạch và chuyển trạng thái trong cùng giao dịch; giữ người phụ trách, giờ đã ghi và lịch sử nộp/duyệt. Không tự khởi động lại timer. |
+| FLOW-07 | Chỉ người đang được giao nhiệm vụ được gửi kết quả Chờ duyệt. Owner/Manager không được gửi thay thành viên; chỉ được gửi khi chính họ là người phụ trách. Giao diện và API đều phải kiểm tra điều kiện này. |
+| FLOW-08 | Khi yêu cầu làm lại từ Chờ duyệt, Owner/Manager phải nhập lý do, deadline giao lại từ hôm nay và không trước ngày bắt đầu, giữ nguyên giờ ước tính ban đầu, không bổ sung hoặc thay đổi giờ ước tính khi giao lại. Cập nhật kế hoạch và chuyển trạng thái trong cùng giao dịch; giữ người phụ trách, giờ đã ghi và lịch sử nộp/duyệt. Không tự khởi động lại timer. |
+
 | FLOW-09 | Khi gửi Chờ duyệt, người phụ trách phải chọn một hình thức: một tệp kết quả (tối đa 20 MiB, theo định dạng được phép của tài liệu dự án) hoặc liên kết HTTP/HTTPS, kèm ghi chú kết quả. Mỗi lần nộp lưu riêng kết quả; tệp kiểm tra nội dung/quyền tại backend và tính vào hạn mức dự án. Người duyệt xem kết quả trước khi quyết định. Các lần nộp cũ trước thay đổi vẫn được giữ. |
 
 ### Công việc đang bị chặn

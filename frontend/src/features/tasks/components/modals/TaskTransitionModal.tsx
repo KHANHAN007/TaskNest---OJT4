@@ -31,7 +31,6 @@ export function TaskTransitionModal({
 
   const rework = task.status === 'REVIEW' && target === 'IN_PROGRESS';
   const [deadline, setDeadline] = useState('');
-  const [estimate, setEstimate] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -65,8 +64,8 @@ export function TaskTransitionModal({
         catch { setError('Nhập liên kết HTTP/HTTPS hợp lệ.'); return; }
       }
     }
-    if (rework && (!deadline || deadline < businessToday(Date.now()) || (task.startDate && deadline < task.startDate) || !Number.isFinite(Number(estimate)) || Number(estimate) <= 0 || !Number.isSafeInteger(Math.round(Number(estimate) * 3600)))) {
-      setError('Nhập deadline giao lại từ hôm nay, không trước ngày bắt đầu và giờ ước tính lớn hơn 0.');
+    if (rework && (!deadline || deadline < businessToday(Date.now()) || (task.startDate && deadline < task.startDate))) {
+      setError('Nhập deadline giao lại từ hôm nay, không trước ngày bắt đầu ; giờ ước tính được giữ nguyên.');
       return;
     }
     if (task.status === 'REVIEW' && !submission) {
@@ -95,7 +94,7 @@ export function TaskTransitionModal({
         note: note.trim(),
         confirmed,
         ...(target === 'REVIEW' ? (resultType === 'LINK' ? { resultUrl: resultUrl.trim() } : { resultFileId }) : {}),
-        ...(rework ? { deadlineOn: deadline, estimatedSeconds: Math.max(1, Math.round(Number(estimate) * 3600)) } : {}),
+        ...(rework ? { deadlineOn: deadline } : {}),
       });
       await workspace.refresh();
       onClose();
@@ -160,8 +159,8 @@ export function TaskTransitionModal({
         {rework && <section className="space-y-4 rounded-xl border border-line bg-panel p-4">
           <h3 className="text-sm font-semibold">Kế hoạch thực hiện lại</h3>
           <p className="text-xs text-muted">Người phụ trách: {task.assignee.name}. Deadline cũ: {task.deadline || 'Chưa có'} · Ước tính cũ: {task.estimatedHours} giờ.</p>
-          <div className="field-row"><label className="field"><span>Deadline giao lại *</span><input type="date" required disabled={saving} value={deadline} onChange={e => setDeadline(e.target.value)} /></label><label className="field"><span>Ước tính mới (giờ) *</span><input type="number" min="0.01" step="0.01" required disabled={saving} value={estimate} onChange={e => setEstimate(e.target.value)} /></label></div>
-          <p className="text-xs text-muted">Ước tính mới là tổng thời gian dự kiến của nhiệm vụ. Giờ đã ghi và các lần nộp cũ được giữ nguyên; timer không tự chạy lại.</p>
+          <div className="field-row"><label className="field"><span>Deadline giao lại *</span><input type="date" required disabled={saving} value={deadline} onChange={e => setDeadline(e.target.value)} /></label></div>
+          <p className="text-xs text-muted">Giờ ước tính ban đầu được giữ nguyên khi giao lại. Giờ đã ghi và các lần nộp cũ được giữ nguyên; timer không tự chạy lại.</p>
         </section>}
         {target === 'REVIEW' && <section className="space-y-4">
           <div className="segmented" aria-label="Hình thức nộp kết quả">

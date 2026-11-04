@@ -35,8 +35,9 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     assert move('DONE', 2)[0] == 409
     assert move('IN_PROGRESS', 2, note='Cần sửa API')[0] == 409
     assert state() == 'IN_REVIEW:2'
-    assert move('IN_PROGRESS', 2, note='Cần sửa API', deadlineOn='2099-12-31', estimatedSeconds=7200)[0] == 200
-    assert sql(f"SELECT CONCAT(deadline_on,':',estimated_seconds) FROM tasks WHERE id={task_id}") == '2099-12-31:7200'
+    assert move('IN_PROGRESS', 2, note='Cần sửa API', deadlineOn='2099-12-31', estimatedSeconds=task_body['estimatedSeconds'] + 1)[0] == 409
+    assert move('IN_PROGRESS', 2, note='Cần sửa API', deadlineOn='2099-12-31')[0] == 200
+    assert sql(f"SELECT CONCAT(deadline_on,':',estimated_seconds) FROM tasks WHERE id={task_id}") == f"2099-12-31:{task_body['estimatedSeconds']}"
     assert sql(f"SELECT CONCAT(submission_no,':',decision,':',HEX(rejection_reason)) FROM task_submissions WHERE task_id={task_id}") == '1:REJECTED:' + 'Cần sửa API'.encode().hex().upper()
     assert move('REVIEW', 3, 'valid-other', note='Kết quả lần hai')[0] == 200
     assert move('DONE', 4, confirmed=True)[0] == 200

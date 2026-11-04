@@ -82,11 +82,13 @@ public class TaskWorkflowService {
         if (approve && !confirmed) throw conflict("Cần xác nhận kết quả đạt yêu cầu trước khi duyệt.");
         if(reject){
             var today=java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
-            if(deadlineOn==null || deadlineOn.isBefore(today) || estimatedSeconds==null || estimatedSeconds<=0)
-                throw conflict("Yêu cầu làm lại phải có deadline từ hôm nay và giờ ước tính lớn hơn 0.");
+            if(deadlineOn==null || deadlineOn.isBefore(today))
+                throw conflict("Yêu cầu làm lại phải có deadline từ hôm nay.");
             if(task.get("starts_on") instanceof java.sql.Date startDate && deadlineOn.isBefore(startDate.toLocalDate()))
                 throw conflict("Deadline giao lại không được trước ngày bắt đầu nhiệm vụ.");
         } else if(deadlineOn!=null || estimatedSeconds!=null) throw conflict("Chỉ cập nhật kế hoạch giao lại trong thao tác Yêu cầu làm lại.");
+        if (estimatedSeconds != null && estimatedSeconds.longValue() != ((Number) task.get("estimated_seconds")).longValue())
+            throw conflict("Giờ ước tính được giữ nguyên khi giao lại nhiệm vụ.");
         String url=resultUrl==null?"":resultUrl.trim();
         if(submit){
             if(url.isEmpty()==(resultFileId==null)) throw conflict("Chọn gửi một tệp hoặc một liên kết kết quả.");
@@ -130,9 +132,9 @@ public class TaskWorkflowService {
         db.update("UPDATE tasks SET status=?,latest_submission_id=?,accepted_submission_id=?,completed_at=?,cancelled_at=?,cancellation_reason=?,version=version+1,updated_at=? WHERE id=? AND project_id=?",
             after, latest, approve ? latest : null, approve ? now : null, cancel ? now : null, cancel ? text : null, now, taskId, projectId);
         if(reject){
-            db.update("UPDATE tasks SET deadline_on=?,estimated_seconds=? WHERE id=? AND project_id=?",deadlineOn,estimatedSeconds,taskId,projectId);
+            db.update("UPDATE tasks SET deadline_on=?,estimated_seconds=? WHERE id=? AND project_id=?",deadlineOn,task.get("estimated_seconds"),taskId,projectId);
             db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,before_data,after_data,created_at) VALUES(?,?,?,'TASK_UPDATED','TASK',?,JSON_OBJECT('deadline_on',?,'estimated_seconds',?),JSON_OBJECT('deadline_on',?,'estimated_seconds',?,'reason',?),?)",
-                projectId,taskId,actor.userId(),String.valueOf(taskId),task.get("deadline_on"),task.get("estimated_seconds"),deadlineOn,estimatedSeconds,text,now);
+                projectId,taskId,actor.userId(),String.valueOf(taskId),task.get("deadline_on"),task.get("estimated_seconds"),deadlineOn,task.get("estimated_seconds"),text,now);
         }
         db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,before_data,after_data,created_at) VALUES(?,?,?,?,'TASK',?,JSON_OBJECT('status',?),JSON_OBJECT('status',?,'note',?,'submissionId',?,'assigneeId',?),?)",
             projectId, taskId, actor.userId(), "TASK_" + (start ? "STARTED" : submit ? "SUBMITTED" : approve ? "APPROVED" : reject ? "REJECTED" : reopen ? "REOPENED" : "CANCELLED"), String.valueOf(taskId), before, after, text, latest, task.get("assignee_user_id"), now);
