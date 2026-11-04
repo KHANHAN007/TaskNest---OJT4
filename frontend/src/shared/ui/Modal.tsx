@@ -42,6 +42,7 @@ export function Modal({
       .querySelector<HTMLElement>('input:not([type="file"]), textarea, select')
       ?.focus();
     const cancel = (event: Event) => {
+      if (event.target !== dialog) return;
       event.preventDefault();
       closeRef.current();
     };
