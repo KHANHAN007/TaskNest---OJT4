@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, getJson } from './client';
+import { ApiError, getJson, requestBlob } from './client';
 afterEach(() => vi.unstubAllGlobals());
 describe('Gateway client', () => {
   it('reports HTTP errors instead of treating them as successful data', async () => {
@@ -19,4 +19,9 @@ describe('Gateway client', () => {
     controller.abort();
     expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
   });
+  it('preserves server errors when a report download is denied or too large', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ message: 'Chọn khoảng ngày ngắn hơn.', code: 'REPORT_TOO_LARGE' }, { status: 422 })));
+    await expect(requestBlob('/api/work/projects/7/reports/export', 'session')).rejects.toMatchObject({ status: 422, code: 'REPORT_TOO_LARGE', message: 'Chọn khoảng ngày ngắn hơn.' });
+  });
+
 });
