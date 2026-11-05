@@ -71,9 +71,10 @@ export function buildDashboard(
           if (ratio > 1) reasons.push('over_estimate');
           else if (ratio >= 0.8) reasons.push('estimate_risk');
         }
-        if (!reasons.length) return [];
+        if (!reasons.length && !task.decision?.reasons.length) return [];
         return [
           {
+            decision: task.decision,
             id: task.id,
             title: task.title,
             projectName:
@@ -93,7 +94,8 @@ export function buildDashboard(
             },
           },
         ];
-      }),
+      }).sort((a, b) => (b.decision?.score ?? 0) - (a.decision?.score ?? 0)
+        || a.dueLabel.localeCompare(b.dueLabel) || a.id.localeCompare(b.id)),
     activeProjects: projects
       .filter((project) => project.status === 'ACTIVE')
       .map((project) => {

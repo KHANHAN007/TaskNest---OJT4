@@ -20,13 +20,14 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(controllers = AiController.class, properties = {"spring.config.import=", "spring.cloud.config.enabled=false"})
+@WebMvcTest(controllers = {AiController.class, vn.tasknest.aiservice.api.DashboardBriefController.class}, properties = {"spring.config.import=", "spring.cloud.config.enabled=false"})
 @Import({AiSecurity.class, AiErrors.class})
 class AiSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean IdentitySessions sessions;
     @MockitoBean AiChatService service;
     @MockitoBean AiProperties properties;
+    @MockitoBean vn.tasknest.aiservice.application.DashboardBriefService dashboard;
     @MockitoBean vn.tasknest.aiservice.infrastructure.work.TaskContext context;
     @Test void anonymousCannotCallChat() throws Exception {
         mvc.perform(post("/api/ai/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Xin chào\"}"))
@@ -82,5 +83,9 @@ class AiSecurityTest {
         var prompt = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(service).chat(eq("real-user"), prompt.capture());
         org.assertj.core.api.Assertions.assertThat(prompt.getValue()).contains("estimatedHours").doesNotContain("forged private data");
+    }
+    @Test void dashboardRejectsAnonymousUser() throws Exception {
+        mvc.perform(post("/api/ai/dashboard")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(dashboard);
     }
 }

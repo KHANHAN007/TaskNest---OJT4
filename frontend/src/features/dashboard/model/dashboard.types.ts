@@ -9,6 +9,7 @@ export type AttentionReason = 'estimate_risk' | 'over_estimate' | 'blocked' | 'o
 export type TaskPriority = 'high' | 'medium' | 'low';
 
 export type AttentionTask = {
+  decision?: import('../../tasks/model/task.types').TaskDecision;
   id: string;
   title: string;
   projectName: string;

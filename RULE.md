@@ -525,5 +525,13 @@ Cần thông tin vận hành khi chuẩn bị triển khai: domain cụ thể, h
 | AI-05 | AI không sẵn sàng không ngăn hoạt động nghiệp vụ. Lỗi API không chứa thông tin bí mật hoặc nội dung lỗi thô của provider; không tự retry lời gọi Groq. |
 | AI-06 | Không lưu prompt hoặc câu trả lời trong chặng 1; chỉ lưu counter sử dụng. Bật Zero Data Retention ở Groq trước khi dùng dữ liệu thật. |
 | AI-07 | Nội dung AI là gợi ý; không được tuyên bố đã đọc dữ liệu hoặc thực hiện thao tác khi hệ thống chưa cung cấp khả năng đó. |
+| AI-08 | Dashboard AI tự phân tích khi mở trang, khi dữ liệu nghiệp vụ thay đổi và kiểm tra lại mỗi 5 phút khi trang đang hiển thị; không cần nút kích hoạt, tách việc cá nhân/chờ duyệt của bản thân với việc cần duyệt của người khác theo vai trò hiện tại. Số liệu do backend tính; tối đa 3 nhiệm vụ tiêu biểu được gửi model. |
+| AI-09 | Kết quả dashboard được cache trong bộ nhớ tối đa 5 phút theo tài khoản và snapshot. Luôn đọc lại quyền và dữ liệu trước khi dùng cache; không chia sẻ giữa người dùng. Không có việc phù hợp thì không gọi model; lỗi không tự retry. |
 
 Hướng dẫn cấu hình, giới hạn và phạm vi kiểm thử: `docs/ai/GROQ_SETUP.md`.
+
+### Ưu tiên và rủi ro nhiệm vụ
+- Work-service tính điểm ưu tiên có thể giải thích từ deadline theo giờ Việt Nam, mức ưu tiên, cờ chặn và thời gian được phép xem. Điểm là thứ tự cần chú ý, không phải xác suất trễ hạn hay đánh giá năng suất.
+- Dashboard dùng điểm để sắp xếp công việc cá nhân trong các dự án đang hoạt động; cùng điểm xét deadline rồi ID. Không đưa nhiệm vụ đã hoàn thành hoặc hủy vào danh sách cảnh báo.
+- Nhiệm vụ chờ duyệt sau deadline được phân biệt với quá hạn thực hiện. Không tính giờ đã ghi thành tỷ lệ hoàn thành hoặc tự suy ra giờ còn lại.
+- Thuật toán hoạt động độc lập với nhà cung cấp AI. Gợi ý AI không ghi đè quyền, trạng thái hoặc điểm nghiệp vụ.
