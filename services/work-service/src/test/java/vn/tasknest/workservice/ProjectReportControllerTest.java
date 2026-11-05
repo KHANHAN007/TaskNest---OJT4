@@ -35,10 +35,34 @@ class ProjectReportControllerTest {
         when(verifier.verify("test-token")).thenReturn(new WorkActor(USER, true));
     }
 
+    @Test void servesCsvAsAnAttachmentWithoutCaching() throws Exception {
+        byte[] csv = "\uFEFF\"Nhiệm vụ\"\r\n".getBytes(StandardCharsets.UTF_8);
+        when(reports.export(any(), eq(7L), eq(TASKS), any(), any()))
+            .thenReturn(new ProjectReportService.Export("tasknest-project-7-tasks-2026-11-01-2026-11-04.csv", csv));
+        mvc.perform(get(URL).header("Authorization", "Bearer test-token")
+                .param("type", "TASKS").param("from", "2026-11-01").param("to", "2026-11-04"))
+            .andExpect(status().isOk()).andExpect(content().contentType("text/csv;charset=UTF-8"))
+            .andExpect(header().string("Content-Disposition", "attachment; filename=\"tasknest-project-7-tasks-2026-11-01-2026-11-04.csv\""))
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(content().bytes(csv));
+        verify(reports).export(new WorkActor(USER, true), 7L, TASKS, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 4));
+    }
+
     @Test void rejectsUnauthenticatedAndForgedIdentityRequests() throws Exception {
         mvc.perform(get(URL).header("X-User-Id", USER).header("X-Role", "OWNER")
                 .param("type", "TIME").param("from", "2026-11-01").param("to", "2026-11-04"))
             .andExpect(status().isUnauthorized());
+        verifyNoInteractions(reports);
+    }
+
+    @Test void rejectsUnknownTypeAndMalformedOrMissingDates() throws Exception {
+        for (String type : new String[] {"OTHER", "TASKS"}) {
+            mvc.perform(get(URL).header("Authorization", "Bearer test-token")
+                    .param("type", type).param("from", "invalid").param("to", "2026-11-04"))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(URL).header("Authorization", "Bearer test-token").param("type", "TIME"))
+            .andExpect(status().isBadRequest());
         verifyNoInteractions(reports);
     }
 

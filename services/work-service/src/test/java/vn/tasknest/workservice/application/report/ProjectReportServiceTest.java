@@ -63,11 +63,55 @@ class ProjectReportServiceTest {
             && !sql.contains("e.user_id=:user")), anyMap());
     }
 
+    @Test void clipsOvernightAndRunningTimeToVietnamDateAndOneSnapshot() {
+        var overnight = new HashMap<String, Object>(Map.of("id", 1L, "task_id", 2L, "name", "Việc cũ", "user_id", USER,
+            "source", "MANUAL", "started_at", Timestamp.from(Instant.parse("2026-11-03T16:00:00Z")),
+            "ended_at", Timestamp.from(Instant.parse("2026-11-03T19:00:00Z"))));
+        var running = new HashMap<String, Object>(Map.of("id", 3L, "task_id", 4L, "name", "Việc đang chạy", "user_id", USER,
+            "source", "TIMER", "started_at", Timestamp.from(Instant.parse("2026-11-04T04:00:00Z"))));
+        running.put("ended_at", null);
+        when(db.queryForList(anyString(), anyMap())).thenReturn(List.of(overnight, running));
+        String csv = new String(service.export(actor, 7, TIME, day, day).content(), StandardCharsets.UTF_8);
+        assertTrue(csv.contains("2026-11-04T00:00+07:00"));
+        assertTrue(csv.contains("\"2.0000\",\"Không\""));
+        assertTrue(csv.contains("2026-11-04T12:00+07:00"));
+        assertTrue(csv.contains("\"1.0000\",\"Có\""));
+        verify(db).queryForList(argThat(sql -> sql.contains("e.user_id=:user") && !sql.contains("t.assignee_user_id=:user")),
+            argThat((Map<String, ?> params) -> Timestamp.from(Instant.parse("2026-11-03T17:00:00Z")).equals(params.get("start"))
+                && Timestamp.from(clock.instant()).equals(params.get("end"))));
+    }
+
+    @Test void clipsAPastSessionAtBothEndsOfTheSelectedDay() {
+        var row = new HashMap<String, Object>(Map.of("id", 1L, "task_id", 2L, "name", "Phiên qua ngày", "user_id", USER,
+            "source", "MANUAL", "started_at", Timestamp.from(Instant.parse("2026-11-02T16:00:00Z")),
+            "ended_at", Timestamp.from(Instant.parse("2026-11-03T18:00:00Z"))));
+        when(db.queryForList(anyString(), anyMap())).thenReturn(List.of(row));
+        String csv = new String(service.export(actor, 7, TIME, day.minusDays(1), day.minusDays(1)).content(), StandardCharsets.UTF_8);
+        assertTrue(csv.contains("2026-11-03T00:00+07:00"));
+        assertTrue(csv.contains("2026-11-04T00:00+07:00"));
+        assertTrue(csv.contains("\"24.0000\""));
+    }
+
     @Test void rejectsOutsidersBeforeReadingAnyReportData() {
         when(permissions.requireMember(7L, actor)).thenThrow(new WorkException(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "Không có quyền."));
         assertThrows(WorkException.class, () -> service.export(actor, 7, TIME, day, day));
         verifyNoInteractions(db, directory);
     }
 
+    @Test void validatesInclusivePeriodAndKeepsEmptyExportsReadable() {
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(WorkException.class,
+            () -> service.export(actor, 7, TASKS, day, day.minusDays(1))).status());
+        assertThrows(WorkException.class, () -> service.export(actor, 7, TASKS, day, day.plusDays(366)));
+        verifyNoInteractions(db);
+        String csv = new String(service.export(actor, 7, TASKS, day.minusDays(365), day).content(), StandardCharsets.UTF_8);
+        assertTrue(csv.startsWith("\uFEFF\"ID dự án\""));
+        assertEquals(1, csv.lines().count());
+    }
 
+    @Test void neverSilentlyTruncatesAnOversizedReport() {
+        when(db.queryForList(anyString(), anyMap())).thenReturn(Collections.nCopies(10001, Map.of()));
+        var error = assertThrows(WorkException.class, () -> service.export(actor, 7, TIME, day, day));
+        assertEquals("REPORT_TOO_LARGE", error.code());
+        verifyNoInteractions(directory);
+    }
 }
