@@ -44,10 +44,6 @@ public class ProjectReportService {
             throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_REPORT_PERIOD",
                 "Chọn khoảng ngày hợp lệ, tối đa 366 ngày (tính cả ngày đầu và cuối).");
         }
-        if (type != ReportType.TASKS) {
-            throw new WorkException(HttpStatus.NOT_IMPLEMENTED, "REPORT_NOT_IMPLEMENTED",
-                "Loại báo cáo chưa được triển khai.");
-        }
         Instant now = clock.instant();
         Instant start = from.atStartOfDay(BUSINESS_ZONE).toInstant();
         Instant end = to.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
@@ -62,12 +58,13 @@ public class ProjectReportService {
         params.put("end", Timestamp.from(end));
         params.put("limit", MAX_ROWS + 1);
 
-        List<Map<String, Object>> rows = tasks(params, manager);
+        List<Map<String, Object>> rows = type == ReportType.TASKS
+            ? tasks(params, manager) : times(params, manager);
         if (rows.size() > MAX_ROWS) {
             throw new WorkException(HttpStatus.UNPROCESSABLE_ENTITY, "REPORT_TOO_LARGE",
                 "Báo cáo vượt 10.000 dòng. Hãy chọn khoảng ngày ngắn hơn.");
         }
-        String userColumn = "assignee_user_id";
+        String userColumn = type == ReportType.TASKS ? "assignee_user_id" : "user_id";
         Set<String> ids = new HashSet<>();
         rows.forEach(row -> ids.add((String) row.get(userColumn)));
         Map<String, String> names = directory.names(ids);
@@ -84,6 +81,21 @@ public class ProjectReportService {
                     names.getOrDefault(user, user), status((String) row.get("status")), row.get("priority"),
                     row.get("starts_on"), row.get("deadline_on"), hours(row.get("estimated_seconds")),
                     hours(row.get("logged_seconds")), generatedAt);
+            }
+        } else {
+            csv.row("ID dự án", "Dự án", "Từ ngày", "Đến ngày", "ID phiên", "ID nhiệm vụ", "Nhiệm vụ",
+                "ID người ghi giờ", "Người ghi giờ", "Nguồn", "Bắt đầu trong kỳ (giờ Việt Nam)",
+                "Kết thúc trong kỳ (giờ Việt Nam)", "Giờ trong kỳ", "Timer còn chạy khi xuất", "Xuất lúc (giờ Việt Nam)");
+            for (var row : rows) {
+                String user = (String) row.get("user_id");
+                Instant clippedStart = instant(row.get("started_at"));
+                if (clippedStart.isBefore(start)) clippedStart = start;
+                Instant clippedEnd = row.get("ended_at") == null ? end : instant(row.get("ended_at"));
+                if (clippedEnd.isAfter(end)) clippedEnd = end;
+                BigDecimal seconds = BigDecimal.valueOf(Duration.between(clippedStart, clippedEnd).toNanos(), 9);
+                csv.row(projectId, projectName, from, to, row.get("id"), row.get("task_id"), row.get("name"),
+                    user, names.getOrDefault(user, user), row.get("source"), display(clippedStart), display(clippedEnd),
+                    hours(seconds), row.get("ended_at") == null ? "Có" : "Không", generatedAt);
             }
         }
         return new Export("tasknest-project-" + projectId + "-" + type.name().toLowerCase(Locale.ROOT)
@@ -103,6 +115,20 @@ public class ProjectReportService {
                 ),0) logged_seconds
             FROM tasks t WHERE t.project_id=:project AND t.deadline_on BETWEEN :from AND :to
             """ + taskScope + " ORDER BY t.deadline_on,t.id LIMIT :limit", params);
+    }
+
+    private List<Map<String, Object>> times(Map<String, Object> params, boolean manager) {
+        String scope = manager ? "" : " AND e.user_id=:user";
+        return db.queryForList("""
+            SELECT e.id,e.task_id,t.name,e.user_id,e.source,e.started_at,e.ended_at
+            FROM time_entries e JOIN tasks t ON t.project_id=e.project_id AND t.id=e.task_id
+            WHERE e.project_id=:project AND e.started_at<:end AND COALESCE(e.ended_at,:end)>:start
+            """ + scope + " ORDER BY e.started_at,e.id LIMIT :limit", params);
+    }
+
+    private static Instant instant(Object value) {
+        return value instanceof Timestamp timestamp ? timestamp.toInstant()
+            : ((LocalDateTime) value).toInstant(ZoneOffset.UTC);
     }
 
     private static String display(Instant instant) {
