@@ -1,6 +1,11 @@
-import { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Task, TaskPriority, TaskStatus } from '../model/task.types';
 import { Icon } from '../../../shared/ui/Icon';
+import { Button } from '../../../shared/ui/Button';
+import { Modal } from '../../../shared/ui/Modal';
+import { TaskPriorityBadge, TaskStatusBadge } from './TaskStatusBadge';
+import { UserAvatar as Avatar } from '../../profile/components/UserAvatar';
+import { AccountName } from '../../profile/components/AccountName';
 import { businessToday } from '../../../shared/utils/business-date';
 
 export interface TaskCalendarViewProps {
@@ -42,25 +47,39 @@ function formatIsoDate(year: number, month: number, day: number): string {
   return `${y}-${m}-${d}`;
 }
 
-export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
+function formatDisplayDate(dateStr: string): string {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+export function TaskCalendarView({ tasks, onOpenCreateModal, renderActions }: TaskCalendarViewProps) {
   const [today] = useState(() => businessToday(Date.now()));
   const [currentYear, setCurrentYear] = useState(() => new Date().getFullYear());
-  const [currentMonth, setCurrentMonth] = useState(() => new Date().getMonth());
+  const [currentMonth, setCurrentMonth] = useState(() => new Date().getMonth()); // 0-indexed
+  const [selectedDayTasks, setSelectedDayTasks] = useState<{ date: string; tasks: Task[] } | null>(null);
+  const [showUnscheduled, setShowUnscheduled] = useState(false);
 
   // Group tasks by deadline (YYYY-MM-DD)
-  const tasksByDate = useMemo(() => {
+  const { tasksByDate, unscheduledTasks } = useMemo(() => {
     const map = new Map<string, Task[]>();
+    const unscheduled: Task[] = [];
+
     for (const task of tasks) {
-      if (task.status === 'CANCELLED') continue;
+      if (task.status === 'CANCELLED') continue; // Hide cancelled tasks in calendar view
       if (task.deadline && /^\d{4}-\d{2}-\d{2}$/.test(task.deadline)) {
         const list = map.get(task.deadline) ?? [];
         list.push(task);
         map.set(task.deadline, list);
+      } else {
+        unscheduled.push(task);
       }
     }
-    return map;
+
+    return { tasksByDate: map, unscheduledTasks: unscheduled };
   }, [tasks]);
 
+  // Navigate months
   const goToPreviousMonth = () => {
     if (currentMonth === 0) {
       setCurrentYear((y) => y - 1);
@@ -85,9 +104,12 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
     setCurrentMonth(now.getMonth());
   };
 
+  // Build grid calendar cells for current month
   const calendarDays = useMemo(() => {
     const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+    // Day of week: 0 = Sunday, 1 = Monday, ..., 6 = Saturday
     const rawDayOfWeek = firstDayOfMonth.getDay();
+    // Monday-first index: 0 = Mon, ..., 6 = Sun
     const mondayFirstCol = rawDayOfWeek === 0 ? 6 : rawDayOfWeek - 1;
 
     const daysInCurrentMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -104,6 +126,7 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
 
     const cells: CalendarCell[] = [];
 
+    // 1. Trailing days from previous month
     for (let i = mondayFirstCol - 1; i >= 0; i--) {
       const dayNum = daysInPrevMonth - i;
       const prevMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
@@ -119,6 +142,7 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
       });
     }
 
+    // 2. Days in current month
     for (let dayNum = 1; dayNum <= daysInCurrentMonth; dayNum++) {
       const dateStr = formatIsoDate(currentYear, currentMonth, dayNum);
       cells.push({
@@ -131,9 +155,10 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
       });
     }
 
+    // 3. Leading days for next month to complete the 7-column grid
     const totalFilled = cells.length;
-    const remaining = (7 - (totalFilled % 7)) % 7;
-    for (let i = 1; i <= remaining; i++) {
+    const remainingToMultipleOf7 = (7 - (totalFilled % 7)) % 7;
+    for (let i = 1; i <= remainingToMultipleOf7; i++) {
       const nextMonthYear = currentMonth === 11 ? currentYear + 1 : currentYear;
       const nextMonthIdx = currentMonth === 11 ? 0 : currentMonth + 1;
       const dateStr = formatIsoDate(nextMonthYear, nextMonthIdx, i);
@@ -150,6 +175,7 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
     return cells;
   }, [currentYear, currentMonth, tasksByDate, today]);
 
+  // Statistics for this month
   const monthStats = useMemo(() => {
     let totalInMonth = 0;
     let completedInMonth = 0;
@@ -172,8 +198,9 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
 
   return (
     <div className="space-y-4">
-      {/* 1. Header điều hướng tháng & thống kê */}
+      {/* 1. Calendar Navigation & Stats Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        {/* Month Picker / Navigator */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -208,6 +235,7 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
           </button>
         </div>
 
+        {/* Month Summary Counters */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="flex items-center gap-1.5 rounded-lg bg-panel px-3 py-1.5 font-medium text-ink">
             <span className="text-muted">Tổng hạn trong tháng:</span>
@@ -227,9 +255,10 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
         </div>
       </div>
 
-      {/* 2. Lưới lịch 7 cột với Task Pills */}
+      {/* 2. Main 7-Column Calendar Grid */}
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
         <div className="min-w-[760px]">
+          {/* Weekday Labels Header */}
           <div className="grid grid-cols-7 border-b border-line bg-panel text-center text-xs font-semibold text-muted">
             {WEEKDAYS.map((day) => (
               <div key={day.short} className="py-2.5">
@@ -239,17 +268,27 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
             ))}
           </div>
 
+          {/* Days Grid Cells */}
           <div className="grid grid-cols-7 divide-x divide-y divide-line">
             {calendarDays.map((cell) => {
+              const hasTasks = cell.tasks.length > 0;
               const isOverdueDay = cell.dateString < today;
 
               return (
                 <div
                   key={cell.key}
-                  className={`relative flex min-h-[110px] flex-col p-2 transition md:min-h-[125px] ${
+                  onClick={() => {
+                    if (hasTasks) {
+                      setSelectedDayTasks({ date: cell.dateString, tasks: cell.tasks });
+                    }
+                  }}
+                  className={`group relative flex min-h-[110px] flex-col p-2 transition md:min-h-[125px] ${
                     cell.isCurrentMonth ? 'bg-surface' : 'bg-canvas/50 text-muted/60'
-                  } ${cell.isToday ? 'bg-accent/5 ring-1 ring-accent/30' : ''}`}
+                  } ${cell.isToday ? 'bg-accent/5 ring-1 ring-accent/30' : ''} ${
+                    hasTasks ? 'cursor-pointer hover:bg-panel/60' : ''
+                  }`}
                 >
+                  {/* Cell Top Header (Day Number & Create Button) */}
                   <div className="flex items-center justify-between">
                     <span
                       className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-bold ${
@@ -262,8 +301,25 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
                     >
                       {cell.dayNumber}
                     </span>
+
+                    {/* Quick Add Task button for this day */}
+                    {onOpenCreateModal && cell.isCurrentMonth && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenCreateModal();
+                        }}
+                        className="opacity-0 transition group-hover:opacity-100 hover:text-accent"
+                        title={`Tạo nhiệm vụ cho ngày ${cell.dayNumber}`}
+                        aria-label={`Tạo nhiệm vụ ngày ${cell.dayNumber}`}
+                      >
+                        <Icon name="plus" size={13} />
+                      </button>
+                    )}
                   </div>
 
+                  {/* Task Pills in Day Cell */}
                   <div className="mt-1.5 flex flex-1 flex-col gap-1 overflow-hidden">
                     {cell.tasks.slice(0, 3).map((task) => {
                       const isTaskDone = task.status === 'DONE';
@@ -273,6 +329,7 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
                         <a
                           key={task.id}
                           href={`/tasks/${task.id}`}
+                          onClick={(e) => e.stopPropagation()}
                           title={`${task.code}: ${task.title} (${task.assignee.name})`}
                           className={`flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-tight transition ${
                             priorityPillClasses[task.priority]
@@ -288,6 +345,20 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
                         </a>
                       );
                     })}
+
+                    {/* More tasks indicator */}
+                    {cell.tasks.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedDayTasks({ date: cell.dateString, tasks: cell.tasks });
+                        }}
+                        className="mt-auto text-left text-[11px] font-semibold text-accent hover:underline"
+                      >
+                        +{cell.tasks.length - 3} việc khác
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -295,6 +366,127 @@ export function TaskCalendarView({ tasks }: TaskCalendarViewProps) {
           </div>
         </div>
       </div>
+
+      {/* 3. Unscheduled Tasks Collapsible (No Deadline) */}
+      {unscheduledTasks.length > 0 && (
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Icon name="calendar" size={18} />
+              <h4 className="text-sm font-semibold text-ink">
+                Nhiệm vụ chưa đặt deadline ({unscheduledTasks.length})
+              </h4>
+              <span className="text-xs text-muted">Cần xếp hạn để hiển thị trên lịch</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowUnscheduled((prev) => !prev)}
+              className="text-xs font-semibold text-accent hover:underline"
+            >
+              {showUnscheduled ? 'Thu gọn' : 'Xem danh sách'}
+            </button>
+          </div>
+
+          {showUnscheduled && (
+            <div className="mt-3 divide-y divide-line border-t border-line pt-2">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {unscheduledTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex flex-col justify-between gap-2 rounded-xl border border-line bg-panel p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-accent">{task.code}</span>
+                      <TaskPriorityBadge priority={task.priority} />
+                    </div>
+                    <a
+                      href={`/tasks/${task.id}`}
+                      className="line-clamp-2 font-medium text-ink hover:text-accent hover:underline"
+                    >
+                      {task.title}
+                    </a>
+                    <div className="flex items-center justify-between text-muted pt-1">
+                      <div className="flex items-center gap-1.5">
+                        <Avatar
+                          userId={task.assignee.id}
+                          projectId={task.projectId}
+                          name={task.assignee.name}
+                        />
+                        <span className="truncate max-w-28">{task.assignee.name}</span>
+                      </div>
+                      <TaskStatusBadge status={task.status} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 4. Modal: Day Tasks Detail List */}
+      {selectedDayTasks && (
+        <Modal
+          open={!!selectedDayTasks}
+          onClose={() => setSelectedDayTasks(null)}
+          title={`Nhiệm vụ ngày ${formatDisplayDate(selectedDayTasks.date)}`}
+          description={`${selectedDayTasks.tasks.length} nhiệm vụ có hạn chót trong ngày này.`}
+          maxWidth="lg"
+        >
+          <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+            {selectedDayTasks.tasks.map((task) => (
+              <div
+                key={task.id}
+                className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3 text-xs transition hover:border-accent"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-accent">{task.code}</span>
+                    <TaskStatusBadge status={task.status} />
+                    <TaskPriorityBadge priority={task.priority} />
+                  </div>
+                  {renderActions && (
+                    <div className="shrink-0">{renderActions(task)}</div>
+                  )}
+                </div>
+
+                <a
+                  href={`/tasks/${task.id}`}
+                  className="text-sm font-semibold text-ink hover:text-accent"
+                >
+                  {task.title}
+                </a>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-muted">
+                  <div className="flex items-center gap-2">
+                    <Avatar
+                      userId={task.assignee.id}
+                      projectId={task.projectId}
+                      name={task.assignee.name}
+                    />
+                    <AccountName userId={task.assignee.id} name={task.assignee.name} />
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {task.estimatedHours > 0 && (
+                      <span>Ước tính: {task.estimatedHours}h</span>
+                    )}
+                    {task.spentHours !== undefined && (
+                      <span>Đã làm: {task.spentHours.toFixed(1)}h</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 flex justify-end">
+            <Button variant="secondary" onClick={() => setSelectedDayTasks(null)}>
+              Đóng
+            </Button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
