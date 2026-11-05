@@ -52,3 +52,4 @@ resilience4j:
 spring.servlet.multipart.max-file-size: 20MB
 spring.servlet.multipart.max-request-size: 22MB
 tasknest.files.root: ${WORK_FILES_ROOT:local/work-files}
+tasknest.alerts.due-soon-days: ${TASK_DUE_SOON_REMINDER_DAYS:1}

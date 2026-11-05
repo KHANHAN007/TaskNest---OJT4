@@ -21,5 +21,6 @@ public class WorkNotificationService {
         payload.put("userId",recipient);payload.put("projectId",project);payload.put("taskId",task);payload.put("actorId",actor);payload.put("type",type);payload.put("title",title);payload.put("body",body);payload.put("email",email);payload.put("reasons",reasons);payload.put("allowNonMember",allowNonMember);payload.put("expiresAt",clock.instant().plus(Duration.ofDays(7)).toString());
         db.update("INSERT INTO outbox_events(event_id,aggregate_type,aggregate_id,aggregate_version,event_type,schema_version,occurred_at,payload) VALUES(?,'Notification',?,0,'work.notification.created',1,?,?)",id,recipient,Timestamp.from(clock.instant()),json.writeValueAsString(payload));return id;
     }
-    public void task(long project,long task,String actor,Collection<String> recipients,String type,String title){for(String user:new LinkedHashSet<>(recipients))send(project,task,actor,user,type,title,"Mở nhiệm vụ để xem nội dung và phản hồi.",true,List.of(),false);}
+    public void task(long project,long task,String actor,Collection<String> recipients,String type,String title){task(project,task,actor,recipients,type,title,"Mở nhiệm vụ để xem nội dung và phản hồi.");}
+    public void task(long project,long task,String actor,Collection<String> recipients,String type,String title,String body){for(String user:new LinkedHashSet<>(recipients))send(project,task,actor,user,type,title,body,true,List.of(),false);}
 }

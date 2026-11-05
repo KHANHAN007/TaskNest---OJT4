@@ -1,6 +1,6 @@
 import { Badge } from '../../../shared/ui/Badge';
 import { Icon } from '../../../shared/ui/Icon';
-import { businessToday } from '../../../shared/utils/business-date';
+import { addBusinessDays, businessToday } from '../../../shared/utils/business-date';
 import type { TaskStatus } from '../model/task.types';
 import { useEffect, useState } from 'react';
 
@@ -16,6 +16,7 @@ export function TaskDeadlineAlert({ task, now, expanded = false }: {
   }, [now]);
   if (!task.deadline || task.status === 'CANCELLED') return null;
   const today = businessToday(now ?? clock);
+  const tomorrow = addBusinessDays(today, 1);
   const overdue = task.deadline < today;
   let label = '';
   let explanation = '';
@@ -32,6 +33,8 @@ export function TaskDeadlineAlert({ task, now, expanded = false }: {
     explanation = 'Lần nộp kết quả được chấp nhận diễn ra sau deadline tại thời điểm nộp.';
   } else if (task.deadline === today && ['TODO', 'IN_PROGRESS'].includes(task.status)) {
     label = 'Đến hạn hôm nay'; explanation = 'Hạn thực hiện kết thúc vào cuối ngày hôm nay, theo giờ Việt Nam.';
+  } else if (task.deadline === tomorrow && ['TODO', 'IN_PROGRESS'].includes(task.status)) {
+    label = 'Sắp đến hạn · Ngày mai'; explanation = 'Còn 1 ngày trước deadline (theo giờ Việt Nam). Hãy chủ động xử lý.';
   }
   if (!label) return null;
   return expanded ? <div role="status" className={`mt-4 flex gap-3 rounded-xl border p-4 ${danger ? 'border-danger/30 bg-danger-soft text-danger' : 'border-warning/30 bg-warning-soft text-warning'}`}><Icon name="alert" /><div><strong className="text-sm">{label}</strong><p className="mt-1 text-xs leading-5">{explanation}</p></div></div>

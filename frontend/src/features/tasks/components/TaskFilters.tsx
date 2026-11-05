@@ -28,7 +28,7 @@ export function TaskFilters({ filters, assignees, onChange, onReset, view, onVie
       </div>
     </details>
     <label className="task-filter-select"><select aria-label="Lọc cảnh báo" value={filters.alert ?? 'ALL'} onChange={e => onChange({ alert: e.target.value as BoardFilters['alert'] })}>
-      <option value="ALL">Cảnh báo</option><option value="OVERDUE">Quá hạn thực hiện</option><option value="REVIEW_OVERDUE">Chờ duyệt sau deadline</option><option value="RISK">Rủi ro vượt ước tính</option><option value="OVERRUN">Vượt ước tính</option>
+      <option value="ALL">Cảnh báo</option><option value="DUE_SOON">Sắp đến hạn</option><option value="OVERDUE">Quá hạn thực hiện</option><option value="REVIEW_OVERDUE">Chờ duyệt sau deadline</option><option value="RISK">Rủi ro vượt ước tính</option><option value="OVERRUN">Vượt ước tính</option>
     </select></label>
     <button className="task-filter-clear" type="button" onClick={onReset}>Xóa lọc</button>
     <div className="task-filter-view" role="group" aria-label="Chế độ xem">
