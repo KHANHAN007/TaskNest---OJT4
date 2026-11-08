@@ -26,4 +26,15 @@ public class TaskSubmissionHistoryController {
             .body(WorkResponse.ok("Đã tải lịch sử nộp và duyệt.", history.list(actor, projectId, taskId, query)));
     }
 
+    @GetMapping("/{submissionId}/file")
+    public ResponseEntity<byte[]> file(@AuthenticationPrincipal WorkActor actor, @PathVariable long projectId,
+            @PathVariable long taskId, @PathVariable long submissionId) {
+        var file = history.download(actor, projectId, taskId, submissionId);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.mime()))
+            .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+            .header("X-Content-Type-Options", "nosniff")
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                .filename(file.name(), StandardCharsets.UTF_8).build().toString())
+            .body(file.bytes());
+    }
 }

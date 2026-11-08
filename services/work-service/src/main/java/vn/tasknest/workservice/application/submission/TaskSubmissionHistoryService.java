@@ -87,6 +87,22 @@ public class TaskSubmissionHistoryService {
         return new PageResponse<>(content, query.page(), query.size(), total, pages);
     }
 
+    @Transactional(readOnly = true)
+    public ProjectFileService.Download download(WorkActor actor, long projectId, long taskId, long submissionId) {
+        permissions.requireMember(projectId, actor);
+        requireTask(projectId, taskId);
+        var ids = db.query("""
+            SELECT s.result_file_id FROM task_submissions s
+            JOIN stored_files f ON f.id=s.result_file_id AND f.project_id=s.project_id
+            WHERE s.project_id=? AND s.task_id=? AND s.id=? AND f.status='READY'
+                AND f.attached_at IS NOT NULL AND f.file_kind='PROJECT_DOCUMENT'
+            """, (rs, index) -> rs.getLong("result_file_id"), projectId, taskId, submissionId);
+        if (ids.isEmpty()) throw new WorkException(HttpStatus.NOT_FOUND, "SUBMISSION_FILE_NOT_FOUND",
+            "Lần nộp không có tệp hoặc tệp không còn khả dụng.");
+        // Reuse the existing permission/status checks and private storage; never expose a storage key.
+        return files.download(actor, projectId, ids.getFirst());
+    }
+
     private void requireTask(long projectId, long taskId) {
         Long count = db.queryForObject("SELECT COUNT(*) FROM tasks WHERE project_id=? AND id=?", Long.class, projectId, taskId);
         if (count == null || count == 0) throw new WorkException(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND",
