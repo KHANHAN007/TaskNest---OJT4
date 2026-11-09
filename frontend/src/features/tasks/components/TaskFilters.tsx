@@ -5,7 +5,7 @@ import type { TaskAssignee, TaskStatus } from '../model/task.types';
 export function TaskFilters({ filters, assignees, onChange, onReset, view, onView }: {
   filters: BoardFilters; assignees: TaskAssignee[];
   onChange: (patch: Partial<BoardFilters>) => void; onReset: () => void;
-  view: 'list' | 'kanban'; onView: (view: 'list' | 'kanban') => void;
+  view: 'list' | 'kanban' | 'calendar'; onView: (view: 'list' | 'kanban' | 'calendar') => void;
 }) {
   return <div className="task-filterbar" aria-label="Bộ lọc nhiệm vụ">
     <label className="task-filter-search"><Icon name="search" size={20} /><input aria-label="Tìm nhiệm vụ" placeholder="Tìm theo tên hoặc mã..." value={filters.search} onChange={e => onChange({ search: e.target.value })} /></label>
@@ -32,7 +32,7 @@ export function TaskFilters({ filters, assignees, onChange, onReset, view, onVie
     </select></label>
     <button className="task-filter-clear" type="button" onClick={onReset}>Xóa lọc</button>
     <div className="task-filter-view" role="group" aria-label="Chế độ xem">
-      {(['list', 'kanban'] as const).map(mode => <button key={mode} type="button" aria-pressed={view === mode} className={view === mode ? 'active' : ''} onClick={() => onView(mode)}><Icon name={mode === 'list' ? 'list' : 'board'} />{mode === 'list' ? 'Danh sách' : 'Kanban'}</button>)}
+      {(['list', 'kanban', 'calendar'] as const).map(mode => <button key={mode} type="button" aria-pressed={view === mode} className={view === mode ? 'active' : ''} onClick={() => onView(mode)}><Icon name={mode === 'list' ? 'list' : mode === 'kanban' ? 'board' : 'calendar'} />{mode === 'list' ? 'Danh sách' : mode === 'kanban' ? 'Kanban' : 'Lịch'}</button>)}
     </div>
   </div>;
 }
