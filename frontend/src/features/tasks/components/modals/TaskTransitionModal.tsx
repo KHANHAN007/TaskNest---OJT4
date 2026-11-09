@@ -17,10 +17,12 @@ export function TaskTransitionModal({
   task,
   target,
   onClose,
+  onSaved,
 }: {
   task: Task;
   target: TaskStatus;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const workspace = useWorkspace();
   const [note, setNote] = useState('');
@@ -96,6 +98,7 @@ export function TaskTransitionModal({
         ...(target === 'REVIEW' ? (resultType === 'LINK' ? { resultUrl: resultUrl.trim() } : { resultFileId }) : {}),
         ...(rework ? { deadlineOn: deadline } : {}),
       });
+      onSaved?.();
       await workspace.refresh();
       onClose();
     } catch (error) {

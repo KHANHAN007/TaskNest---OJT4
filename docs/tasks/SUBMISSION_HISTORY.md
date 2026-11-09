@@ -1,6 +1,6 @@
 # Lịch sử nộp và duyệt nhiệm vụ — hợp đồng backend
 
-Phạm vi hiện tại: task 1 (hợp đồng dữ liệu), task 2 (API danh sách), task 3 (quyền lịch sử và tệp). Task 4 bổ sung tab Kết quả với trạng thái tải/lỗi/rỗng, tải lại và phân trang. Task 5 hiển thị người duyệt, thời điểm, lý do xử lý và file/link, tải tệp qua endpoint của đúng lần nộp. Đồng bộ realtime của task 6 sẽ được triển khai tiếp.
+Phạm vi hiện tại: task 1 (hợp đồng dữ liệu), task 2 (API danh sách), task 3 (quyền lịch sử và tệp). Task 4 bổ sung tab Kết quả với trạng thái tải/lỗi/rỗng, tải lại và phân trang. Task 5 hiển thị người duyệt, thời điểm, lý do xử lý và file/link, tải tệp qua endpoint của đúng lần nộp. Task 6 đồng bộ sau thao tác thành công, thay đổi phiên bản nhiệm vụ, sự kiện realtime, focus/online và kiểm tra định kỳ khi tab đang mở.
 
 ## Danh sách lịch sử
 
@@ -96,3 +96,15 @@ Không thêm dependency, biến môi trường hoặc migration. Build lại Wor
 - Work Service `clean verify`: 70 test đạt, không failure/error/skipped.
 - `scripts/task_workflow_checks.py`: kiểm tra cú pháp Python đạt.
 - Chưa chạy tích hợp MySQL/Gateway hoặc kiểm thử trên deploy vì Docker daemon chưa hoạt động.
+
+## Giao diện Kết quả (task 4–6)
+
+Chi tiết nhiệm vụ có tab Kết quả: mở tab để tải danh sách, dùng phân trang/Tải lại khi cần. Hiển thị ghi chú, người phụ trách lúc nộp, deadline snapshot, người và thời điểm xử lý, lý do và file/link. Nội dung văn bản được React escape; URL ngoài chỉ nhận HTTP/HTTPS không chứa userinfo, mở tab mới; file tải bằng Bearer token qua endpoint của đúng lần nộp.
+
+Sau nộp/duyệt/làm lại/mở lại/hủy thành công, giao diện chuyển sang Kết quả và tải từ trang đầu, kể cả khi lượt làm mới Workspace sau ghi chưa thành công. Sự kiện realtime dùng kênh tasknest:sync hiện có, không mở WebSocket mới. Đồng bộ nền giữ trang đang xem, gom sự kiện liên tiếp và chỉ có một request đang chạy trên mỗi lịch sử; nếu có cập nhật trong lúc tải sẽ lấy lại sau đó. Phản hồi cũ sau đổi nhiệm vụ/tài khoản hoặc đóng tab bị bỏ qua. Trang bị vượt cuối khi dữ liệu đổi được tự điều chỉnh.
+
+Khi API lịch sử trả lỗi, dữ liệu cũ được xóa khỏi giao diện thay vì hiện như một danh sách rỗng. Lỗi tải file 401/403 xóa lịch sử đang giữ; 404 tải lại danh sách để kiểm tra lại quyền và tình trạng file. Timer 30 giây chỉ kiểm tra khi tab Kết quả đang hoạt động và trang không bị ẩn; listener/timer được dọn khi rời tab. Form duyệt đang nhập không bị reset bởi cập nhật lịch sử.
+
+### Kiểm tra task 4–6 ngày 09/11/2026
+
+Đã cập nhật nhánh từ main trước khi làm giao diện; giữ nguyên AI và lịch nhiệm vụ mới tích hợp. Frontend typecheck, ESLint, 171 test trên 37 file và production build đạt. Các test mới bao phủ hợp đồng dữ liệu, thông tin duyệt/file/link, URL không an toàn, quyền tải, loại bỏ phản hồi cũ, gom sự kiện, giữ phân trang, mất quyền và dọn timer/listener. Chưa nghiệm thu trên trình duyệt kết nối stack thật hoặc bản deploy; các bước tích hợp/nghiệm thu task 7–8 tiếp tục sau.

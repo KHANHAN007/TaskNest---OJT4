@@ -38,6 +38,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
   const insights = ai.brief?.insights;
   const [tab,setTab]=useState<'comments'|'results'|'history'>('comments');
   const [target,setTarget]=useState<TaskStatus>();
+  const [historyRevision, setHistoryRevision] = useState(0);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -91,7 +92,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
         {!['DONE','CANCELLED'].includes(task.status) && <TaskTimeBudget estimated={task.estimatedHours} logged={task.spentHours} />}
 
         </Panel>
-        <Panel className="discussion"><Tabs value={tab} onChange={setTab} items={[{value:'comments',label:'Bình luận'},{value:'results',label:'Kết quả'},{value:'history',label:'Lịch sử hoạt động'}]}/><div className="pt-5" hidden={tab!=='comments'}><TaskComments project={task.projectId} task={task.id}/></div><div className="pt-5" hidden={tab!=='results'}><TaskSubmissionHistory key={`${workspace.userId}/${task.projectId}/${task.id}`} userId={workspace.userId} project={task.projectId} task={task.id} active={tab==='results'}/></div><div className="pt-5" hidden={tab!=='history'}><TaskManagement task={task} mode="history"/></div></Panel>
+        <Panel className="discussion"><Tabs value={tab} onChange={setTab} items={[{value:'comments',label:'Bình luận'},{value:'results',label:'Kết quả'},{value:'history',label:'Lịch sử hoạt động'}]}/><div className="pt-5" hidden={tab!=='comments'}><TaskComments project={task.projectId} task={task.id}/></div><div className="pt-5" hidden={tab!=='results'}><TaskSubmissionHistory key={`${workspace.userId}/${task.projectId}/${task.id}`} userId={workspace.userId} project={task.projectId} task={task.id} active={tab==='results'} taskVersion={task.version} revision={historyRevision}/></div><div className="pt-5" hidden={tab!=='history'}><TaskManagement task={task} mode="history"/></div></Panel>
       </div>
       <aside className="detail-side">
         <Panel className="action-panel"><h2 className="text-xs font-bold uppercase tracking-wider text-accent">Thao tác của bạn</h2><p className="rounded-lg bg-field p-3 text-xs leading-5 text-muted">{!active?'Dự án đang lưu trữ, chỉ cho phép xem.':task.assignee.isCurrentUser?'Bạn là người phụ trách nhiệm vụ này.':project?.role==='Member'?'Bạn đang xem nhiệm vụ của thành viên khác.':'Bạn có quyền quản lý nhiệm vụ.'}</p>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}
@@ -109,6 +110,6 @@ export function TaskDetailPage({ task }: { task: Task }) {
         <Panel className="properties"><h2 className="mb-4 font-medium">Thông tin nhiệm vụ</h2><dl className="divide-y divide-line text-xs">{[['Người phụ trách',task.assignee.name],['Ngày bắt đầu',task.startDate??'Chưa có'],['Deadline',task.deadline??'Chưa có'],['Ước tính',`${task.estimatedHours} giờ`],['Đã ghi',task.spentHours===undefined?'Không có quyền xem':`${task.spentHours.toFixed(2)} giờ`]].map(([label,value])=><div key={label} className="grid grid-cols-2 gap-3 py-4"><dt className="text-muted">{label}</dt><dd className="flex items-center gap-2 break-words font-medium">{label==='Người phụ trách'&&<Avatar userId={task.assignee.id} projectId={task.projectId} name={value} className="size-6"/>}{label==='Người phụ trách'?<AccountName userId={task.assignee.id} name={task.assignee.name}/>:value}</dd></div>)}<div className="flex items-center justify-between py-4"><dt className="text-muted">Ưu tiên</dt><dd><TaskPriorityBadge priority={task.priority}/></dd></div></dl></Panel>
         {isAssignee && <TaskTimeSummary entries={workspace.data?.timeEntries ?? []} taskId={task.id} projectId={task.projectId} now={now} loading={!workspace.data} />}
       </aside>
-    </div>{target&&<TaskTransitionModal task={task} target={target} onClose={()=>setTarget(undefined)}/>}
+    </div>{target&&<TaskTransitionModal task={task} target={target} onSaved={()=>{setHistoryRevision(value=>value+1);setTab('results');}} onClose={()=>setTarget(undefined)}/>}
   </main>;
 }

@@ -3,10 +3,10 @@ import { Pagination } from '../../../shared/ui/Pagination';
 import { useSubmissionHistory } from '../hooks/useSubmissionHistory';
 import { SubmissionHistoryList } from './SubmissionHistoryList';
 
-export function TaskSubmissionHistory({ userId, project, task, active }: {
-  userId?: string; project: string; task: string; active: boolean;
+export function TaskSubmissionHistory({ userId, project, task, active, taskVersion, revision }: {
+  userId?: string; project: string; task: string; active: boolean; taskVersion?: number; revision?: number;
 }) {
-  const history = useSubmissionHistory(userId, project, task, active);
+  const history = useSubmissionHistory(userId, project, task, active, taskVersion, revision);
   if (!userId) return <p role="status" className="text-sm text-muted">Đang kiểm tra phiên đăng nhập…</p>;
   return <section className="space-y-4" aria-label="Kết quả nộp và duyệt" aria-busy={history.loading}>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -16,7 +16,7 @@ export function TaskSubmissionHistory({ userId, project, task, active }: {
     {history.error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{history.error}</p>}
     {history.loading && <p role="status" className="text-sm text-muted">{history.data ? 'Đang cập nhật kết quả…' : 'Đang tải lịch sử kết quả…'}</p>}
     {history.data && <>
-      {history.data.content.length ? <SubmissionHistoryList items={history.data.content} context={{ userId, project, task }} /> : <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">Chưa có lần nộp kết quả.</p>}
+      {history.data.content.length ? <SubmissionHistoryList items={history.data.content} context={{ userId, project, task }} onFileError={history.onFileError} /> : <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">Chưa có lần nộp kết quả.</p>}
       <Pagination page={history.page} total={history.data.totalElements} size={history.data.size} disabled={history.loading} onChange={history.setPage} />
     </>}
   </section>;
