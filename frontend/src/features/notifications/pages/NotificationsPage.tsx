@@ -11,7 +11,7 @@ function category(item: NotificationItem) {
   const type = item.eventType ?? '';
   if (/comment/.test(type)) return 'comment';
   if (/invitation|join|member/.test(type)) return 'invite';
-  if (/warning|deadline|estimate|overdue/.test(type)) return 'warning';
+  if (/warning|deadline|estimate|overdue|alert|due_soon/.test(type)) return 'warning';
   return 'task';
 }
 const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check' };

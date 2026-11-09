@@ -48,4 +48,26 @@ class VerificationEventConsumerTest {
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> new VerificationEventConsumer(jdbc, tx)
             .receive(new Message("{\"eventType\":\"identity.email-verification.requested\",\"eventId\":\"invalid\"}".getBytes(), new MessageProperties())));
     }
+    @Test void dueSoonTaskAlertCreatesInboxNotificationAndEmailJobOnce() {
+        transaction();
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(), any())).thenReturn(99L);
+        byte[] alertEvent = ("""
+            {"eventType":"work.notification.created","eventId":"00000000-0000-4000-8000-000000000010",
+            "schemaVersion":1,"payload":{"userId":"00000000-0000-4000-8000-000000000002","projectId":7,"taskId":15,
+            "actorId":null,"type":"work.task.alert.due_soon","title":"Nhiệm vụ sắp đến hạn",
+            "body":"Nhiệm vụ sẽ đến hạn vào ngày 2026-11-07. Hãy chủ động xử lý trước hạn.",
+            "email":true,"reasons":[],"allowNonMember":false,"expiresAt":"%s"}}
+            """).formatted(Instant.now().plusSeconds(3600)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var consumer = new VerificationEventConsumer(jdbc, tx);
+        consumer.ingest(alertEvent);
+        // 1: processed_events, 2: notifications, 3: email_jobs
+        verify(jdbc, times(3)).update(anyString(), any(Object[].class));
+
+        // Duplicate delivery is ignored when processed_events INSERT IGNORE returns 0.
+        reset(jdbc);
+        when(jdbc.update(startsWith("INSERT IGNORE INTO processed_events"), any(Object[].class))).thenReturn(0);
+        consumer.ingest(alertEvent);
+        verify(jdbc, times(1)).update(startsWith("INSERT IGNORE INTO processed_events"), any(Object[].class));
+        verifyNoMoreInteractions(jdbc);
+    }
 }

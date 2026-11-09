@@ -120,7 +120,7 @@ ERD thể hiện quan hệ nghiệp vụ; điều kiện Owner luôn là thành 
 | `time_entry_revisions` | Trước/sau của khoảng giờ, người sửa, thời điểm, lý do bắt buộc; giữ cả NULL biểu diễn phiên đang chạy. Không thay thế lịch sử bằng giá trị mới. |
 | `task_comments` | Nội dung 1–2.000 ký tự, tác giả, mốc tạo/sửa/xóa/version. Khi xóa: body=NULL, giữ hàng/tác giả/mốc để hiển thị dấu đã xóa. |
 | `activity_logs` | Lịch sử chỉ ghi thêm, entity/action/version, người thao tác (NULL nếu hệ thống), dữ liệu trước/sau và lý do. Không ghi bí mật/token. Backend không cung cấp API sửa/xóa history. |
-| `task_alerts` | Sổ chống gửi lặp; RISK/OVERRUN/OVERDUE một lần/type/task kể cả mở lại hoặc sửa ước tính. REVIEW_OVERDUE gắn lần nộp để nhắc đúng vòng duyệt; đây là lựa chọn dedupe kỹ thuật cho nhắc duyệt. Giữ số liệu snapshot để giải thích cảnh báo. |
+| `task_alerts` | Sổ chống gửi lặp; RISK/OVERRUN/OVERDUE một lần/type/task kể cả mở lại hoặc sửa ước tính; DUE_SOON chống gửi lặp theo deadline_on_snapshot (nhắc lại một lần nếu dời sang deadline mới). REVIEW_OVERDUE gắn lần nộp để nhắc đúng vòng duyệt; đây là lựa chọn dedupe kỹ thuật cho nhắc duyệt. Giữ số liệu snapshot để giải thích cảnh báo. |
 
 Vai trò chỉ có **một nguồn chính**: `projects.owner_user_id`, `projects.manager_user_id`. Với thành viên ACTIVE, user=Owner ⇒ OWNER, user=Manager ⇒ MANAGER, còn lại ⇒ MEMBER. Không thêm `membership.role` hoặc quyền toàn cục trong JWT để thay thế nguồn này. Tạo project + owner membership cùng transaction; chỉ định Manager phải kiểm tra membership ACTIVE, Owner không được thay/xóa. FK membership trên task chỉ bảo đảm hàng tồn tại, không bảo đảm còn ACTIVE.
 

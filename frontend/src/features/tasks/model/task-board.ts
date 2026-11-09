@@ -1,3 +1,4 @@
+import { addBusinessDays } from '../../../shared/utils/business-date';
 import type { Task, TaskPriority, TaskStatus } from './task.types';
 
 export const taskColumns = [
@@ -31,6 +32,7 @@ export function filterBoardTasks(
   today: string,
 ) {
   const search = filters.search.trim().toLocaleLowerCase('vi');
+  const tomorrow = addBusinessDays(today, 1);
   return tasks.filter(
     (task) =>
       (!search ||
@@ -47,6 +49,7 @@ export function filterBoardTasks(
       (!filters.fromDate || !!task.deadline && task.deadline >= filters.fromDate) &&
       (!filters.toDate || !!task.deadline && task.deadline <= filters.toDate) &&
       (!filters.alert || filters.alert === 'ALL' ||
+        filters.alert === 'DUE_SOON' && ['TODO','IN_PROGRESS'].includes(task.status) && !!task.deadline && task.deadline >= today && task.deadline <= tomorrow ||
         filters.alert === 'OVERDUE' && ['TODO','IN_PROGRESS'].includes(task.status) && !!task.deadline && task.deadline < today ||
         filters.alert === 'REVIEW_OVERDUE' && task.status === 'REVIEW' && !!task.deadline && task.deadline < today ||
         filters.alert === 'OVERRUN' && !['DONE','CANCELLED'].includes(task.status) && task.spentHours !== undefined && task.spentHours > task.estimatedHours ||

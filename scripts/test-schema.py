@@ -117,6 +117,10 @@ def test_work():
     alert = "INSERT INTO task_alerts(project_id,task_id,alert_type,raised_at) VALUES (1,1,'RISK','2026-10-27');"
     sql(alert,'work'); sql(alert,'work',rejects=1062)
     sql("INSERT INTO task_alerts(project_id,task_id,alert_type,submission_id,raised_at) VALUES (1,1,'REVIEW_OVERDUE',2,'2026-11-02');", 'work')
+    due_soon = "INSERT INTO task_alerts(project_id,task_id,alert_type,deadline_on_snapshot,raised_at) VALUES (1,1,'DUE_SOON','2026-11-01','2026-10-31');"
+    sql(due_soon, 'work'); sql(due_soon, 'work', rejects=1062)
+    sql("INSERT INTO task_alerts(project_id,task_id,alert_type,deadline_on_snapshot,raised_at) VALUES (1,1,'DUE_SOON','2026-11-05','2026-11-04');", 'work')
+    sql("INSERT INTO task_alerts(project_id,task_id,alert_type,raised_at) VALUES (1,1,'DUE_SOON','2026-10-31');", 'work', rejects=3819)
 
 
 def test_notification():
