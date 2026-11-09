@@ -1,6 +1,6 @@
 # Lịch sử nộp và duyệt nhiệm vụ — hợp đồng backend
 
-Phạm vi hiện tại: task 1 (hợp đồng dữ liệu), task 2 (API danh sách), task 3 (quyền lịch sử và tệp). Task 4 bổ sung tab Kết quả với trạng thái tải/lỗi/rỗng, tải lại và phân trang. Chi tiết file/duyệt và đồng bộ realtime của task 5–6 sẽ được triển khai tiếp.
+Phạm vi hiện tại: task 1 (hợp đồng dữ liệu), task 2 (API danh sách), task 3 (quyền lịch sử và tệp). Task 4 bổ sung tab Kết quả với trạng thái tải/lỗi/rỗng, tải lại và phân trang. Task 5 hiển thị người duyệt, thời điểm, lý do xử lý và file/link, tải tệp qua endpoint của đúng lần nộp. Đồng bộ realtime của task 6 sẽ được triển khai tiếp.
 
 ## Danh sách lịch sử
 

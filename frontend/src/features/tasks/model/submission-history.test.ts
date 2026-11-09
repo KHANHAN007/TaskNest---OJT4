@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { historyFixture, submissionFixture } from '../mocks/submission-history.fixture';
-import { parseSubmissionHistory, submissionTimestamp } from './submission-history';
+import { parseSubmissionHistory, submissionTimestamp, submissionResultUrl, submissionDownloadName } from './submission-history';
 
 describe('submission history contract', () => {
   it('preserves legacy null deliverables and pending review fields', () => {
@@ -27,4 +27,15 @@ describe('submission history contract', () => {
     expect(label).toContain('02/11/2026');
     expect(label).toContain('01:00');
   });
+  it('allows only absolute HTTP/HTTPS result links without embedded credentials', () => {
+    expect(submissionResultUrl('https://example.com/result')).toBe('https://example.com/result');
+    for (const value of [null, 'javascript:alert(1)', 'data:text/html,test', '//example.com', 'https://user:secret@example.com/file']) {
+      expect(submissionResultUrl(value)).toBeUndefined();
+    }
+  });
+  it('keeps a safe download name without directory separators or control characters', () => {
+    expect(submissionDownloadName('../file\n.pdf', 2)).toBe('.._file_.pdf');
+    expect(submissionDownloadName(null, 2)).toBe('ket-qua-lan-2');
+  });
+
 });

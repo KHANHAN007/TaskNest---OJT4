@@ -1,5 +1,5 @@
 import { authenticatedAccessToken } from '../../auth';
-import { requestJson } from '../../../shared/api/client';
+import { requestBlob, requestJson } from '../../../shared/api/client';
 import { parseSubmissionHistory } from '../model/submission-history';
 
 export async function listSubmissionHistory(userId: string, project: string, task: string, page = 0, size = 20) {
@@ -14,4 +14,14 @@ export async function listSubmissionHistory(userId: string, project: string, tas
   const data = parseSubmissionHistory(result?.data);
   if (data.page !== page || data.size !== size) throw new Error('Máy chủ trả về trang lịch sử không đúng yêu cầu.');
   return data;
+}
+
+export async function downloadSubmissionFile(userId: string, project: string, task: string, submissionId: number) {
+  if (!Number.isSafeInteger(submissionId) || submissionId < 1) throw new Error('Lần nộp không hợp lệ.');
+  const token = await authenticatedAccessToken(userId);
+  const blob = await requestBlob(`/api/work/projects/${encodeURIComponent(project)}/tasks/${encodeURIComponent(task)}/submissions/${submissionId}/file`, token);
+  if (blob.type.toLowerCase().startsWith('text/html') || blob.type.toLowerCase().includes('application/json')) {
+    throw new Error('Máy chủ trả về tệp kết quả không hợp lệ.');
+  }
+  return blob;
 }

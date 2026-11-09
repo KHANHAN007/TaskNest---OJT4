@@ -89,3 +89,18 @@ export function parseSubmissionHistory(value: unknown): SubmissionHistoryPage {
 export function submissionTimestamp(value: string): string {
   return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
+
+export function submissionResultUrl(value: string | null): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value.trim());
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && value.length <= 2048 ? url.href : undefined;
+  } catch { return undefined; }
+}
+
+export function submissionDownloadName(value: string | null, number: number): string {
+  const name = value ? Array.from(value, char =>
+    char === '/' || char === String.fromCharCode(92) || char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 ? '_' : char,
+  ).join('').trim().slice(0, 255) : '';
+  return name || `ket-qua-lan-${number}`;
+}
