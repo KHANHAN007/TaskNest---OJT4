@@ -174,3 +174,5 @@ Dashboard sắp xếp công việc cá nhân trong dự án hoạt động theo 
 AI chỉ bổ sung một câu hướng xử lý dưới nhiệm vụ; không lặp lại số liệu, cảnh báo hoặc tên nút đã có. Không hiện đoạn tổng kết AI riêng ở dashboard hoặc cạnh từng trường trong chi tiết nhiệm vụ. Khi không có gợi ý hữu ích, để trống. Chi tiết nhiệm vụ chỉ hiện gợi ý bước tiếp theo cho người phụ trách khi đang thực hiện và không bị chặn. Nội dung có cấu trúc thô, thuật ngữ giao thức, câu khẳng định đã thao tác thay người dùng và câu trùng giải thích hệ thống được loại bỏ.
 
 Gợi ý dashboard nhận điểm và lý do từ work-service, không tự tính lại. Trong từng nhóm, AI chọn ví dụ theo điểm giảm dần rồi deadline; mỗi ví dụ có phạm vi hành động riêng (xử lý vướng mắc, chờ phản hồi, duyệt kết quả hoặc lên kế hoạch cá nhân). Không yêu cầu AI tạo câu nếu chỉ có thể nhắc lại hướng xử lý của thuật toán.
+
+Dashboard AI chỉ phân tích công việc thuộc dự án ACTIVE, theo trạng thái dự án do work-service trả về cùng tư cách thành viên. Thiếu trạng thái thì không đưa dự án vào gợi ý chủ động. Lưu trữ/mở lại dự án làm thay đổi khóa dữ liệu frontend, loại bỏ gợi ý cũ ngay khi dữ liệu mới được tải.

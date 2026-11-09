@@ -61,12 +61,16 @@ public class TaskContext {
     }
     public DashboardSnapshot dashboard(String token, String userId) {
         var data = load(token);
+        var activeProjects = new HashSet<Long>();
+        if (data.members() != null) data.members().stream()
+            .filter(m -> userId.equals(m.id()) && "ACTIVE".equals(m.projectStatus()))
+            .forEach(m -> activeProjects.add(m.projectId()));
         var managed = new HashSet<Long>();
         if (data.members() != null) data.members().stream()
-            .filter(m -> userId.equals(m.id()) && ("Owner".equals(m.role()) || "Manager".equals(m.role())))
+            .filter(m -> activeProjects.contains(m.projectId()) && userId.equals(m.id()) && ("Owner".equals(m.role()) || "Manager".equals(m.role())))
             .forEach(m -> managed.add(m.projectId()));
         var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
-        var mine = data.tasks().stream().filter(t -> userId.equals(t.assigneeId()))
+        var mine = data.tasks().stream().filter(t -> activeProjects.contains(t.projectId()) && userId.equals(t.assigneeId()))
             .filter(t -> !"DONE".equals(t.status()) && !"CANCELLED".equals(t.status())).toList();
         var reviews = data.tasks().stream().filter(t -> !userId.equals(t.assigneeId()) && managed.contains(t.projectId()) && "IN_REVIEW".equals(t.status())).toList();
         var selected = java.util.stream.Stream.concat(mine.stream(), reviews.stream())
@@ -99,7 +103,7 @@ public class TaskContext {
     public record Snapshot(Map<String,Object> fields, Source source) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Envelope(Data data) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Data(List<Task> tasks, List<Member> members) {}
-    @JsonIgnoreProperties(ignoreUnknown = true) public record Member(long projectId, String id, String role) {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record Member(long projectId, String id, String role, String projectStatus) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Decision(int score, String level, List<String> reasons, String nextStep) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Task(long id, String title, String status, String priority, String startsOn, String deadlineOn, long estimatedSeconds, boolean blocked, Double spentSeconds, String assigneeId, Long projectId, Decision decision) {}
 }

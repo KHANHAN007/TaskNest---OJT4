@@ -26,12 +26,12 @@ public class ReadWorkspaceService {
         permissions.requireVerified(actor);
         String user = actor.userId();
         List<Member> members = db.query("""
-            SELECT m.project_id, m.user_id,
+            SELECT m.project_id, m.user_id, p.status project_status,
                 CASE WHEN p.owner_user_id=m.user_id THEN 'Owner' WHEN p.manager_user_id=m.user_id THEN 'Manager' ELSE 'Member' END role
             FROM project_memberships m JOIN projects p ON p.id=m.project_id
             JOIN project_memberships mine ON mine.project_id=p.id AND mine.user_id=? AND mine.status='ACTIVE'
             WHERE m.status='ACTIVE' ORDER BY m.project_id, m.joined_at, m.user_id
-            """, (rs,n) -> new Member(rs.getLong("project_id"),rs.getString("user_id"),null,rs.getString("role")), user);
+            """, (rs,n) -> new Member(rs.getLong("project_id"),rs.getString("user_id"),null,rs.getString("role"),rs.getString("project_status")), user);
         List<Task> tasks = db.query("""
             SELECT t.*, accepted.submitted_at accepted_submitted_at,accepted.deadline_on_snapshot accepted_deadline_on,CASE WHEN p.owner_user_id=? OR p.manager_user_id=? OR t.assignee_user_id=? THEN COALESCE((SELECT SUM(TIMESTAMPDIFF(MICROSECOND,e.started_at,COALESCE(e.ended_at,UTC_TIMESTAMP(6))))/1000000.0
                     FROM time_entries e WHERE e.task_id=t.id AND (p.owner_user_id=? OR p.manager_user_id=? OR e.user_id=?)),0) ELSE NULL END spent_seconds
@@ -71,7 +71,7 @@ public class ReadWorkspaceService {
         members.forEach(m -> ids.add(m.id())); tasks.forEach(t -> ids.add(t.assigneeId()));
         invitations.forEach(i -> ids.add(i.inviterId()));
         Map<String,String> names = directory.names(ids);
-        return new WorkspaceResponse(members.stream().map(m -> new Member(m.projectId(),m.id(),names.getOrDefault(m.id(),m.id()),m.role())).toList(),
+        return new WorkspaceResponse(members.stream().map(m -> new Member(m.projectId(),m.id(),names.getOrDefault(m.id(),m.id()),m.role(),m.projectStatus())).toList(),
             tasks,times,invitations.stream().map(i -> new Invitation(i.id(),i.projectId(),i.projectName(),i.inviterId(),
                 names.getOrDefault(i.inviterId(),i.inviterId()),i.inviterRole(),i.status(),i.createdAt(),i.expiresAt(),i.projectArchived())).toList(),requests);
     }

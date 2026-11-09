@@ -46,7 +46,7 @@ class TaskContextTest {
     }
     @Test void dashboardSeparatesPersonalWorkFromManagedReviews() {
         server.expect(anything()).andRespond(withSuccess("""
-            {"data":{"members":[{"projectId":1,"id":"me","role":"Owner"},{"projectId":2,"id":"me","role":"Member"}],"tasks":[
+            {"data":{"members":[{"projectId":1,"id":"me","role":"Owner","projectStatus":"ACTIVE"},{"projectId":2,"id":"me","role":"Member","projectStatus":"ACTIVE"}],"tasks":[
             {"id":1,"projectId":1,"assigneeId":"me","status":"IN_PROGRESS","title":"Mine","deadlineOn":"2000-01-01","estimatedSeconds":3600,"blocked":false},
             {"id":2,"projectId":1,"assigneeId":"me","status":"IN_REVIEW","title":"Awaiting","estimatedSeconds":3600,"blocked":false},
             {"id":3,"projectId":1,"assigneeId":"other","status":"IN_REVIEW","title":"Need review","estimatedSeconds":3600,"blocked":false},
@@ -62,7 +62,7 @@ class TaskContextTest {
 
     @Test void dashboardUsesSystemRankingAndPassesActionScope() {
         server.expect(anything()).andRespond(withSuccess("""
-            {"data":{"members":[{"projectId":1,"id":"me","role":"Member"}],"tasks":[
+            {"data":{"members":[{"projectId":1,"id":"me","role":"Member","projectStatus":"ACTIVE"}],"tasks":[
             {"id":1,"projectId":1,"assigneeId":"me","status":"IN_PROGRESS","title":"Later","deadlineOn":"2026-11-06","estimatedSeconds":3600,"blocked":false,"decision":{"score":20,"level":"low","reasons":["Còn 2 ngày"],"nextStep":"Tiếp tục"}},
             {"id":2,"projectId":1,"assigneeId":"me","status":"IN_PROGRESS","title":"Blocked","deadlineOn":"2026-11-07","estimatedSeconds":3600,"blocked":true,"decision":{"score":80,"level":"high","reasons":["Đang bị chặn"],"nextStep":"Gỡ chặn"}}
             ]}}
@@ -74,5 +74,17 @@ class TaskContextTest {
         assertThat(tasks.getFirst()).containsEntry("systemPriorityScore",80)
             .containsEntry("viewerIsAssignee",true).containsEntry("viewerCanReview",false)
             .containsEntry("suggestionPurpose","resolve_blocker");
+    }
+
+    @Test void archivedProjectsNeverGenerateDashboardWorkOrReviewSuggestions() {
+        server.expect(anything()).andRespond(withSuccess("""
+            {"data":{"members":[{"projectId":1,"id":"me","role":"Owner","projectStatus":"ARCHIVED"}],"tasks":[
+            {"id":1,"projectId":1,"assigneeId":"me","status":"IN_PROGRESS","title":"Archived work","estimatedSeconds":3600,"blocked":false},
+            {"id":2,"projectId":1,"assigneeId":"other","status":"IN_REVIEW","title":"Archived review","estimatedSeconds":3600,"blocked":false}
+            ]}}
+            """, MediaType.APPLICATION_JSON));
+        var result = context.dashboard("caller","me");
+        assertThat(result.sources()).isEmpty();
+        assertThat(result.counts().values()).allMatch(count -> count == 0L);
     }
 }
