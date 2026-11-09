@@ -1,3 +1,4 @@
+import { TaskSubmissionHistory } from '../components/TaskSubmissionHistory';
 import { InlineAiHint, useTaskAiBrief } from '../../ai';
 import { AccountName } from '../../profile/components/AccountName';
 import { TaskDeadlineAlert } from '../components/TaskDeadlineAlert';
@@ -35,7 +36,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
   const archived = project?.status === 'ARCHIVED';
   const ai = useTaskAiBrief(task, project?.role ?? 'Member', active && !workspace.error);
   const insights = ai.brief?.insights;
-  const [tab,setTab]=useState<'comments'|'history'>('comments');
+  const [tab,setTab]=useState<'comments'|'results'|'history'>('comments');
   const [target,setTarget]=useState<TaskStatus>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -90,7 +91,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
         {!['DONE','CANCELLED'].includes(task.status) && <TaskTimeBudget estimated={task.estimatedHours} logged={task.spentHours} />}
 
         </Panel>
-        <Panel className="discussion"><Tabs value={tab} onChange={setTab} items={[{value:'comments',label:'Bình luận'},{value:'history',label:'Lịch sử hoạt động'}]}/><div className="pt-5" hidden={tab!=='comments'}><TaskComments project={task.projectId} task={task.id}/></div><div className="pt-5" hidden={tab!=='history'}><TaskManagement task={task} mode="history"/></div></Panel>
+        <Panel className="discussion"><Tabs value={tab} onChange={setTab} items={[{value:'comments',label:'Bình luận'},{value:'results',label:'Kết quả'},{value:'history',label:'Lịch sử hoạt động'}]}/><div className="pt-5" hidden={tab!=='comments'}><TaskComments project={task.projectId} task={task.id}/></div><div className="pt-5" hidden={tab!=='results'}><TaskSubmissionHistory key={`${workspace.userId}/${task.projectId}/${task.id}`} userId={workspace.userId} project={task.projectId} task={task.id} active={tab==='results'}/></div><div className="pt-5" hidden={tab!=='history'}><TaskManagement task={task} mode="history"/></div></Panel>
       </div>
       <aside className="detail-side">
         <Panel className="action-panel"><h2 className="text-xs font-bold uppercase tracking-wider text-accent">Thao tác của bạn</h2><p className="rounded-lg bg-field p-3 text-xs leading-5 text-muted">{!active?'Dự án đang lưu trữ, chỉ cho phép xem.':task.assignee.isCurrentUser?'Bạn là người phụ trách nhiệm vụ này.':project?.role==='Member'?'Bạn đang xem nhiệm vụ của thành viên khác.':'Bạn có quyền quản lý nhiệm vụ.'}</p>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}
