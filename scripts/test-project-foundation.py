@@ -114,15 +114,17 @@ def main(workspace=False):
         return command(['docker', 'exec', '-i', container, 'sh', '-c',
                         'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B tasknest_work'], input=query)
 
-    def request(port, token='valid-owner', body=None, path='/api/work/projects', method=None):
-        headers = {'Content-Type': 'application/json'}
+    def request(port, token='valid-owner', body=None, path='/api/work/projects', method=None, *, content_type='application/json', raw=False):
+        headers = {'Content-Type': content_type}
         if token is not None:
             headers['Authorization'] = 'Bearer ' + token
+        data = body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(f'http://127.0.0.1:{port}' + path,
-                                     data=json.dumps(body).encode() if body is not None else None, headers=headers, method=method)
+                                     data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=15) as result:
-                return result.status, json.loads(result.read() or b'{}')
+                response_body = result.read()
+                return result.status, response_body if raw else json.loads(response_body or b'{}')
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read() or b'{}')
 
@@ -391,6 +393,8 @@ def main(workspace=False):
                 assert request(notification_port,'valid-other',path=inbox_path)[1]['items'] == []
                 from task_workflow_checks import check_workflow
                 check_workflow(request, sql, gateway, project_path, task_body, OWNER, OTHER, other_project)
+                from report_export_checks import check_report_exports
+                check_report_exports(sql, gateway, project_path, OWNER, OTHER)
                 print('PASS: workspace isolation, real task creation, member roles, persistent timer, invitation acceptance, private time totals and notification read ownership.')
             # The complete catalog and direct detail must remain usable beyond the first page.
             for index in range(25):

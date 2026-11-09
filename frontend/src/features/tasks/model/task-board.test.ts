@@ -117,4 +117,20 @@ describe('Kanban filters and workflow', () => {
     expect(needsTransitionNote('DONE', 'IN_PROGRESS')).toBe(true);
     expect(needsTransitionNote('TODO', 'CANCELLED')).toBe(true);
   });
+  it('filters DUE_SOON tasks due today or tomorrow while skipping DONE, CANCELLED, REVIEW and far-future tasks', () => {
+    const dueToday = { ...task, id: 'due-today', status: 'TODO' as const, deadline: '2026-10-29' };
+    const dueTomorrow = { ...task, id: 'due-tomorrow', status: 'IN_PROGRESS' as const, deadline: '2026-10-30' };
+    const dueInTwoDays = { ...task, id: 'due-later', status: 'TODO' as const, deadline: '2026-10-31' };
+    const overdueTask = { ...task, id: 'overdue', status: 'TODO' as const, deadline: '2026-10-28' };
+    const doneTomorrow = { ...task, id: 'done', status: 'DONE' as const, deadline: '2026-10-30' };
+    const cancelledTomorrow = { ...task, id: 'cancelled', status: 'CANCELLED' as const, deadline: '2026-10-30' };
+    const reviewTomorrow = { ...task, id: 'review', status: 'REVIEW' as const, deadline: '2026-10-30' };
+    expect(
+      filterBoardTasks(
+        [dueToday, dueTomorrow, dueInTwoDays, overdueTask, doneTomorrow, cancelledTomorrow, reviewTomorrow],
+        { ...filters, alert: 'DUE_SOON' },
+        '2026-10-29',
+      ).map((item) => item.id),
+    ).toEqual(['due-today', 'due-tomorrow']);
+  });
 });

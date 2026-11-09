@@ -1,3 +1,4 @@
+import { ProjectReportExport } from './ProjectReportExport';
 import { useCallback, useState } from 'react';
 import { useWorkspace } from '../../../workspace';
 import { authenticatedAccessToken } from '../../../auth';
@@ -54,7 +55,8 @@ export function ProjectAnalytics({ project }: { project: string }) {
   return <section className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><h2 className="text-xl font-semibold">Biểu đồ tiến độ và thời gian</h2><p className="mt-2 text-xs text-muted">Theo dõi số nhiệm vụ được duyệt, khối lượng còn lại và thời gian thực hiện.</p></div>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <ProjectReportExport project={project} />
         <label className="field"><span>Từ ngày</span><input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label className="field"><span>Đến ngày</span><input type="date" required value={to} onChange={e => setTo(e.target.value)} /></label>
         <label className="field"><span>Nhóm theo</span><select value={group} onChange={e => setGroup(e.target.value)}><option value="DAY">Ngày</option><option value="WEEK">Tuần (từ thứ Hai)</option></select></label>

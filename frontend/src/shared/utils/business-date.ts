@@ -6,3 +6,9 @@ export function businessToday(now: number) {
     day: '2-digit',
   }).format(now);
 }
+
+export function addBusinessDays(isoDate: string, days: number) {
+  return new Date(Date.parse(isoDate + 'T00:00:00Z') + days * 86400000)
+    .toISOString()
+    .slice(0, 10);
+}
