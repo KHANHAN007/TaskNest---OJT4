@@ -90,6 +90,8 @@ Schema hiện tại gồm 38 bảng ứng dụng: Identity đến V5, Work đế
 
 Config Server dùng native backend đọc `infra/config-repo/` gắn read-only để local không phụ thuộc GitHub. Thư mục này được quản lý phiên bản trong monorepo. Client import bắt buộc, không dùng `optional:`; Config khởi động độc lập trước Eureka. Cập nhật cấu hình bằng restart/recreate service liên quan; chưa có refresh động/Bus.
 
+Xuất CSV tiến độ nhiệm vụ và nhật ký giờ làm: xem [hướng dẫn báo cáo dự án](docs/projects/PROJECT_REPORTS.md).
+
 ## Kiểm tra và vận hành local
 
 ```sh

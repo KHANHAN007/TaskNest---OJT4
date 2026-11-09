@@ -391,6 +391,8 @@ def main(workspace=False):
                 assert request(notification_port,'valid-other',path=inbox_path)[1]['items'] == []
                 from task_workflow_checks import check_workflow
                 check_workflow(request, sql, gateway, project_path, task_body, OWNER, OTHER, other_project)
+                from report_export_checks import check_report_exports
+                check_report_exports(sql, gateway, project_path, OWNER, OTHER)
                 print('PASS: workspace isolation, real task creation, member roles, persistent timer, invitation acceptance, private time totals and notification read ownership.')
             # The complete catalog and direct detail must remain usable beyond the first page.
             for index in range(25):
