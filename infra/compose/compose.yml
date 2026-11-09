@@ -160,6 +160,32 @@ services:
       timeout: 5s
       retries: 24
       start_period: 40s
+  ai-service:
+    <<: *java
+    profiles: [ai]
+    build: {context: ../.., dockerfile: services/ai-service/Dockerfile}
+    environment:
+      <<: *client-env
+      MANAGEMENT_PORT: 9084
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: tasknest_ai
+      DB_USERNAME: tasknest_ai
+      DB_PASSWORD: ${AI_DB_PASSWORD:-}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+    depends_on:
+      config-server: {condition: service_healthy}
+      discovery-server: {condition: service_healthy}
+      mysql: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9084/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 40s
   api-gateway:
     <<: *java
     build: {context: ../.., dockerfile: platform/api-gateway/Dockerfile}

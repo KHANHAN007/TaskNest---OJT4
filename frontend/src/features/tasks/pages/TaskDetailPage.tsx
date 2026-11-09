@@ -1,3 +1,4 @@
+import { InlineAiHint, useTaskAiBrief } from '../../ai';
 import { AccountName } from '../../profile/components/AccountName';
 import { TaskDeadlineAlert } from '../components/TaskDeadlineAlert';
 import { TaskTimeSummary } from '../../time-tracking/components/TaskTimeSummary';
@@ -32,6 +33,8 @@ export function TaskDetailPage({ task }: { task: Task }) {
   );
   const active = project?.status === 'ACTIVE';
   const archived = project?.status === 'ARCHIVED';
+  const ai = useTaskAiBrief(task, project?.role ?? 'Member', active && !workspace.error);
+  const insights = ai.brief?.insights;
   const [tab,setTab]=useState<'comments'|'history'>('comments');
   const [target,setTarget]=useState<TaskStatus>();
   const [error, setError] = useState<string>();
@@ -79,14 +82,19 @@ export function TaskDetailPage({ task }: { task: Task }) {
     <div className="detail-layout">
       <div className="detail-main min-w-0">
         <Panel className="task-heading"><div className="task-kicker mb-3 flex items-center gap-3"><span className="text-xs text-muted">{task.code}</span><TaskStatusBadge status={task.status}/></div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{task.title}</h1><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted">{task.description||'Chưa có mô tả.'}</p>
+
         <TaskDeadlineAlert task={task} now={now} expanded />
+
         {task.isBlocked&&<p className="mt-5 rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">Đang bị chặn · {task.blockedReason}</p>}
+
         {!['DONE','CANCELLED'].includes(task.status) && <TaskTimeBudget estimated={task.estimatedHours} logged={task.spentHours} />}
+
         </Panel>
         <Panel className="discussion"><Tabs value={tab} onChange={setTab} items={[{value:'comments',label:'Bình luận'},{value:'history',label:'Lịch sử hoạt động'}]}/><div className="pt-5" hidden={tab!=='comments'}><TaskComments project={task.projectId} task={task.id}/></div><div className="pt-5" hidden={tab!=='history'}><TaskManagement task={task} mode="history"/></div></Panel>
       </div>
       <aside className="detail-side">
         <Panel className="action-panel"><h2 className="text-xs font-bold uppercase tracking-wider text-accent">Thao tác của bạn</h2><p className="rounded-lg bg-field p-3 text-xs leading-5 text-muted">{!active?'Dự án đang lưu trữ, chỉ cho phép xem.':task.assignee.isCurrentUser?'Bạn là người phụ trách nhiệm vụ này.':project?.role==='Member'?'Bạn đang xem nhiệm vụ của thành viên khác.':'Bạn có quyền quản lý nhiệm vụ.'}</p>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}
+        {active && isAssignee && task.status === 'IN_PROGRESS' && !task.isBlocked && <InlineAiHint text={insights?.nextStep} existing={[task.decision?.nextStep ?? '', ...(task.decision?.reasons ?? [])]} />}
         {timerError && <p role="alert" className="text-xs text-danger">{timerError}</p>}
         {runningHere ? <Button icon="pause" loading={stopping} className="w-full" onClick={async () => { setStopping(true); try { await stopTimer(); } finally { setStopping(false); } }}>Dừng ghi giờ · {formatDuration(timer.elapsedSeconds)}</Button>
           : active && isAssignee && task.status === 'IN_PROGRESS' ? <>

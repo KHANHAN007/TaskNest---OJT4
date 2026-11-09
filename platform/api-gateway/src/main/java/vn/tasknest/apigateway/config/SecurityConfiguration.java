@@ -19,7 +19,7 @@ public class SecurityConfiguration {
             @org.springframework.beans.factory.annotation.Qualifier("projectSessionAuthorization")
             org.springframework.security.authorization.ReactiveAuthorizationManager<org.springframework.security.web.server.authorization.AuthorizationContext> projects) {
         return http.authorizeExchange(auth -> auth
-                .pathMatchers("/api/work/projects", "/api/work/projects/**", "/api/notifications/inbox", "/api/notifications/inbox/**").access(projects)
+                .pathMatchers("/api/ai/**", "/api/work/projects", "/api/work/projects/**", "/api/notifications/inbox", "/api/notifications/inbox/**").access(projects)
                 .pathMatchers(
                         "/actuator/health",
                         "/actuator/health/**",
@@ -57,7 +57,7 @@ public class SecurityConfiguration {
                                 CsrfWebFilter.DEFAULT_CSRF_MATCHER,
                                 new NegatedServerWebExchangeMatcher(
                                         ServerWebExchangeMatchers.pathMatchers(
-                                                "/api/identity/**", "/api/work/projects", "/api/work/projects/**",
+                                                "/api/ai/**", "/api/identity/**", "/api/work/projects", "/api/work/projects/**",
                                                 "/api/notifications/inbox", "/api/notifications/inbox/**",
                                                 "/.well-known/**",
                                                 "/api/v1/auth/**")))))

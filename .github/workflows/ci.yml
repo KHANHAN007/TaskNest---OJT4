@@ -37,6 +37,8 @@ jobs:
         id: env_prepare
         run: python3 scripts/setup-local.py
       - run: ./mvnw -B verify
+      - name: AI foundation on isolated MySQL and Identity stub
+        run: python3 scripts/test-ai-foundation.py
       - name: Scan packaged Java dependencies against OSV
         run: python3 scripts/check-java-dependencies.py
       - name: Fixed-window regression helper checks
@@ -93,7 +95,7 @@ jobs:
           prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-          for service in config-server discovery-server identity-service work-service notification-service api-gateway frontend; do
+          for service in config-server discovery-server identity-service work-service notification-service ai-service api-gateway frontend; do
             case "$service" in
               config-server|discovery-server|api-gateway) dockerfile="platform/$service/Dockerfile" ;;
               frontend) dockerfile="frontend/Dockerfile" ;;

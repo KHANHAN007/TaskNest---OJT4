@@ -1,3 +1,4 @@
+import { InlineAiHint, useDashboardAiBrief } from '../../ai';
 import { Button } from '../../../shared/ui/Button';
 import { ActiveProjectList } from '../components/ActiveProjectList';
 import { ActiveTimerCard, type ActiveTimer } from '../../time-tracking';
@@ -19,11 +20,14 @@ type DashboardPageProps = {
 };
 
 export function DashboardPage({ data, timer, onCreateTask, onStopTimer }: DashboardPageProps) {
+  const ai = useDashboardAiBrief();
+  const insights = ai.brief?.insights;
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5">
       <PageHeader eyebrow={formatToday(new Date())} title={`Chào ${data.userName},`} description="Đây là những việc cần bạn tập trung hôm nay." actions={<Button icon="plus" size="sm" onClick={onCreateTask}>Tạo nhiệm vụ</Button>} />
 
       <TaskStatCards stats={data.stats} />
+
 
       {timer && <ActiveTimerCard timer={timer} onStop={onStopTimer} />}
 
@@ -34,11 +38,11 @@ export function DashboardPage({ data, timer, onCreateTask, onStopTimer }: Dashbo
         ].map(section => <section key={section.id} id={section.id} className="panel scroll-mt-20 p-5">
           <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{section.title}</h2><a className="text-sm font-medium text-accent" href={section.href}>Xem tất cả →</a></div>
           <p className="mt-1 text-sm text-muted">{section.description}</p>
-          {section.tasks?.length ? <ul className="mt-4 divide-y divide-line">{section.tasks.map(task => <li key={task.id}><a className="flex items-center justify-between gap-4 py-4 hover:text-accent" href={`/tasks/${task.id}`}><span className="min-w-0"><strong className="block">{task.title}</strong><small className="text-muted">{task.projectName} · {task.assigneeName}</small></span><span className="shrink-0 rounded-md bg-review-soft px-2 py-1 text-xs font-semibold text-review">{section.label} →</span></a></li>)}</ul> : <p className="py-6 text-sm text-muted">Không có nhiệm vụ {section.title.toLowerCase()}.</p>}
+          {section.tasks?.length ? <ul className="mt-4 divide-y divide-line">{section.tasks.map(task => <li key={task.id}><a className="flex items-center justify-between gap-4 py-4 hover:text-accent" href={`/tasks/${task.id}`}><span className="min-w-0"><strong className="block">{task.title}</strong><small className="text-muted">{task.projectName} · {task.assigneeName}</small><InlineAiHint text={insights?.taskHints[task.id]} /></span><span className="shrink-0 rounded-md bg-review-soft px-2 py-1 text-xs font-semibold text-review">{section.label} →</span></a></li>)}</ul> : <p className="py-6 text-sm text-muted">Không có nhiệm vụ {section.title.toLowerCase()}.</p>}
         </section>)}
       </div>
       <div className="overview-columns">
-        <AttentionTaskList tasks={data.attentionTasks} />
+        <AttentionTaskList tasks={data.attentionTasks} taskHints={insights?.taskHints} />
         <ActiveProjectList projects={data.activeProjects} />
       </div>
     </div>

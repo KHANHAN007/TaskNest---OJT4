@@ -1,4 +1,7 @@
 """Task workflow checks against the isolated MySQL + gateway integration fixture."""
+from uuid import uuid4
+
+
 def check_workflow(request, sql, gateway, project_path, task_body, owner, member, other_project):
     path = project_path + '/tasks'
     def create(title, assignee=member):
@@ -69,9 +72,9 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     assert [row['number'] for row in history_rows] == [2, 1], history_rows
     assert [row['reviewOutcome'] for row in history_rows] == ['ACCEPTED', 'REWORK_REQUESTED'], history_rows
     assert history_rows[0]['reviewedBy']['id'] == owner
-    # Simulate pre-deliverable/legacy data and a missing review event in this isolated fixture only.
+    # Simulate pre-deliverable/legacy data and an unrecognized legacy review event in this isolated fixture only.
     sql(f"UPDATE task_submissions SET result_url=NULL,result_file_id=NULL WHERE task_id={task_id} AND submission_no=1")
-    sql(f"DELETE FROM activity_logs WHERE task_id={task_id} AND action='TASK_REJECTED'")
+    sql(f"UPDATE activity_logs SET action='LEGACY_REVIEW' WHERE task_id={task_id} AND action='TASK_REJECTED'")
     legacy = history()[1]['data']['content'][1]
     assert legacy['reviewOutcome'] == 'REJECTED' and legacy['resultUrl'] is None and legacy['file'] is None
 
@@ -79,12 +82,29 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     reviewed = create('Kanban cancelled review')
     reviewed_path = path + '/' + str(reviewed)
     assert move('IN_PROGRESS', 0, 'valid-other', endpoint=reviewed_path)[0] == 200
-    assert move('REVIEW', 1, 'valid-other', note='Đã nộp', endpoint=reviewed_path)[0] == 200
+    content = b'Task submission acceptance fixture'
+    request_id = str(uuid4())
+    boundary = 'TaskNestBoundary' + request_id
+    multipart = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="kind"\r\n\r\nPROJECT_DOCUMENT\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="requestId"\r\n\r\n{request_id}\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="result.txt"\r\n'
+        'Content-Type: text/plain\r\n\r\n'
+    ).encode() + content + f'\r\n--{boundary}--\r\n'.encode()
+    uploaded = request(gateway, 'valid-other', body=multipart, path=project_path+'/files', method='POST',
+                       content_type='multipart/form-data; boundary='+boundary)
+    assert uploaded[0] == 201, uploaded
+    file_id = uploaded[1]['data']['id']
+    assert move('REVIEW', 1, 'valid-other', note='Đã nộp', endpoint=reviewed_path,
+                resultUrl=None, resultFileId=file_id)[0] == 200
     assert move('CANCELLED', 2, note='Hủy yêu cầu', endpoint=reviewed_path)[0] == 200
     assert sql(f"SELECT COUNT(*) FROM task_submissions WHERE task_id={reviewed} AND decision='PENDING'") == '0'
     closed = history(reviewed_path)[1]['data']['content'][0]
     assert closed['decision'] == 'REJECTED' and closed['reviewOutcome'] == 'TASK_CANCELLED', closed
     assert closed['rejectionReason'] == 'Hủy yêu cầu'
+    assert closed['file'] == {'id': file_id, 'name': 'result.txt', 'available': True}, closed
+    file_path = f"{reviewed_path}/submissions/{closed['id']}/file"
+    assert request(gateway, 'valid-other', path=file_path, raw=True) == (200, content)
 
     # Project archival, revoked membership and stale writes are checked at the server.
     project_id = int(project_path.rsplit('/', 1)[1])
@@ -105,7 +125,7 @@ def check_workflow(request, sql, gateway, project_path, task_body, owner, member
     sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{owner}' WHERE project_id={project_id} AND user_id='{member}'")
     assert move('IN_PROGRESS', 0, 'valid-other', endpoint=path+'/'+str(removed_task))[0] == 404
     assert history(reviewed_path, 'valid-other')[0] == 404
-    assert request(gateway,'valid-other',path=reviewed_path+'/submissions/'+str(closed['id'])+'/file')[0] == 404
+    assert request(gateway,'valid-other',path=file_path)[0] == 404
     sql(f"UPDATE project_memberships SET status='ACTIVE',removed_at=NULL,removed_by=NULL WHERE project_id={project_id} AND user_id='{member}'")
     # Manager permissions come from the database, including self-approval.
     manager_task = create('Kanban manager approval')

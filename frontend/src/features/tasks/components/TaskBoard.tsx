@@ -15,6 +15,7 @@ import {
 import type { Task, TaskStatus } from '../model/task.types';
 import { TaskTable } from './TaskTable';
 import { TaskTransitionModal } from './modals/TaskTransitionModal';
+import { TaskCalendarView } from './TaskCalendarView';
 
 export interface TaskBoardProps {
   tasks: Task[];
@@ -31,7 +32,7 @@ export function TaskBoard({
   onOpenCreateModal,
 }: TaskBoardProps) {
   const { userId } = useWorkspace();
-  const [view, setView] = useState<'kanban' | 'list'>(
+  const [view, setView] = useState<'kanban' | 'list' | 'calendar'>(
     initialStatus === 'CANCELLED' ? 'list' : 'kanban',
   );
   const [filters, setFilters] = useState<BoardFilters>({
@@ -104,7 +105,7 @@ export function TaskBoard({
       <div className="tasks-toolbar !mt-0"><div><h2>Nhiệm vụ</h2><p>{tasks.length} nhiệm vụ trong dự án</p></div>{onOpenCreateModal && !archived && <Button icon="plus" size="sm" onClick={onOpenCreateModal}>Tạo nhiệm vụ</Button>}</div>
       <TaskFilters filters={filters} assignees={assignees} onChange={changeFilter} view={view}
         onReset={() => { setFilters({search:'',assignee:'ALL',status:'ALL',priority:'ALL',todayOnly:false,fromDate:'',toDate:'',alert:'ALL',sort:'DEADLINE'}); setMessage(''); }}
-        onView={mode => { if (mode === 'kanban' && filters.status === 'CANCELLED') { setMessage('Nhiệm vụ đã hủy chỉ hiển thị trong Danh sách. Xóa bộ lọc Đã hủy để mở Kanban.'); return; } setView(mode); setMessage(''); }} />
+        onView={mode => { if (mode !== 'list' && filters.status === 'CANCELLED') { setMessage(`Nhiệm vụ đã hủy chỉ hiển thị trong Danh sách. Xóa bộ lọc Đã hủy để mở ${mode === 'kanban' ? 'Kanban' : 'Lịch'}.`); return; } setView(mode); setMessage(''); }} />
       {message && (
         <div
           role="status"
@@ -127,15 +128,21 @@ export function TaskBoard({
       )}
       {!!filters.fromDate && !!filters.toDate && filters.fromDate>filters.toDate && <p role="alert" className="text-sm text-danger">Ngày kết thúc bộ lọc không được trước ngày bắt đầu.</p>}
       <p className="text-xs text-muted">
-        {view === 'kanban'
-          ? filtered.filter((task) => task.status !== 'CANCELLED').length
-          : filtered.length}{' '}
+        {view === 'list'
+          ? filtered.length
+          : filtered.filter((task) => task.status !== 'CANCELLED').length}{' '}
         / {tasks.length} nhiệm vụ
-        {view === 'kanban' ? ' · Nhiệm vụ đã hủy xem trong Danh sách.' : ''}
+        {view !== 'list' ? ' · Nhiệm vụ đã hủy xem trong Danh sách.' : ''}
         {archived ? ' · Dự án chỉ được xem.' : ''}
       </p>
       {view === 'list' ? (
         <TaskTable tasks={filtered} hideToolbar renderActions={actions} />
+      ) : view === 'calendar' ? (
+        <TaskCalendarView
+          tasks={filtered}
+          onOpenCreateModal={archived ? undefined : onOpenCreateModal}
+          renderActions={actions}
+        />
       ) : (
         <div className="overflow-x-auto pb-3">
           <div className="kanban">

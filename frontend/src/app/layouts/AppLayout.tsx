@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { AiAssistant } from '../../features/ai';
 import { Navbar } from './components/Navbar';
 import { SideBar } from './components/SideBar';
 import type { ShellData } from './layout.types';
@@ -44,6 +45,7 @@ export function AppLayout({
           <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </main>
       </div>
+      <AiAssistant />
     </div>
   );
 }

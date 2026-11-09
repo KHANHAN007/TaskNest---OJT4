@@ -99,11 +99,11 @@ describe('dashboard from persisted data', () => {
       completedTasks: 1,
       eligibleTasks: 3,
     });
-    expect(data.attentionTasks[0].reasons).toEqual([
+    expect(data.attentionTasks.find(task => task.id === 'risk')?.reasons).toEqual([
       'blocked',
       'estimate_risk',
     ]);
-    expect(data.attentionTasks[1].reasons).toEqual(['over_estimate']);
+    expect(data.attentionTasks.find(task => task.id === 'over')?.reasons).toEqual(['over_estimate']);
   });
   it('shows an empty real workspace without a fabricated running timer or task', () => {
     const data = buildDashboard('New user', [], [], [], 0);
@@ -111,4 +111,13 @@ describe('dashboard from persisted data', () => {
     expect(data.activeProjects).toEqual([]);
     expect(data.attentionTasks).toEqual([]);
   });
+});
+
+it('ranks server decisions and excludes archived projects and other assignees', () => {
+  const decision = (score: number) => ({ score, level: 'high' as const, reasons: ['Đến hạn hôm nay'], nextStep: 'Kiểm tra kế hoạch' });
+  const first = { ...task('first', 'TODO'), decision: decision(35) };
+  const urgent = { ...task('urgent', 'TODO'), decision: decision(85) };
+  const data = buildDashboard('User', [first, urgent], [project], []);
+  expect(data.attentionTasks.map(task => task.id)).toEqual(['urgent', 'first']);
+  expect(buildDashboard('User', [urgent], [{ ...project, status: 'ARCHIVED' }], []).attentionTasks).toEqual([]);
 });

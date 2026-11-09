@@ -513,3 +513,25 @@ Kiến trúc monorepo với Gateway, Discovery, Config, ba service nghiệp vụ
 Các cấu hình bảo mật còn cần duyệt gồm thuật toán JWT/băm, issuer/audience, xử lý đổi/reset mật khẩu, giới hạn gửi/reset/rate limit, cookie/CSRF/origin, payload realtime và tải ảnh. Các yêu cầu AUTH/SEC/RT-SEC đã chốt vẫn bắt buộc.
 
 Cần thông tin vận hành khi chuẩn bị triển khai: domain cụ thể, hệ điều hành/tài nguyên máy chủ, địa chỉ sender Brevo và quyền tài khoản GitHub/registry. Không yêu cầu cung cấp mật khẩu hoặc khóa bí mật trong hội thoại. Không cần chốt thêm giờ làm cá nhân để xây dựng bảng task.
+
+## 23. Nền tảng AI — chặng 1
+
+| Mã | Quy tắc |
+| --- | --- |
+| AI-01 | AI được cung cấp bởi `ai-service` qua API Gateway. Chặng 1 dùng Groq với `openai/gpt-oss-120b`; khóa chỉ lưu ở backend, không tự chuyển sang dịch vụ trả phí. |
+| AI-02 | Gateway và AI Service kiểm tra phiên Identity hiện tại; phiên hết hạn/thu hồi và tài khoản chưa xác minh email không được gọi AI. ID người dùng lấy từ phiên, không nhận quyền do client tự khai. |
+| AI-03 | AI đọc các trường trạng thái, lịch, ước tính và giờ được phép xem của một nhiệm vụ do người dùng chọn qua API Work bằng phiên hiện tại. Không có công cụ thực thi. Không gửi mô tả, bình luận, tệp, khóa, token, mật khẩu, bản băm hoặc thông tin phiên đến model. |
+| AI-04 | Giới hạn 20 lượt/người/ngày, 100 lượt/hệ thống/ngày; thêm giới hạn phút/token. Bộ đếm bền vững và cập nhật nguyên tử. Các hạn mức áp dụng đồng thời; lỗi đã gửi provider vẫn tính lượt. |
+| AI-05 | AI không sẵn sàng không ngăn hoạt động nghiệp vụ. Lỗi API không chứa thông tin bí mật hoặc nội dung lỗi thô của provider; không tự retry lời gọi Groq. |
+| AI-06 | Không lưu prompt hoặc câu trả lời trong chặng 1; chỉ lưu counter sử dụng. Bật Zero Data Retention ở Groq trước khi dùng dữ liệu thật. |
+| AI-07 | Nội dung AI là gợi ý; không được tuyên bố đã đọc dữ liệu hoặc thực hiện thao tác khi hệ thống chưa cung cấp khả năng đó. |
+| AI-08 | Dashboard AI tự phân tích khi mở trang, khi dữ liệu nghiệp vụ thay đổi và kiểm tra lại mỗi 5 phút khi trang đang hiển thị; không cần nút kích hoạt, tách việc cá nhân/chờ duyệt của bản thân với việc cần duyệt của người khác theo vai trò hiện tại. Số liệu do backend tính; tối đa 3 nhiệm vụ tiêu biểu được gửi model. |
+| AI-09 | Kết quả dashboard được cache trong bộ nhớ tối đa 5 phút theo tài khoản và snapshot. Luôn đọc lại quyền và dữ liệu trước khi dùng cache; không chia sẻ giữa người dùng. Không có việc phù hợp thì không gọi model; lỗi không tự retry. |
+
+Hướng dẫn cấu hình, giới hạn và phạm vi kiểm thử: `docs/ai/GROQ_SETUP.md`.
+
+### Ưu tiên và rủi ro nhiệm vụ
+- Work-service tính điểm ưu tiên có thể giải thích từ deadline theo giờ Việt Nam, mức ưu tiên, cờ chặn và thời gian được phép xem. Điểm là thứ tự cần chú ý, không phải xác suất trễ hạn hay đánh giá năng suất.
+- Dashboard dùng điểm để sắp xếp công việc cá nhân trong các dự án đang hoạt động; cùng điểm xét deadline rồi ID. Không đưa nhiệm vụ đã hoàn thành hoặc hủy vào danh sách cảnh báo.
+- Nhiệm vụ chờ duyệt sau deadline được phân biệt với quá hạn thực hiện. Không tính giờ đã ghi thành tỷ lệ hoàn thành hoặc tự suy ra giờ còn lại.
+- Thuật toán hoạt động độc lập với nhà cung cấp AI. Gợi ý AI không ghi đè quyền, trạng thái hoặc điểm nghiệp vụ.
