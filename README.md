@@ -18,6 +18,7 @@ services/
   identity-service/             Tài khoản, phiên đăng nhập — 8081
   work-service/                 Dự án, thành viên, task, ghi giờ — 8082
   notification-service/         Thông báo, email, realtime — 8083
+  ai-service/                   Groq AI foundation (profile ai) — 8084
 infra/
   config-repo/                  Cấu hình có phiên bản, không chứa bí mật
   compose/                      Stack local và override phát triển
@@ -110,3 +111,7 @@ CI kiểm tra frontend, sáu module, Compose và smoke test trên môi trường
 Thiết lập khóa bền vững/Origin/rate limit và cập nhật môi trường cũ theo [docs/auth/SETUP.md](docs/auth/SETUP.md). Hướng dẫn cấu hình email Brevo, relay RabbitMQ và worker nằm tại [docs/auth/BREVO_SETUP.md](docs/auth/BREVO_SETUP.md). Đăng ký, xác nhận email và đăng nhập đã nối API thật; mail dùng outbox, RabbitMQ và Brevo.
 
 Chi tiết các bản sửa bảo mật Auth, proxy IP, rate limit và kiểm thử: [docs/auth/SECURITY_FIXES.md](docs/auth/SECURITY_FIXES.md).
+
+## AI Foundation
+
+AI Service là thành phần tùy chọn, bật bằng profile `ai`. Xem [tạo Groq key, cấu hình và kiểm thử](docs/ai/GROQ_SETUP.md). Chặng 1 chưa đọc dữ liệu nghiệp vụ; các chức năng hiện có không phụ thuộc AI.

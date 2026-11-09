@@ -30,6 +30,10 @@ services:
     image: ${IMAGE_PREFIX:?Missing image registry}/notification-service:${RELEASE_SHA:?Missing release SHA}
     healthcheck:
       <<: *startup
+  ai-service:
+    image: ${IMAGE_PREFIX:?Missing image registry}/ai-service:${RELEASE_SHA:?Missing release SHA}
+    healthcheck:
+      <<: *startup
   api-gateway:
     image: ${IMAGE_PREFIX:?Missing image registry}/api-gateway:${RELEASE_SHA:?Missing release SHA}
     healthcheck:

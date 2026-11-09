@@ -26,6 +26,7 @@ type RawTask = {
   status: string;
   startsOn: string;
   deadlineOn: string;
+  decision?: import('../../tasks/model/task.types').TaskDecision;
   estimatedSeconds: number;
   blocked: boolean;
   blockedReason: string | null;
@@ -118,6 +119,7 @@ export function mapWorkspace(raw: RawWorkspace, userId: string): WorkspaceData {
           : (task.status as Task['status']),
       startDate: task.startsOn,
       deadline: task.deadlineOn,
+      decision: task.decision,
       estimatedHours: task.estimatedSeconds / 3600,
       spentHours:
         task.spentSeconds === null ? undefined : task.spentSeconds / 3600,

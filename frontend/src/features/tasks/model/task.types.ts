@@ -16,7 +16,15 @@ export interface TaskAssignee {
   isCurrentUser?: boolean;
 }
 
+export interface TaskDecision {
+  score: number;
+  level: 'none' | 'low' | 'medium' | 'high';
+  reasons: string[];
+  nextStep: string;
+}
+
 export interface Task {
+  decision?: TaskDecision;
   id: string;
   code: string;
   projectId: string;

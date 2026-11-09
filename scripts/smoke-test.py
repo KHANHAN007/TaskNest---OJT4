@@ -27,7 +27,7 @@ for path, service in checks.items():
         except (urllib.error.URLError, TimeoutError):
             if attempt == 59: raise
             time.sleep(2)
-for path in ['/api/work/projects', '/api/identity/users', '/api/notifications/inbox', '/ws', '/actuator/metrics', '/eureka/apps']:
+for path in ['/api/ai/status', '/api/work/projects', '/api/identity/users', '/api/notifications/inbox', '/ws', '/actuator/metrics', '/eureka/apps']:
     try:
         with urllib.request.urlopen(base + path, timeout=8) as response:
             if path.startswith('/api/') or path == '/ws':

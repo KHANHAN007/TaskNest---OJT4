@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def inventory():
     packages = set()
     jars = list(ROOT.glob('platform/*/target/*-SNAPSHOT.jar')) + list(ROOT.glob('services/*/target/*-SNAPSHOT.jar'))
-    if len(jars) != 6: raise RuntimeError('Build all six modules with ./mvnw verify before scanning.')
+    if len(jars) != 7: raise RuntimeError('Build all seven modules with ./mvnw verify before scanning.')
     for jar in jars:
         with zipfile.ZipFile(jar) as outer:
             for name in outer.namelist():

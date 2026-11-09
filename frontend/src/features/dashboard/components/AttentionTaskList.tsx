@@ -1,3 +1,4 @@
+import { InlineAiHint } from '../../ai';
 import type { AttentionReason, AttentionTask, TaskPriority } from '../model/dashboard.types';
 import { DashboardPanel } from './DashboardPanel';
 
@@ -21,9 +22,9 @@ function avatarTone(initials: string) {
   return avatarTones[sum % avatarTones.length];
 }
 
-export function AttentionTaskList({ tasks }: { tasks: AttentionTask[] }) {
+export function AttentionTaskList({ tasks, taskHints }: { tasks: AttentionTask[]; taskHints?: Record<string, string> }) {
   return (
-    <DashboardPanel title="Công việc cần chú ý" description="Ưu tiên theo deadline và cảnh báo" viewAllHref="/my-tasks">
+    <DashboardPanel title="Công việc cần chú ý" description="Tự sắp xếp theo deadline, vướng mắc và mức ưu tiên" viewAllHref="/my-tasks">
       {tasks.length === 0 ? (
         <p className="px-5 py-10 text-center text-sm text-muted">Không có công việc nào cần chú ý. Tuyệt vời!</p>
       ) : (
@@ -40,6 +41,8 @@ export function AttentionTaskList({ tasks }: { tasks: AttentionTask[] }) {
                   <span className="task-main min-w-0">
                     <strong className="truncate">{task.title}</strong>
                     <small className="truncate">{task.projectName} · {task.dueLabel}</small>
+                    {task.decision && <small className="mt-1 block whitespace-normal text-ink">{task.decision.reasons.join(' · ')}<span className="mt-1 block text-muted">{task.decision.nextStep}</span></small>}
+                    <InlineAiHint text={taskHints?.[task.id]} existing={[...(task.decision?.reasons ?? []), task.decision?.nextStep ?? '']} />
                   </span>
                     <span className="flex flex-wrap gap-1">
                       {task.reasons.map((key) => (
