@@ -242,3 +242,71 @@ button {
 }
 
 @media (min-width: 1100px) { .dashboard-stats.stats-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+.ai-answer-markdown {
+  overflow-wrap: anywhere;
+}
+
+.ai-answer-markdown > :not(:first-child) {
+  margin-block-start: 0.65rem;
+}
+
+.ai-answer-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700;
+}
+
+.ai-answer-markdown :is(h1, h2) {
+  font-size: 1rem;
+}
+
+.ai-answer-markdown :is(ul, ol) {
+  padding-inline-start: 1.4rem;
+}
+
+.ai-answer-markdown ul {
+  list-style: disc;
+}
+
+.ai-answer-markdown ol {
+  list-style: decimal;
+}
+
+.ai-answer-markdown li + li {
+  margin-block-start: 0.25rem;
+}
+
+.ai-answer-markdown p {
+  white-space: pre-line;
+}
+
+.ai-answer-markdown blockquote {
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 0.75rem;
+  color: var(--muted);
+}
+
+.ai-answer-markdown code {
+  border-radius: 0.25rem;
+  background: var(--panel);
+  padding: 0.1em 0.3em;
+}
+
+.ai-answer-markdown pre {
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background: var(--panel);
+  padding: 0.75rem;
+}
+
+.ai-answer-markdown pre code {
+  padding: 0;
+}
+
+.ai-answer-markdown :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 0.35rem 0.6rem;
+}
+
+.ai-answer-markdown th {
+  background: var(--panel);
+}

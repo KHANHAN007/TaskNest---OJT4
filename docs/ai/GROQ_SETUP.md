@@ -174,3 +174,15 @@ Dashboard sắp xếp công việc cá nhân trong dự án hoạt động theo 
 AI chỉ bổ sung một câu hướng xử lý dưới nhiệm vụ; không lặp lại số liệu, cảnh báo hoặc tên nút đã có. Không hiện đoạn tổng kết AI riêng ở dashboard hoặc cạnh từng trường trong chi tiết nhiệm vụ. Khi không có gợi ý hữu ích, để trống. Chi tiết nhiệm vụ chỉ hiện gợi ý bước tiếp theo cho người phụ trách khi đang thực hiện và không bị chặn. Nội dung có cấu trúc thô, thuật ngữ giao thức, câu khẳng định đã thao tác thay người dùng và câu trùng giải thích hệ thống được loại bỏ.
 
 Gợi ý dashboard nhận điểm và lý do từ work-service, không tự tính lại. Trong từng nhóm, AI chọn ví dụ theo điểm giảm dần rồi deadline; mỗi ví dụ có phạm vi hành động riêng (xử lý vướng mắc, chờ phản hồi, duyệt kết quả hoặc lên kế hoạch cá nhân). Không yêu cầu AI tạo câu nếu chỉ có thể nhắc lại hướng xử lý của thuật toán.
+
+### Xem trước câu trả lời và danh sách công việc
+
+- Mỗi phản hồi trong Trợ lý AI có nút **Xem trước** để đọc riêng câu hỏi và
+  nội dung đã định dạng. Nút **Về cuộc trò chuyện** giữ lịch sử và nội dung đang nhập.
+- **Công việc cần làm** hiển thị toàn bộ nhiệm vụ đang giao cho người đăng nhập
+  thuộc dự án hoạt động và còn cần thực hiện, kể cả nhiệm vụ bị chặn. Các lần nộp
+  đang chờ duyệt thuộc luồng theo dõi riêng.
+- Sắp xếp theo Khẩn cấp, Cao, Trung bình, Thấp. Khi cùng mức ưu tiên, xét điểm
+  cảnh báo giảm dần rồi deadline gần nhất. Chọn tên nhiệm vụ để mở chi tiết.
+- Danh sách lấy từ dữ liệu workspace đã xác thực. Mở danh sách không gửi thêm
+  dữ liệu đến Groq và không sử dụng hạn mức câu hỏi AI.
