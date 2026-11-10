@@ -103,3 +103,80 @@ Rule được kiểm tra lại mỗi lần deploy, nhưng chưa được lưu qu
 chỉ cho TCP 13307 từ IP cá nhân /32 và chặn các nguồn khác.
 Khi IP mạng cá nhân đổi, cập nhật cả `.env` và firewall nhà cung cấp rồi deploy lại.
 Không cần xóa volume hoặc tạo lại database.
+
+## Sao lưu định kỳ và khôi phục
+
+Bản ZIP chứa payload mã hóa bằng age gồm dump các database Identity, Work,
+Notification và AI nếu có, dữ liệu trong volume tệp của Work Service và manifest
+ghi release, thời điểm tạo cùng SHA-256. Script dùng chung khóa với CD và dừng
+Gateway cùng các service có thể ghi dữ liệu trong lúc chụp. Chọn khung giờ bảo trì
+và dừng mọi thao tác ghi MySQL trực tiếp trong khoảng này. RabbitMQ và cấu hình
+máy chủ được chuẩn bị riêng khi khôi phục. Các thông điệp còn trong hàng đợi tại
+thời điểm sự cố không nằm trong bản ZIP.
+
+### Chuẩn bị và chạy thử
+
+1. Cài age trên máy quản trị và VPS. Trên Ubuntu dùng `apt install age`.
+   Trên máy quản trị chạy `age-keygen -o tasknest-backup.agekey` và
+   `age-keygen -y tasknest-backup.agekey > tasknest-backup.recipients`.
+   Chuyển **chỉ** file `.recipients` lên VPS tại
+   `/var/www/tasknest/deploy/backup.recipients`. Giữ file `.agekey` ngoài VPS và
+   ngoài Gmail, có bản dự phòng an toàn. Lưu riêng `.env` và cấu hình máy chủ
+   vào kho bí mật để giữ khóa outbox, khóa ký JWT và các thông tin kết nối.
+2. Sau khi deploy release có script, chạy lệnh sau trên VPS và điền Gmail quản trị.
+   Lệnh gửi email thật và gây gián đoạn trong lúc chụp dữ liệu.
+
+   ```bash
+   cd /var/www/tasknest
+   python3 "deploy/releases/$(cat deploy/current-release)/scripts/backup-recovery.py" \
+     backup --recipients deploy/backup.recipients --email 'GMAIL_QUAN_TRI'
+   ```
+
+3. Tải ZIP từ Gmail, rồi chạy trên máy quản trị bằng bản script từ repository.
+
+   ```bash
+   python3 scripts/backup-recovery.py verify /duong-dan/ban-sao.zip \
+     --identity /duong-dan/tasknest-backup.agekey
+   ```
+
+Script giữ 7 ZIP gần nhất trong `deploy/backups/encrypted`. ZIP tối đa 5 MiB
+được đính kèm, lớn hơn thì Brevo gửi cảnh báo để tải thủ công qua SSH. Nếu gửi
+thất bại, lệnh trả lỗi và giữ ZIP trên VPS. Tải các bản lớn ra ngoài VPS để
+có thể khôi phục nếu mất máy. Đối chiếu hộp thư Gmail và log giao hàng Brevo
+sau lần gửi thử vì bộ lọc tệp đính kèm có thể chặn email.
+Xem [quy định tệp đính kèm Gmail](https://support.google.com/mail/answer/6590).
+
+### Lập lịch
+
+Sau khi xác nhận đã nhận và xác minh được ZIP, tạo lịch bằng systemd timer hoặc
+cron trên VPS. Ví dụ dưới đây dùng cron của tài khoản có quyền Docker, với múi
+giờ hệ điều hành đã đặt thành `Asia/Ho_Chi_Minh`. Tạo trước thư mục
+`/var/www/tasknest/deploy/backups` và đặt quyền chỉ cho tài khoản vận hành.
+
+```cron
+0 2 * * * cd /var/www/tasknest && /usr/bin/python3 "deploy/releases/$(cat deploy/current-release)/scripts/backup-recovery.py" backup --recipients deploy/backup.recipients --email 'GMAIL_QUAN_TRI' >> deploy/backups/backup.log 2>&1
+```
+
+### Khôi phục sang stack trống
+
+1. Chuẩn bị VPS hoặc Compose project riêng với **cùng release trong manifest**.
+   Đặt `.env` phù hợp với môi trường đích, giữ khóa outbox tương ứng và dùng
+   cổng riêng hoặc loopback để kiểm tra. Tải các image của release.
+2. Dùng Compose của release đích để `up -d --wait mysql` và
+   `up --no-start --no-deps --no-build work-service`. Stack đích chỉ được có MySQL
+   đang chạy, các schema ứng dụng chưa có bảng và volume tệp phải trống.
+   Nếu bản sao chứa AI, chuẩn bị database và user AI theo hướng dẫn Groq.
+3. Chỉ dùng ZIP từ nguồn sao lưu của nhóm. Chép ZIP và khóa giải mã vào
+   môi trường khôi phục tin cậy, chạy:
+
+   ```bash
+   python3 /duong-dan/backup-recovery.py --root /duong-dan/deploy-root \
+     restore /duong-dan/ban-sao.zip --identity /duong-dan/tasknest-backup.agekey
+   ```
+
+   Script kiểm tra định dạng, checksum, release và trạng thái stack trước khi
+   nhập dữ liệu. Nếu một bước ghi thất bại, dùng stack trống mới cho lần thử
+   tiếp theo. Thu hồi file khóa tạm khỏi VPS sau khi hoàn tất.
+4. Bật stack đích, kiểm tra health, đăng nhập và tải thử tệp đính kèm. Cô lập
+   email khi diễn tập để tránh phát lại thông báo từ dữ liệu đã phục hồi.
+   Chỉ chuyển lưu lượng khi stack khôi phục đã kiểm tra xong.

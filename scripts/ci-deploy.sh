@@ -18,7 +18,7 @@ chmod 600 "$tmp/key" "$tmp/known_hosts"
 options=(-i "$tmp/key" -o "UserKnownHostsFile=$tmp/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o "Port=$SSH_PORT")
 target="$SSH_USER@$SSH_HOST"
 release="$DEPLOY_ROOT/deploy/releases/$GITHUB_SHA"
-tar -czf "$tmp/release.tgz" infra scripts/deploy-release.sh scripts/smoke-test.py
+tar -czf "$tmp/release.tgz" infra scripts/deploy-release.sh scripts/smoke-test.py scripts/backup-recovery.py
 ssh "${options[@]}" "$target" "mkdir -p '$release'"
 scp "${options[@]}" "$tmp/release.tgz" "$target:$release/release.tgz"
 ssh "${options[@]}" "$target" "tar -xzf '$release/release.tgz' -C '$release' && rm '$release/release.tgz'"
