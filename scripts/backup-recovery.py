@@ -23,7 +23,7 @@ DATABASES = ("tasknest_identity", "tasknest_work", "tasknest_notification")
 FILES = "/var/lib/tasknest/files"
 PAYLOAD = "tasknest.tar.gz.age"
 WRITERS = ("api-gateway", "identity-service", "work-service", "notification-service", "ai-service")
-MAIL_LIMIT = 5 * 1024 * 1024  # Conservative application cap, before base64.
+MAIL_LIMIT_MIB = 13  # Leave room for base64 and email formatting under Brevo's 20 MB cap.
 
 
 def run(command, **kwargs):
@@ -124,14 +124,14 @@ def send_backup(compose, path, address):
     config = json.loads(output([*compose, "config", "--format", "json"]))
     env = config["services"]["notification-service"]["environment"]
     size = path.stat().st_size
-    attached = size <= MAIL_LIMIT
+    attached = size <= MAIL_LIMIT_MIB * 1024 * 1024
     message = {
         "sender": {"email": env["MAIL_FROM_EMAIL"], "name": env.get("MAIL_FROM_NAME") or "TaskNest"},
         "to": [{"email": address}],
         "subject": f"TaskNest backup {path.name}",
         "textContent": (f"Đã tạo bản sao lưu mã hóa {path.name} ({size:,} byte). "
                         + ("Tệp được đính kèm." if attached else
-                           f"Tệp vượt ngưỡng đính kèm 5 MiB. Tải thủ công từ {path} trên VPS.")),
+                           f"Tệp vượt ngưỡng đính kèm {MAIL_LIMIT_MIB} MiB. Tải thủ công từ {path} trên VPS.")),
     }
     if attached:
         message["attachment"] = [{"name": path.name,

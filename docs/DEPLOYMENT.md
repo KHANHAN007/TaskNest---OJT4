@@ -139,7 +139,7 @@ thời điểm sự cố không nằm trong bản ZIP.
      --identity /duong-dan/tasknest-backup.agekey
    ```
 
-Script giữ 7 ZIP gần nhất trong `deploy/backups/encrypted`. ZIP tối đa 5 MiB
+Script giữ 7 ZIP gần nhất trong `deploy/backups/encrypted`. ZIP tối đa 13 MiB
 được đính kèm, lớn hơn thì Brevo gửi cảnh báo để tải thủ công qua SSH. Nếu gửi
 thất bại, lệnh trả lỗi và giữ ZIP trên VPS. Tải các bản lớn ra ngoài VPS để
 có thể khôi phục nếu mất máy. Đối chiếu hộp thư Gmail và log giao hàng Brevo
