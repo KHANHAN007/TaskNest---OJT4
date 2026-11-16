@@ -8,6 +8,7 @@ import vn.tasknest.aiservice.application.AiException;
 import vn.tasknest.aiservice.application.AiChatService;
 import vn.tasknest.aiservice.application.AiProvider;
 import vn.tasknest.aiservice.infrastructure.identity.IdentitySessions;
+import vn.tasknest.aiservice.infrastructure.work.TaskContext;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,7 +64,8 @@ class AiSecurityTest {
     }
     @Test void deniedContextNeverCallsModel() throws Exception {
         when(sessions.verify("valid")).thenReturn("real-user");
-        when(context.read("valid", 9L)).thenThrow(new AiException(HttpStatus.NOT_FOUND, "AI_TASK_NOT_FOUND", "Không có quyền xem"));
+        when(context.conversation("valid", "real-user", null, 9L, "Phân tích"))
+            .thenThrow(new AiException(HttpStatus.NOT_FOUND, "AI_TASK_NOT_FOUND", "Không có quyền xem"));
         mvc.perform(post("/api/ai/chat").header("Authorization", "Bearer valid").contentType(MediaType.APPLICATION_JSON)
             .content("{\"message\":\"Phân tích\",\"taskId\":9}"))
             .andExpect(status().isNotFound());
@@ -71,9 +73,12 @@ class AiSecurityTest {
     }
     @Test void usesServerSnapshotAndReturnsAuthoritativeSource() throws Exception {
         when(sessions.verify("valid")).thenReturn("real-user");
-        when(context.read("valid", 9L)).thenReturn(new vn.tasknest.aiservice.infrastructure.work.TaskContext.Snapshot(
-            java.util.Map.of("estimatedHours", 3.0),
-            new vn.tasknest.aiservice.infrastructure.work.TaskContext.Source("TSK-9", "/tasks/9", "2026-11-05", 3.0, null)));
+        var source = new TaskContext.Source("TSK-9", "/tasks/9", "2026-11-05", 3.0, null);
+        var task = new TaskContext.ProjectTask(source, null, "Kiểm thử", "Thành viên", true, "TODO",
+            "HIGH", null, false, null, null, java.util.List.of());
+        when(context.conversation("valid", "real-user", null, 9L, "Phân tích"))
+            .thenReturn(new TaskContext.Conversation(1L, "Dự án", 9L, java.util.List.of(task)));
+        when(service.contextBudget(anyString())).thenReturn(4000);
         when(service.chat(eq("real-user"), anyString())).thenReturn(new AiProvider.Answer("Gợi ý", "model", 1, 1));
         mvc.perform(post("/api/ai/chat").header("Authorization", "Bearer valid").contentType(MediaType.APPLICATION_JSON)
             .content("{\"message\":\"Phân tích\",\"taskId\":9,\"context\":\"forged private data\"}"))
@@ -83,6 +88,22 @@ class AiSecurityTest {
         var prompt = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(service).chat(eq("real-user"), prompt.capture());
         org.assertj.core.api.Assertions.assertThat(prompt.getValue()).contains("estimatedHours").doesNotContain("forged private data");
+    }
+    @Test void openWorkAnswersFromProjectDataWithoutCallingProvider() throws Exception {
+        when(sessions.verify("valid")).thenReturn("real-user");
+        var own = new TaskContext.Source("TSK-87", "/tasks/87", "2026-11-23", 8, null);
+        var upstream = new TaskContext.Source("TSK-82", "/tasks/82", "2026-11-14", 6, null);
+        var ref = new TaskContext.Prerequisite("TSK-82", "Hoàn thiện nhật ký", "Người phụ trách", "IN_PROGRESS", upstream);
+        var task = new TaskContext.ProjectTask(own, null, "Kiểm thử staging", "Người hỏi", true, "TODO", "HIGH",
+            null, true, "Chờ TSK-82 hoàn thành", null, java.util.List.of(ref));
+        when(context.conversation("valid", "real-user", 1L, null, "Tôi có việc nào không xong?"))
+            .thenReturn(new TaskContext.Conversation(1L, "Dự án", null, java.util.List.of(task)));
+        mvc.perform(post("/api/ai/chat").header("Authorization", "Bearer valid").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"message\":\"Tôi có việc nào không xong?\",\"projectId\":1}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.text").value(org.hamcrest.Matchers.containsString("Người phụ trách phụ trách (đang thực hiện)")))
+            .andExpect(jsonPath("$.data.sources[1].href").value("/tasks/82"));
+        verifyNoInteractions(service);
     }
     @Test void dashboardRejectsAnonymousUser() throws Exception {
         mvc.perform(post("/api/ai/dashboard")).andExpect(status().isUnauthorized());

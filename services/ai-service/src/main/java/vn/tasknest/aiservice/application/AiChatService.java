@@ -21,8 +21,13 @@ public class AiChatService {
     public AiProvider.Answer chat(String user, String message) {
         if (!properties.configured()) throw new AiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_NOT_CONFIGURED", "AI chưa được bật hoặc chưa có API key.");
         // Conservative byte upper bound plus overhead, rather than pretending characters equal tokens.
-        int tokens = (GroqProvider.SYSTEM + message).getBytes(StandardCharsets.UTF_8).length + 256 + properties.maxCompletionTokens();
-        quota.reserve(user, tokens);
+        quota.reserve(user, reservedTokens(message));
         return provider.complete(message);
+    }
+    public int contextBudget(String prompt) {
+        return Math.max(0, Math.min(properties.tokensPerMinute(), properties.tokensPerDay()) - reservedTokens(prompt));
+    }
+    private int reservedTokens(String prompt) {
+        return (GroqProvider.SYSTEM + prompt).getBytes(StandardCharsets.UTF_8).length + 256 + properties.maxCompletionTokens();
     }
 }

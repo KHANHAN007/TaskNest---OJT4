@@ -2,6 +2,9 @@ package vn.tasknest.aiservice.infrastructure.work;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.text.Normalizer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -10,6 +13,11 @@ import vn.tasknest.aiservice.application.AiException;
 
 @Component
 public class TaskContext {
+    private static final Pattern TASK_CODE = Pattern.compile("(?i)\\bTSK-([1-9][0-9]*)\\b");
+    private static final Pattern QUESTION_TASK_CODE = Pattern.compile(
+        "(?iu)\\b(?:TSK[- ]|task\\s+#?|nhiệm vụ\\s+#?)([1-9][0-9]*)\\b");
+    private static final Pattern WAITING_REASON = Pattern.compile(
+        "(?iu)(?:chờ|đợi|phụ thuộc(?: vào)?)\\s+[^.!?;\\r\\n]*");
     private final RestClient client;
     public TaskContext(@Qualifier("aiWorkClient") RestClient client) { this.client = client; }
     private Data load(String token) {
@@ -44,22 +52,110 @@ public class TaskContext {
         snapshot.fields().put("viewerProjectRole", role);
         return snapshot;
     }
-    public ConversationSnapshot workspace(String token) {
+    public Conversation conversation(String token, String viewerId, Long projectId, Long taskId, String question) {
         var data = load(token);
-        var tasks = data.tasks().stream()
-            .sorted(Comparator.comparing(Task::deadlineOn, Comparator.nullsLast(String::compareTo))
-                .thenComparingLong(Task::id))
-            .limit(40).map(TaskContext::taskSummary).toList();
-        var fields = new LinkedHashMap<String, Object>();
-        fields.put("currentDateVietnam", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString());
-        fields.put("workspaceTaskSummary", tasks);
-        fields.put("workspaceTaskCount", data.tasks().size());
-        fields.put("workspaceContextRule", "Các nhiệm vụ trong không gian làm việc có quyền xem. Không suy luận quan hệ phụ thuộc chỉ từ tiêu đề; hãy nói rõ khi chưa có quan hệ được khai báo.");
-        var sources = data.tasks().stream().limit(40)
-            .map(task -> new Source("TSK-" + task.id(), "/tasks/" + task.id(), task.deadlineOn(),
-                task.estimatedSeconds() / 3600.0, task.spentSeconds() == null ? null : task.spentSeconds() / 3600.0))
-            .toList();
-        return new ConversationSnapshot(fields, sources);
+        var requested = taskCodes(question, QUESTION_TASK_CODE);
+        String normalizedQuestion = searchable(question);
+        var terms = Arrays.stream(normalizedQuestion.split(" ")).filter(term -> term.length() >= 4)
+            .filter(term -> !Set.of("cong", "viec", "nhiem", "project", "khong", "trong", "task", "chua").contains(term))
+            .collect(Collectors.toSet());
+        if (taskId != null) {
+            long requestedFocus = taskId;
+            var focus = data.tasks().stream().filter(task -> task.id() == requestedFocus).findFirst()
+                .orElseThrow(() -> new AiException(HttpStatus.NOT_FOUND, "AI_TASK_NOT_FOUND", "Nhiệm vụ không tồn tại hoặc bạn không còn quyền xem."));
+            if (projectId != null && !projectId.equals(focus.projectId())) {
+                throw new AiException(HttpStatus.NOT_FOUND, "AI_TASK_NOT_FOUND", "Nhiệm vụ không thuộc dự án đã chọn.");
+            }
+            projectId = focus.projectId();
+        }
+        var members = data.members() == null ? List.<Member>of() : data.members();
+        var visibleProjects = members.stream().filter(m -> viewerId.equals(m.id()))
+            .map(Member::projectId).collect(Collectors.toSet());
+        if (projectId != null && !visibleProjects.contains(projectId)) {
+            throw new AiException(HttpStatus.NOT_FOUND, "AI_PROJECT_NOT_FOUND", "Dự án không tồn tại hoặc bạn không còn quyền xem.");
+        }
+        var projectNames = members.stream().filter(m -> m.projectName() != null && visibleProjects.contains(m.projectId()))
+            .collect(Collectors.toMap(Member::projectId, Member::projectName, (first, second) -> first));
+        var namedProjects = projectNames.entrySet().stream()
+            .filter(p -> !p.getValue().isBlank() && (" " + normalizedQuestion + " ").contains(" " + searchable(p.getValue()) + " "))
+            .map(Map.Entry::getKey).toList();
+        if (namedProjects.size() == 1) {
+            if (!Objects.equals(projectId, namedProjects.getFirst())) taskId = null;
+            projectId = namedProjects.getFirst();
+        } else if (projectId == null && !requested.isEmpty()) {
+            var projectsOfReferences = data.tasks().stream().filter(t -> requested.contains(Long.toString(t.id())))
+                .map(Task::projectId).filter(visibleProjects::contains).distinct().toList();
+            if (projectsOfReferences.size() == 1) projectId = projectsOfReferences.getFirst();
+        }
+        Long scope = projectId;
+        Long focusId = taskId;
+        var names = members.stream().filter(m -> m.name() != null && !m.name().isBlank())
+            .collect(Collectors.toMap(Member::id, Member::name, (first, second) -> first));
+        var scopedTasks = data.tasks().stream()
+            .filter(task -> visibleProjects.contains(task.projectId()))
+            .filter(task -> scope == null || scope.equals(task.projectId())).toList();
+        var byId = scopedTasks.stream().collect(Collectors.toMap(t -> Long.toString(t.id()), t -> t));
+        var rows = scopedTasks.stream()
+            .sorted(Comparator.comparingInt((Task task) -> requested.contains(Long.toString(task.id())) ? 0
+                    : Objects.equals(focusId, task.id()) ? 1
+                    : 2)
+                .thenComparing(Comparator.comparingInt((Task task) -> relevance(task, terms)).reversed())
+                .thenComparingInt(task -> viewerId.equals(task.assigneeId()) && !closed(task.status()) ? 0
+                    : !closed(task.status()) ? 1 : 2)
+                .thenComparing(Task::deadlineOn, Comparator.nullsLast(String::compareTo)).thenComparingLong(Task::id))
+            .map(task -> {
+                var waitingFor = task.blocked() ? waitingCodes(task.blockedReason()).stream()
+                    .map(byId::get).filter(Objects::nonNull)
+                    .filter(ref -> ref.id() != task.id() && Objects.equals(ref.projectId(), task.projectId()))
+                    .map(ref -> new Prerequisite("TSK-" + ref.id(), safeTitle(ref.title()), person(names, ref), ref.status(), source(ref)))
+                    .toList() : List.<Prerequisite>of();
+                return new ProjectTask(source(task), scope == null ? projectNames.get(task.projectId()) : null,
+                    safeTitle(task.title()), person(names, task),
+                    viewerId.equals(task.assigneeId()), task.status(), task.priority(), task.startsOn(),
+                    task.blocked(), excerpt(task.blockedReason(), 240), excerpt(task.description(), 180), waitingFor);
+            }).toList();
+        return new Conversation(scope, scope == null ? null : projectNames.get(scope), focusId, rows);
+    }
+    private static String searchable(String text) {
+        if (text == null) return "";
+        return Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+", "").replace('đ', 'd').replaceAll("[^a-z0-9]+", " ").strip();
+    }
+    private static int relevance(Task task, Set<String> terms) {
+        if (terms.isEmpty()) return 0;
+        String title = " " + searchable(task.title()) + " ";
+        String description = " " + searchable(task.description()) + " " + searchable(task.blockedReason()) + " ";
+        return terms.stream().mapToInt(term -> title.contains(" " + term + " ") ? 2
+            : description.contains(" " + term + " ") ? 1 : 0).sum();
+    }
+    private static String person(Map<String, String> names, Task task) {
+        return task.assigneeId() == null ? "Chưa phân công" : names.getOrDefault(task.assigneeId(), "Thành viên dự án");
+    }
+    private static Set<String> taskCodes(String text, Pattern pattern) {
+        var result = new LinkedHashSet<String>();
+        if (text == null) return result;
+        var matcher = pattern.matcher(text);
+        while (matcher.find()) result.add(matcher.group(1));
+        return result;
+    }
+    private static Set<String> waitingCodes(String reason) {
+        var result = new LinkedHashSet<String>();
+        if (reason == null) return result;
+        var matcher = WAITING_REASON.matcher(reason);
+        while (matcher.find()) {
+            String before = reason.substring(0, matcher.start()).stripTrailing().toLowerCase(Locale.ROOT);
+            if (before.endsWith("không") || before.endsWith("đã")) continue;
+            result.addAll(taskCodes(matcher.group(), TASK_CODE));
+        }
+        return result;
+    }
+    private static String excerpt(String value, int limit) {
+        if (value == null || value.isBlank()) return null;
+        return value.length() <= limit ? value : value.substring(0, limit) + "…";
+    }
+    private static Source source(Task task) {
+        return new Source("TSK-" + task.id(), "/tasks/" + task.id(), task.deadlineOn(),
+            task.estimatedSeconds() / 3600.0, task.spentSeconds() == null ? null : task.spentSeconds() / 3600.0);
     }
     private Snapshot snapshot(Task task) { return snapshot(null, task); }
     private Snapshot snapshot(Data data, Task task) {
@@ -135,13 +231,18 @@ public class TaskContext {
         return new DashboardSnapshot(fields, selected.stream().map(Snapshot::source).toList(), counts);
     }
     public record DashboardSnapshot(Map<String,Object> fields, List<Source> sources, Map<String,Long> counts) {}
-    public record ConversationSnapshot(Map<String,Object> fields, List<Source> sources) {}
+    public static boolean closed(String status) { return "DONE".equals(status) || "CANCELLED".equals(status); }
+    public record Conversation(Long projectId, String projectName, Long taskId, List<ProjectTask> tasks) {}
+    public record ProjectTask(Source source, String projectName, String title, String assignee, boolean assignedToViewer,
+            String status, String priority, String startsOn, boolean blocked, String blockedReason,
+            String description, List<Prerequisite> prerequisites) {}
+    public record Prerequisite(String code, String title, String assignee, String status, Source source) {}
     private static AiException unavailable() { return new AiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_CONTEXT_UNAVAILABLE", "Chưa tải được dữ liệu thật. Vui lòng thử lại sau."); }
     public record Source(String label, String href, String deadline, double estimatedHours, Double visibleSpentHours) {}
     public record Snapshot(Map<String,Object> fields, Source source) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Envelope(Data data) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Data(List<Task> tasks, List<Member> members) {}
-    @JsonIgnoreProperties(ignoreUnknown = true) public record Member(long projectId, String id, String role) {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record Member(long projectId, String id, String role, String name, String projectName) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Decision(int score, String level, List<String> reasons, String nextStep) {}
-    @JsonIgnoreProperties(ignoreUnknown = true) public record Task(long id, String title, String status, String priority, String startsOn, String deadlineOn, long estimatedSeconds, boolean blocked, Double spentSeconds, String assigneeId, Long projectId, Decision decision) {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record Task(long id, String title, String status, String priority, String startsOn, String deadlineOn, long estimatedSeconds, boolean blocked, Double spentSeconds, String assigneeId, Long projectId, Decision decision, String description, String blockedReason) {}
 }

@@ -51,6 +51,48 @@ class TaskContextTest {
         server.expect(anything()).andRespond(withStatus(HttpStatus.FORBIDDEN));
         assertThatThrownBy(() -> context.read("caller",1)).isInstanceOf(AiException.class).hasMessageContaining("quyền");
     }
+    @Test void projectContextIncludesAllVisibleTasksAndResolvesOnlySameProjectBlockers() {
+        String history = java.util.stream.IntStream.rangeClosed(1, 45)
+            .mapToObj(id -> "{\"id\":" + id + ",\"projectId\":1,\"title\":\"Lịch sử\",\"status\":\"DONE\",\"estimatedSeconds\":0,\"blocked\":false},")
+            .collect(java.util.stream.Collectors.joining());
+        server.expect(anything()).andRespond(withSuccess("""
+            {"data":{"members":[{"projectId":1,"id":"me","name":"Mai"},{"projectId":1,"id":"dev","name":"Minh"}],"tasks":[%s
+            {"id":82,"projectId":1,"title":"Bản dựng","assigneeId":"dev","status":"IN_PROGRESS","estimatedSeconds":1,"blocked":false},
+            {"id":87,"projectId":1,"title":"Kiểm thử","assigneeId":"me","status":"TODO","estimatedSeconds":1,"blocked":true,"blockedReason":"Chờ TSK-82 và TSK-99."},
+            {"id":99,"projectId":2,"title":"Ngoài dự án","assigneeId":"dev","status":"TODO","estimatedSeconds":1,"blocked":false}
+            ]}}
+            """.formatted(history), MediaType.APPLICATION_JSON));
+        var result = context.conversation("caller", "me", 1L, null, "Tôi còn việc nào chưa xong?");
+        assertThat(result.tasks()).hasSize(47);
+        assertThat(result.tasks().getFirst().source().label()).isEqualTo("TSK-87");
+        assertThat(result.tasks().getFirst().prerequisites()).singleElement()
+            .satisfies(ref -> {
+                assertThat(ref.code()).isEqualTo("TSK-82");
+                assertThat(ref.assignee()).isEqualTo("Minh");
+                assertThat(ref.status()).isEqualTo("IN_PROGRESS");
+            });
+    }
+    @Test void projectContextRequiresLiveMembership() {
+        server.expect(anything()).andRespond(withSuccess(
+            "{\"data\":{\"tasks\":[],\"members\":[{\"id\":\"other\",\"projectId\":2}]}}",
+            MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> context.conversation("caller", "me", 2L, null, "Việc còn lại"))
+            .isInstanceOf(AiException.class).hasMessageContaining("quyền xem");
+    }
+    @Test void findsTheProjectNamedInAFreeFormQuestionFromTheDashboard() {
+        server.expect(anything()).andRespond(withSuccess("""
+            {"data":{"members":[
+              {"projectId":1,"id":"me","projectName":"Ứng dụng AI Vibe Code"},
+              {"projectId":2,"id":"me","projectName":"Kho nội bộ"}
+            ],"tasks":[
+              {"id":87,"projectId":1,"title":"Kiểm thử staging","status":"TODO","estimatedSeconds":1,"blocked":false},
+              {"id":99,"projectId":2,"title":"Kiểm kê","status":"TODO","estimatedSeconds":1,"blocked":false}
+            ]}}
+            """, MediaType.APPLICATION_JSON));
+        var result = context.conversation("caller", "me", null, null, "Dự án Ứng dụng AI Vibe Code còn chuẩn bị gì?");
+        assertThat(result.projectName()).isEqualTo("Ứng dụng AI Vibe Code");
+        assertThat(result.tasks()).extracting(TaskContext.ProjectTask::title).containsExactly("Kiểm thử staging");
+    }
     @Test void doesNotFallbackToInventedContextOnOutage() {
         server.expect(anything()).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).body("sensitive server error"));
         assertThatThrownBy(() -> context.read("caller",1)).isInstanceOf(AiException.class).hasMessageNotContaining("sensitive");
