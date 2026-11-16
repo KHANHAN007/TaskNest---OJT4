@@ -95,7 +95,7 @@ function Assistant({ userId }: { userId: string }) {
         <form onSubmit={event => void submit(event)} className="space-y-3 border-t border-line pt-4">
           <label className="block text-sm font-semibold">Phạm vi dữ liệu
             <select value={taskId} onChange={event => setTaskId(event.target.value)} disabled={busy} className="mt-2 w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink">
-              <option value="">Tư vấn chung · không gửi dữ liệu nhiệm vụ</option>
+              <option value="">Phân tích không gian làm việc · dùng tóm tắt các nhiệm vụ bạn được quyền xem</option>
               {tasks.map(task => <option key={task.id} value={task.id}>TSK-{task.id} · {task.title}</option>)}
             </select>
           </label>

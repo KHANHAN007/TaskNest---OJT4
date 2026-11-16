@@ -44,6 +44,23 @@ public class TaskContext {
         snapshot.fields().put("viewerProjectRole", role);
         return snapshot;
     }
+    public ConversationSnapshot workspace(String token) {
+        var data = load(token);
+        var tasks = data.tasks().stream()
+            .sorted(Comparator.comparing(Task::deadlineOn, Comparator.nullsLast(String::compareTo))
+                .thenComparingLong(Task::id))
+            .limit(40).map(TaskContext::taskSummary).toList();
+        var fields = new LinkedHashMap<String, Object>();
+        fields.put("currentDateVietnam", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString());
+        fields.put("workspaceTaskSummary", tasks);
+        fields.put("workspaceTaskCount", data.tasks().size());
+        fields.put("workspaceContextRule", "Các nhiệm vụ trong không gian làm việc có quyền xem. Không suy luận quan hệ phụ thuộc chỉ từ tiêu đề; hãy nói rõ khi chưa có quan hệ được khai báo.");
+        var sources = data.tasks().stream().limit(40)
+            .map(task -> new Source("TSK-" + task.id(), "/tasks/" + task.id(), task.deadlineOn(),
+                task.estimatedSeconds() / 3600.0, task.spentSeconds() == null ? null : task.spentSeconds() / 3600.0))
+            .toList();
+        return new ConversationSnapshot(fields, sources);
+    }
     private Snapshot snapshot(Task task) { return snapshot(null, task); }
     private Snapshot snapshot(Data data, Task task) {
         // Explicit allowlist: never forward descriptions, comments, files, invitations or hidden hours.
@@ -118,6 +135,7 @@ public class TaskContext {
         return new DashboardSnapshot(fields, selected.stream().map(Snapshot::source).toList(), counts);
     }
     public record DashboardSnapshot(Map<String,Object> fields, List<Source> sources, Map<String,Long> counts) {}
+    public record ConversationSnapshot(Map<String,Object> fields, List<Source> sources) {}
     private static AiException unavailable() { return new AiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_CONTEXT_UNAVAILABLE", "Chưa tải được dữ liệu thật. Vui lòng thử lại sau."); }
     public record Source(String label, String href, String deadline, double estimatedHours, Double visibleSpentHours) {}
     public record Snapshot(Map<String,Object> fields, Source source) {}
