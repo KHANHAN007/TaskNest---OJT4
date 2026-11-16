@@ -1,22 +1,89 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useProjects } from '../../projects';
 import { useWorkspace, workAction } from '../../workspace';
-import { authenticatedAccessToken } from '../../auth';
-import { requestJson } from '../../../shared/api/client';
 import { Modal } from '../../../shared/ui/Modal';
 import { Button } from '../../../shared/ui/Button';
-import { historyFields } from '../model/task-history';
 import { TaskForm } from './TaskForm';
 import type { CreateTaskInput, Task } from '../model/task.types';
-type History = {id:number;actor_user_id:string;action:string;before_data:string|null;after_data:string|null;created_at:string};
-const labels:Record<string,string>={TASK_UPDATED:'Cập nhật nhiệm vụ',TASK_BLOCK_CHANGED:'Thay đổi cờ bị chặn',TASK_CREATED:'Tạo nhiệm vụ',TASK_STARTED:'Bắt đầu thực hiện',TASK_SUBMITTED:'Nộp kết quả',TASK_APPROVED:'Duyệt hoàn thành',TASK_REJECTED:'Yêu cầu làm lại',TASK_REOPENED:'Mở lại nhiệm vụ',TASK_CANCELLED:'Hủy nhiệm vụ',TIMER_STARTED:'Bắt đầu ghi giờ',TIMER_STOPPED:'Dừng ghi giờ',COMMENT_CREATED:'Gửi bình luận',COMMENT_EDITED:'Sửa bình luận',COMMENT_DELETED:'Xóa bình luận',TASK_ALERT:'Phát cảnh báo nhiệm vụ',TIME_ENTRY_CREATED:'Thêm giờ làm',TIME_ENTRY_UPDATED:'Điều chỉnh giờ làm'};
-export function TaskManagement({task,mode='all'}:{task:Task;mode?:'all'|'actions'|'history'}) {
-  const workspace=useWorkspace();const project=useProjects().find(p=>p.id===task.projectId);
-  const members=workspace.data?.members.filter(m=>m.projectId===task.projectId)??[];
-  const [modal,setModal]=useState<'edit'|'block'>();const [reason,setReason]=useState('');const [error,setError]=useState('');const [pending,setPending]=useState(false);const busy=useRef(false);
-  const [history,setHistory]=useState<History[]>([]);const [historyError,setHistoryError]=useState('');
-  useEffect(()=>{let active=true;if(!workspace.userId||mode==='actions')return;void authenticatedAccessToken(workspace.userId).then(accessToken=>requestJson<{data:History[]}>(`/api/work/projects/${task.projectId}/tasks/${task.id}/history`,{accessToken})).then(r=>{if(active){setHistory(r.data);setHistoryError('');}}).catch(e=>{if(active)setHistoryError(e.message);});return()=>{active=false;};},[task.projectId,task.id,task.version,workspace.userId,mode]);
-  const writable=project?.status==='ACTIVE'&&!['DONE','CANCELLED'].includes(task.status);
-  async function save(input?:CreateTaskInput){if(!workspace.userId||busy.current)return;busy.current=true;setPending(true);setError('');try{await workAction(workspace.userId,`${task.projectId}/tasks/${task.id}${input?'':'/blocked'}`,input?{version:task.version,task:{title:input.title.trim(),description:input.description.trim(),assigneeId:input.assigneeId,priority:input.priority,startsOn:input.startDate,deadlineOn:input.deadline,estimatedSeconds:Math.max(1,Math.round(input.estimatedHours*3600))}}:{version:task.version,blocked:!task.isBlocked,reason});await workspace.refresh();setModal(undefined);setReason('');}catch(error){setError(error instanceof Error?error.message:'Không thể lưu.');}finally{busy.current=false;setPending(false);}}
-  return <>{mode!=='history'&&<div className="flex flex-wrap gap-3">{writable&&project.role!=='Member'&&<Button variant="secondary" onClick={()=>{setError('');setModal('edit');}}>Sửa nhiệm vụ / phân công</Button>}{writable&&(task.assignee.id===workspace.userId||(task.isBlocked&&project.role!=='Member'))&&<Button variant="secondary" onClick={()=>{setError('');setModal('block');}}>{task.isBlocked?'Bỏ cờ bị chặn':'Đánh dấu bị chặn'}</Button>}</div>}{modal&&<Modal open title={modal==='edit'?'Cập nhật nhiệm vụ':(task.isBlocked?'Gỡ cờ bị chặn':'Đánh dấu bị chặn')} onClose={()=>{if(!busy.current)setModal(undefined);}} maxWidth="lg">{error&&<p role="alert" className="mb-4 text-danger">{error}</p>}{modal==='edit'?<TaskForm submitLabel="Lưu thay đổi" projectRange={project} initialValues={{title:task.title,description:task.description,assigneeId:task.assignee.id,priority:task.priority,startDate:task.startDate,deadline:task.deadline,estimatedHours:task.estimatedHours}} members={members} role={project?.role??'Member'} onCancel={()=>setModal(undefined)} onSubmit={input=>void save(input)} isSubmitting={pending}/>:<form onSubmit={e=>{e.preventDefault();void save();}} className="space-y-4"><p className="text-sm text-muted">Đánh dấu bị chặn sẽ dừng phiên ghi giờ đang chạy. Chỉ có thể ghi giờ trở lại sau khi gỡ cờ; hệ thống không tự khởi động lại timer.</p><label className="grid gap-2">Lý do<textarea required maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)} className="rounded-xl border border-line bg-field p-3"/></label><Button type="submit" disabled={pending}>Xác nhận</Button></form>}</Modal>}{mode!=='actions'&&<section aria-label="Lịch sử hoạt động">{historyError&&<p role="alert" className="text-danger">{historyError}</p>}<ol className="mt-4 divide-y divide-line">{history.map(h=><li key={h.id} className="space-y-2 py-3 text-sm"><p>{labels[h.action]??'Hoạt động nhiệm vụ'} · {members.find(m=>m.id===h.actor_user_id)?.name??(h.actor_user_id?'Thành viên cũ':'Hệ thống')}</p><p className="text-xs text-muted">{new Date(h.created_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>{(h.before_data||h.after_data)&&<details><summary className="cursor-pointer text-accent">Xem thay đổi</summary><div className="mt-3 grid gap-4 sm:grid-cols-2">{[{label:'Trước thay đổi',raw:h.before_data},{label:'Sau thay đổi',raw:h.after_data}].map(side=><div key={side.label}><h3 className="font-medium">{side.label}</h3><dl className="mt-2 space-y-2">{historyFields(side.raw,members).map(field=><div key={field.label}><dt className="text-xs text-muted">{field.label}</dt><dd className="whitespace-pre-wrap break-words">{field.value}</dd></div>)}</dl></div>)}</div></details>}</li>)}</ol>{!history.length&&!historyError&&<p className="text-sm text-muted">Chưa có hoạt động.</p>}</section>}</>;
+
+export function TaskManagement({ task, onSaved }: { task: Task; onSaved: () => void }) {
+  const workspace = useWorkspace();
+  const project = useProjects().find(item => item.id === task.projectId);
+  const members = workspace.data?.members.filter(member => member.projectId === task.projectId) ?? [];
+  const [modal, setModal] = useState<'edit' | 'block'>();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  const writable = project?.status === 'ACTIVE' && !['DONE', 'CANCELLED'].includes(task.status);
+  const canManage = project?.role === 'Owner' || project?.role === 'Manager';
+
+  function open(kind: 'edit' | 'block') {
+    setError('');
+    setReason('');
+    setModal(kind);
+  }
+
+  function close() {
+    if (!busy.current) setModal(undefined);
+  }
+
+  async function save(input?: CreateTaskInput) {
+    if (!workspace.userId || busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    const path = `${task.projectId}/tasks/${task.id}`;
+    try {
+      if (input) {
+        await workAction(workspace.userId, path, {
+          version: task.version,
+          task: {
+            title: input.title.trim(), description: input.description.trim(), assigneeId: input.assigneeId,
+            priority: input.priority, startsOn: input.startDate, deadlineOn: input.deadline,
+            estimatedSeconds: Math.max(1, Math.round(input.estimatedHours * 3600)),
+          },
+        });
+      } else {
+        await workAction(workspace.userId, `${path}/blocked`, {
+          version: task.version, blocked: !task.isBlocked, reason,
+        });
+      }
+      await workspace.refresh();
+      setModal(undefined);
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể lưu.');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  return <>
+    <div className="flex flex-wrap gap-3">
+      {writable && canManage && <Button variant="secondary" onClick={() => open('edit')}>Sửa nhiệm vụ / phân công</Button>}
+      {writable && (task.assignee.id === workspace.userId || (task.isBlocked && canManage)) && (
+        <Button variant="secondary" onClick={() => open('block')}>{task.isBlocked ? 'Bỏ cờ bị chặn' : 'Đánh dấu bị chặn'}</Button>
+      )}
+    </div>
+    {modal && <Modal open title={modal === 'edit' ? 'Cập nhật nhiệm vụ' : task.isBlocked ? 'Gỡ cờ bị chặn' : 'Đánh dấu bị chặn'} onClose={close} maxWidth="lg">
+      {error && <p role="alert" className="mb-4 text-danger">{error}</p>}
+      {modal === 'edit' ? (
+        <TaskForm submitLabel="Lưu thay đổi" projectRange={project}
+          initialValues={{ title: task.title, description: task.description, assigneeId: task.assignee.id,
+            priority: task.priority, startDate: task.startDate, deadline: task.deadline, estimatedHours: task.estimatedHours }}
+          members={members} role={project?.role ?? 'Member'} onCancel={close}
+          onSubmit={input => void save(input)} isSubmitting={pending} />
+      ) : (
+        <form onSubmit={event => { event.preventDefault(); void save(); }} className="space-y-4">
+          <p className="text-sm text-muted">Đánh dấu bị chặn sẽ dừng phiên ghi giờ đang chạy. Chỉ có thể ghi giờ trở lại sau khi gỡ cờ. Hệ thống không tự khởi động lại timer.</p>
+          <label className="grid gap-2">Lý do
+            <textarea required maxLength={2000} value={reason} disabled={pending} onChange={event => setReason(event.target.value)} className="rounded-xl border border-line bg-field p-3" />
+          </label>
+          <Button type="submit" loading={pending}>Xác nhận</Button>
+        </form>
+      )}
+    </Modal>}
+  </>;
 }
