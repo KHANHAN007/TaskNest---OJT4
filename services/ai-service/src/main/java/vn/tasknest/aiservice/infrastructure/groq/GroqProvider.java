@@ -23,17 +23,30 @@ public class GroqProvider implements AiProvider {
     private final AiProperties properties;
     private final Clock clock;
     private final AtomicLong blockedUntil = new AtomicLong();
-    public GroqProvider(@Qualifier("groqClient") RestClient client, AiProperties properties, Clock clock) {
+    public GroqProvider(@Qualifier("aiProviderClient") RestClient client, AiProperties properties, Clock clock) {
         this.client = client; this.properties = properties; this.clock = clock;
     }
     @Override public Answer complete(String prompt) {
         long delay = blockedUntil.get() - clock.instant().getEpochSecond();
         if (delay > 0) throw new AiException(HttpStatus.TOO_MANY_REQUESTS, "AI_PROVIDER_RATE_LIMIT", "Dịch vụ AI đang giới hạn lượt sử dụng.", (int) delay);
         try {
+            var body = new LinkedHashMap<String, Object>();
+            body.put("model", properties.model());
+            body.put("messages", List.of(Map.of("role", "system", "content", SYSTEM), Map.of("role", "user", "content", prompt)));
+            body.put("stream", false);
+            if (properties.provider().equals("groq")) {
+                body.put("max_completion_tokens", properties.maxCompletionTokens());
+                body.put("reasoning_effort", "low");
+                body.put("include_reasoning", false);
+            } else {
+                // OpenRouter accepts the standard OpenAI field; free models vary.
+                body.put("max_tokens", properties.maxCompletionTokens());
+            }
             var response = client.post().uri("/chat/completions")
-                .headers(h -> h.setBearerAuth(properties.apiKey())).contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("model", properties.model(), "messages", List.of(Map.of("role", "system", "content", SYSTEM), Map.of("role", "user", "content", prompt)),
-                    "max_completion_tokens", properties.maxCompletionTokens(), "reasoning_effort", "low", "include_reasoning", false, "stream", false))
+                .headers(h -> {
+                    h.setBearerAuth(properties.apiKey());
+                    if (properties.provider().equals("openrouter")) h.set("X-Title", "TaskNest");
+                }).contentType(MediaType.APPLICATION_JSON).body(body)
                 .retrieve().body(Completion.class);
             if (response == null || response.choices() == null || response.choices().isEmpty()
                     || response.choices().getFirst().message() == null
@@ -46,7 +59,7 @@ public class GroqProvider implements AiProvider {
             if (ex.getStatusCode().value() == 429) {
                 int retry = retrySeconds(ex.getResponseHeaders());
                 blockedUntil.accumulateAndGet(clock.instant().getEpochSecond() + retry, Math::max);
-                throw new AiException(HttpStatus.TOO_MANY_REQUESTS, "AI_PROVIDER_RATE_LIMIT", "Groq đã đạt hạn mức. Vui lòng thử lại sau.", retry);
+                throw new AiException(HttpStatus.TOO_MANY_REQUESTS, "AI_PROVIDER_RATE_LIMIT", providerName() + " đã đạt hạn mức. Vui lòng thử lại sau.", retry);
             }
             throw unavailable();
         } catch (RestClientException ex) { throw unavailable(); }
@@ -59,6 +72,7 @@ public class GroqProvider implements AiProvider {
             catch (RuntimeException ignoredDate) { return 60; }
         }
     }
+    private String providerName() { return properties.provider().equals("openrouter") ? "OpenRouter" : "Groq"; }
     private static AiException unavailable() { return new AiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE", "Dịch vụ AI tạm thời không phản hồi. Các chức năng khác vẫn hoạt động."); }
     @JsonIgnoreProperties(ignoreUnknown = true) public record Completion(List<Choice> choices, Usage usage) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Choice(Message message) {}

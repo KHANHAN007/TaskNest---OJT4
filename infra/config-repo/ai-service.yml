@@ -13,11 +13,12 @@ spring:
 tasknest:
   ai:
     enabled: ${AI_ENABLED:false}
-    api-key: ${GROQ_API_KEY:}
-    model: ${GROQ_MODEL:openai/gpt-oss-120b}
-    user-daily-limit: 20
-    global-daily-limit: 100
-    requests-per-minute: 2
-    tokens-per-minute: 8000
-    tokens-per-day: 200000
-    max-completion-tokens: 1500
+    api-key: ${AI_API_KEY:${GROQ_API_KEY:}}
+    provider: ${AI_PROVIDER:groq}
+    model: ${AI_MODEL:${GROQ_MODEL:openai/gpt-oss-120b}}
+    user-daily-limit: ${AI_USER_DAILY_LIMIT:20}
+    global-daily-limit: ${AI_GLOBAL_DAILY_LIMIT:100}
+    requests-per-minute: ${AI_REQUESTS_PER_MINUTE:2}
+    tokens-per-minute: ${AI_TOKENS_PER_MINUTE:8000}
+    tokens-per-day: ${AI_TOKENS_PER_DAY:200000}
+    max-completion-tokens: ${AI_MAX_COMPLETION_TOKENS:1500}

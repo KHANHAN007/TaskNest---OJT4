@@ -18,7 +18,7 @@ services/
   identity-service/             Tài khoản, phiên đăng nhập — 8081
   work-service/                 Dự án, thành viên, task, ghi giờ — 8082
   notification-service/         Thông báo, email, realtime — 8083
-  ai-service/                   Groq AI foundation (profile ai) — 8084
+  ai-service/                   Configurable AI foundation (Groq/OpenRouter, profile ai) — 8084
 infra/
   config-repo/                  Cấu hình có phiên bản, không chứa bí mật
   compose/                      Stack local và override phát triển
@@ -118,4 +118,4 @@ Chi tiết các bản sửa bảo mật Auth, proxy IP, rate limit và kiểm th
 
 ## AI Foundation
 
-AI Service là thành phần tùy chọn, bật bằng profile `ai`. Xem [tạo Groq key, cấu hình và kiểm thử](docs/ai/GROQ_SETUP.md). Chặng 1 chưa đọc dữ liệu nghiệp vụ; các chức năng hiện có không phụ thuộc AI.
+AI Service là thành phần tùy chọn, bật bằng profile `ai`. Xem [cấu hình Groq/OpenRouter và kiểm thử](docs/ai/GROQ_SETUP.md). Chặng 1 chưa đọc dữ liệu nghiệp vụ; các chức năng hiện có không phụ thuộc AI.

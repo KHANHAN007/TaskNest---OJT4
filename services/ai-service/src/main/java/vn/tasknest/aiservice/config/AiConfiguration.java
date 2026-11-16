@@ -19,9 +19,14 @@ public class AiConfiguration {
     @Bean RestClient aiWorkClient(@org.springframework.beans.factory.annotation.Qualifier("aiIdentityBuilder") RestClient.Builder builder) {
         return builder.clone().baseUrl("http://work-service").build();
     }
-    @Bean RestClient groqClient() {
-        // A fixed HTTPS origin prevents user-controlled provider URLs and credential forwarding.
-        return RestClient.builder().baseUrl("https://api.groq.com/openai/v1").requestFactory(factory(40)).build();
+    @Bean RestClient aiProviderClient(AiProperties properties) {
+        // The configured provider is an allowlist, never a user-controlled URL.
+        String origin = switch (properties.provider()) {
+            case "groq" -> "https://api.groq.com/openai/v1";
+            case "openrouter" -> "https://openrouter.ai/api/v1";
+            default -> throw new IllegalStateException("Unsupported AI provider");
+        };
+        return RestClient.builder().baseUrl(origin).requestFactory(factory(40)).build();
     }
     private static JdkClientHttpRequestFactory factory(int seconds) {
         var factory = new JdkClientHttpRequestFactory(java.net.http.HttpClient.newBuilder()
