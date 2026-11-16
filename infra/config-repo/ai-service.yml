@@ -16,8 +16,11 @@ tasknest:
     api-key: ${AI_API_KEY:${GROQ_API_KEY:}}
     provider: ${AI_PROVIDER:groq}
     model: ${AI_MODEL:${GROQ_MODEL:openai/gpt-oss-120b}}
-    user-daily-limit: ${AI_USER_DAILY_LIMIT:20}
-    global-daily-limit: ${AI_GLOBAL_DAILY_LIMIT:100}
+    fallback-api-key: ${AI_FALLBACK_API_KEY:}
+    fallback-provider: ${AI_FALLBACK_PROVIDER:openrouter}
+    fallback-model: ${AI_FALLBACK_MODEL:openrouter/free}
+    user-daily-limit: ${AI_USER_DAILY_LIMIT:60}
+    global-daily-limit: ${AI_GLOBAL_DAILY_LIMIT:300}
     requests-per-minute: ${AI_REQUESTS_PER_MINUTE:2}
     tokens-per-minute: ${AI_TOKENS_PER_MINUTE:8000}
     tokens-per-day: ${AI_TOKENS_PER_DAY:200000}

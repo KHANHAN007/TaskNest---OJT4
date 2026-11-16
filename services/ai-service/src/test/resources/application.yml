@@ -12,8 +12,11 @@ tasknest:
     enabled: false
     provider: groq
     model: openai/gpt-oss-120b
-    user-daily-limit: 20
-    global-daily-limit: 100
+    fallback-api-key: ''
+    fallback-provider: openrouter
+    fallback-model: openrouter/free
+    user-daily-limit: 60
+    global-daily-limit: 300
     requests-per-minute: 2
     tokens-per-minute: 8000
     tokens-per-day: 200000

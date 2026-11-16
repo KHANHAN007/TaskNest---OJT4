@@ -59,6 +59,22 @@ class GroqProviderTest {
         assertThat(openRouterProvider.complete("Việc nào trước?").text()).isEqualTo("Ưu tiên việc quá hạn.");
         openRouterServer.verify();
     }
+    @Test void usesConfiguredFallbackAfterPrimaryProviderRateLimit() {
+        var primaryBuilder = RestClient.builder().baseUrl("https://api.groq.com/openai/v1");
+        var fallbackBuilder = RestClient.builder().baseUrl("https://openrouter.ai/api/v1");
+        var primaryServer = MockRestServiceServer.bindTo(primaryBuilder).build();
+        var fallbackServer = MockRestServiceServer.bindTo(fallbackBuilder).build();
+        var fallbackProperties = new AiProperties(true, "groq-key", "groq", "openai/gpt-oss-120b",
+            "router-key", "openrouter", "openrouter/free", 60, 300, 2, 8000, 200000, 1500);
+        provider = new GroqProvider(primaryBuilder.build(), fallbackBuilder.build(), fallbackProperties, Clock.systemUTC());
+        primaryServer.expect(anything()).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "60"));
+        fallbackServer.expect(requestTo("https://openrouter.ai/api/v1/chat/completions"))
+            .andExpect(header("Authorization", "Bearer router-key"))
+            .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"Đã dùng dự phòng.\"}}]}", MediaType.APPLICATION_JSON));
+        assertThat(provider.complete("x").text()).isEqualTo("Đã dùng dự phòng.");
+        primaryServer.verify();
+        fallbackServer.verify();
+    }
     @Test void hidesProviderAuthenticationErrors() {
         server.expect(anything()).andRespond(withStatus(HttpStatus.UNAUTHORIZED).body("test-secret private prompt"));
         assertThatThrownBy(() -> provider.complete("a")).isInstanceOfSatisfying(AiException.class, e -> {
