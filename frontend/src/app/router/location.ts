@@ -13,7 +13,7 @@ export function getPathname() {
   return window.location.pathname;
 }
 
-// Internal navigation keeps the app shell and preview timer mounted.
+// Internal navigation keeps the app shell and shared timer mounted.
 export function navigateTo(path: string | URL, state: Record<string, unknown> | null = null) {
   window.history.pushState(state, '', path);
   window.dispatchEvent(new Event('popstate'));

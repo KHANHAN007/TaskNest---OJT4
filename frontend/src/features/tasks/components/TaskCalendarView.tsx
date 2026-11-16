@@ -11,7 +11,7 @@ import { businessToday } from '../../../shared/utils/business-date';
 
 export interface TaskCalendarViewProps {
   tasks: Task[];
-  onOpenCreateModal?: () => void;
+  onOpenCreateModal?: (deadline: string) => void;
   renderActions?: (task: Task) => React.ReactNode;
 }
 
@@ -426,16 +426,16 @@ export function TaskCalendarView({ tasks, onOpenCreateModal, renderActions }: Ta
                     </span>
 
                     {/* Quick Add Task button for this day */}
-                    {onOpenCreateModal && cell.isCurrentMonth && (
+                    {onOpenCreateModal && cell.isCurrentMonth && cell.dateString >= today && (
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onOpenCreateModal();
+                          onOpenCreateModal(cell.dateString);
                         }}
-                        className="opacity-0 transition group-hover:opacity-100 hover:text-accent"
-                        title={`Tạo nhiệm vụ cho ngày ${cell.dayNumber}`}
-                        aria-label={`Tạo nhiệm vụ ngày ${cell.dayNumber}`}
+                        className="opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-accent"
+                        title={`Tạo nhiệm vụ đến hạn ngày ${formatDisplayDate(cell.dateString)}`}
+                        aria-label={`Tạo nhiệm vụ đến hạn ngày ${formatDisplayDate(cell.dateString)}`}
                       >
                         <Icon name="plus" size={13} />
                       </button>

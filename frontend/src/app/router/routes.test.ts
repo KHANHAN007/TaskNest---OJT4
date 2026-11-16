@@ -18,12 +18,12 @@ describe('route resolution', () => {
     expect(resolveRoute('/profile')).toEqual({ kind: 'profile' });
   });
   it('resolves and protects the review queue, retaining the personal review filter', () => {
-    expect(resolveRoute('/tasks-needing-review')).toEqual({ kind: 'placeholder', title: 'Nhiệm vụ cần duyệt' });
+    expect(resolveRoute('/tasks-needing-review')).toEqual({ kind: 'workspace', title: 'Nhiệm vụ cần duyệt' });
     expect(requiresSession('/tasks-needing-review')).toBe(true);
     expect(safeReturnTo('/tasks-needing-review')).toBe('/tasks-needing-review');
     expect(safeReturnTo('/my-tasks?status=awaiting_review')).toBe('/my-tasks?status=awaiting_review');
   });
-  it('resolves unfinished menu and detail URLs explicitly', () => {
+  it('resolves workspace menu and detail URLs explicitly', () => {
     for (const path of [
       '/my-tasks',
       '/my-projects',
@@ -34,10 +34,10 @@ describe('route resolution', () => {
       '/tasks/t1',
       '/projects/p1',
     ]) {
-      expect(resolveRoute(path).kind).toBe('placeholder');
+      expect(resolveRoute(path).kind).toBe('workspace');
     }
     expect(resolveRoute('/tasks/new')).toEqual({
-      kind: 'placeholder',
+      kind: 'workspace',
       title: 'Tạo nhiệm vụ',
     });
   });

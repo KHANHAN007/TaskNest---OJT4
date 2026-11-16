@@ -47,6 +47,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
   );
   const [filter, setFilter] = useState<TaskStatus | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
+  const [taskDeadline, setTaskDeadline] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -205,7 +206,10 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           role={project.role}
           archived={archived}
           initialStatus={filter}
-          onOpenCreateModal={archived ? undefined : () => setModalOpen(true)}
+          onOpenCreateModal={archived ? undefined : (deadline) => {
+            setTaskDeadline(deadline);
+            setModalOpen(true);
+          }}
         />
       ) : tab === 'resources' ? (
         <ProjectResources project={project.id} role={project.role} archived={archived} />
@@ -235,6 +239,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         open={modalOpen && !archived}
         projectId={project.id}
         role={project.role}
+        initialDeadline={taskDeadline}
         onClose={() => setModalOpen(false)}
         onCreated={() => showToast('Đã tạo nhiệm vụ thành công.')}
       />

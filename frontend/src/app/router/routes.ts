@@ -1,4 +1,4 @@
-const placeholders: Record<string, string> = {
+const workspacePages: Record<string, string> = {
   '/tasks-needing-review': 'Nhiệm vụ cần duyệt',
   '/my-tasks': 'Công việc của tôi',
   '/my-projects': 'Dự án của tôi',
@@ -26,7 +26,7 @@ type Route =
         | 'profile'
         | 'not-found';
     }
-  | { kind: 'placeholder'; title: string };
+  | { kind: 'workspace'; title: string };
 
 export function resolveRoute(pathname: string): Route {
   if (pathname === '/') return { kind: 'welcome' };
@@ -35,20 +35,20 @@ export function resolveRoute(pathname: string): Route {
   if (pathname === '/register') return { kind: 'register' };
   if (pathname === '/reset-password') return { kind: 'reset-password' };
   if (pathname === '/forgot-password') return { kind: 'forgot-password' };
-  if (pathname === '/dev/services') return { kind: 'services' };
+  if (import.meta.env.DEV && pathname === '/dev/services') return { kind: 'services' };
   if (pathname === '/auth/session') return { kind: 'session' };
   if (pathname === '/profile') return { kind: 'profile' };
   if (pathname === '/dashboard') return { kind: 'dashboard' };
-  const title = Object.hasOwn(placeholders, pathname)
-    ? placeholders[pathname]
+  const title = Object.hasOwn(workspacePages, pathname)
+    ? workspacePages[pathname]
     : undefined;
-  if (title) return { kind: 'placeholder', title };
+  if (title) return { kind: 'workspace', title };
   if (/^\/join\/[0-9a-f]{64}$/.test(pathname))
-    return { kind: 'placeholder', title: 'Yêu cầu tham gia dự án' };
+    return { kind: 'workspace', title: 'Yêu cầu tham gia dự án' };
   if (/^\/projects\/[^/]+$/.test(pathname))
-    return { kind: 'placeholder', title: 'Chi tiết dự án' };
+    return { kind: 'workspace', title: 'Chi tiết dự án' };
   if (/^\/tasks\/[^/]+$/.test(pathname))
-    return { kind: 'placeholder', title: 'Chi tiết nhiệm vụ' };
+    return { kind: 'workspace', title: 'Chi tiết nhiệm vụ' };
   return { kind: 'not-found' };
 }
 

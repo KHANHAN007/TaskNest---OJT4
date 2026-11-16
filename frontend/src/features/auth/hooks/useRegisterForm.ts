@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RegisterErrors, RegisterHandler, RegisterOutcome, RegisterValues } from '../model/register.types';
+import type { RegisterErrors, RegisterHandler, RegisterValues } from '../model/register.types';
 import { normalizeRegistration, validateRegistration } from '../model/register.validation';
 
 const emptyValues: RegisterValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
-export function useRegisterForm(register: RegisterHandler, onRegistered?: (email: string) => void) {
+export function useRegisterForm(register: RegisterHandler, onRegistered: (email: string) => void) {
   const [values, setValues] = useState<RegisterValues>(emptyValues);
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [pending, setPending] = useState(false);
-  const [outcome, setOutcome] = useState<RegisterOutcome | null>(null);
   const [submitError, setSubmitError] = useState('');
   const busy = useRef(false);
   const mounted = useRef(true);
@@ -20,7 +19,6 @@ export function useRegisterForm(register: RegisterHandler, onRegistered?: (email
   function updateField(field: keyof RegisterValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined, ...(field === 'password' ? { confirmPassword: undefined } : {}) }));
-    setOutcome(null);
     setSubmitError('');
   }
 
@@ -33,13 +31,12 @@ export function useRegisterForm(register: RegisterHandler, onRegistered?: (email
     busy.current = true;
     setPending(true);
     setSubmitError('');
-    setOutcome(null);
     try {
-      const result = await register(normalizeRegistration(values));
+      const input = normalizeRegistration(values);
+      await register(input);
       if (mounted.current) {
-        setOutcome(result);
         setValues((current) => ({ ...current, password: '', confirmPassword: '' }));
-        if (result.kind === 'registered') onRegistered?.(normalizeRegistration(values).email);
+        onRegistered(input.email);
       }
     } catch (error) {
       if (mounted.current) setSubmitError(error instanceof Error ? error.message : 'Chưa thể gửi đăng ký. Vui lòng thử lại sau.');
@@ -49,5 +46,5 @@ export function useRegisterForm(register: RegisterHandler, onRegistered?: (email
     }
   }
 
-  return { values, errors, pending, outcome, submitError, updateField, submit };
+  return { values, errors, pending, submitError, updateField, submit };
 }

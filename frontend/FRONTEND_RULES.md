@@ -214,17 +214,17 @@ app → features → shared
 
 ### Timer và shell toàn ứng dụng
 
-- Navbar/Sidebar trong `app/layouts/components` nhận dữ liệu qua props; dữ liệu preview của shell nằm ở `app/mocks`. Không nhúng hồ sơ, dự án gần đây hoặc số thông báo mẫu trong layout.
+- Navbar/Sidebar trong `app/layouts/components` nhận hồ sơ, dự án gần đây và số thông báo từ dữ liệu phiên làm việc qua props.
 - `features/time-tracking` sở hữu model và hai cách hiển thị `TimerPill`, `ActiveTimerCard`. App ghép TimerPill qua slot Navbar; dashboard dùng public API của feature này. Hai nơi dùng cùng một snapshot và callback dừng, không có đồng hồ nghiệp vụ riêng trong Navbar.
-- `mocks/usePreviewTimer` được nối tường minh tại App, không export qua public API production; hiện chỉ minh họa UI, tính số giây từ mốc bắt đầu; chưa lưu phiên hoặc gọi API. Khi tích hợp, thay nguồn bằng phiên máy chủ, không đổi việc dùng chung trạng thái. Không dùng hook preview như client ghi giờ production.
-- Router tạm ở `app/router` xử lý link nội bộ bằng History API; giữ click mở tab mới/link ngoài/Quay lại/Tiến tới. URL chưa triển khai có placeholder rõ, URL lạ có 404; chỉ `/` là trang giới thiệu. Khi dùng thư viện router, thay cơ chế tạm tại app thay vì sửa mọi feature.
+- `useServerTimer` dùng phiên ghi giờ đã lưu trên máy chủ và chia sẻ cùng trạng thái giữa Navbar và dashboard.
+- Router ở `app/router` xử lý link nội bộ bằng History API và hỗ trợ mở tab mới, link ngoài, Quay lại và Tiến tới. URL lạ hiển thị trang 404. Chỉ `/` là trang giới thiệu.
 - Sidebar mobile dùng native modal dialog để khóa nền và quản lý focus; layout giữ state mở/đóng. Không ẩn menu tương tác chỉ bằng transform.
 
 ## 10. Mock, ví dụ hiện có và kiểm tra hoàn thành
 
 **FE-MOCK-01:** Dữ liệu/hàm xử lý mẫu nằm trong `mocks` của feature, có tên rõ ràng và được nối tường minh. API thật thất bại không được fallback sang mock rồi báo thành công.
 
-**FE-MOCK-02:** Đăng ký, xác nhận email, đăng nhập, gia hạn và đăng xuất đã nối Identity API qua Gateway. Quên mật khẩu và dashboard vẫn là bản mẫu. Không fallback sang mock khi API thật thất bại; Access Token chỉ giữ trong bộ nhớ, Refresh Token do cookie HttpOnly quản lý.
+**FE-MOCK-02:** Đăng ký, xác nhận email, đăng nhập, gia hạn, đăng xuất và quên mật khẩu dùng Identity API qua Gateway. Dashboard lấy dữ liệu từ workspace đã xác thực. Access Token chỉ giữ trong bộ nhớ. Refresh Token do cookie HttpOnly quản lý.
 
 Tham khảo source hiện có:
 

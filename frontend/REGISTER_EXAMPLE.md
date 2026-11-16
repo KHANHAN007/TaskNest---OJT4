@@ -1,8 +1,8 @@
-# Mẫu triển khai giao diện đăng ký
+# Luồng đăng ký TaskNest
 
 Quy tắc áp dụng khi phát triển các màn hình mới: [FRONTEND_RULES.md](FRONTEND_RULES.md).
 
-Trang `/` là giới thiệu với bố cục hai bên; bên phải có nút **Bắt đầu ngay** dẫn tới `/login`, không chứa form. Cả `/login` và `/register` dùng một thẻ form ở giữa qua AuthCardLayout, có liên kết chuyển qua lại và về trang giới thiệu. Các màn hình hiện là ví dụ UI, không tạo tài khoản, gửi email hoặc xác thực phiên. Màn hình kiểm tra kết nối cũ được giữ tại `/dev/services`. App chưa tích hợp thư viện router; phân nhánh URL hiện chỉ phục vụ bản mẫu, dùng liên kết điều hướng thông thường và theo dõi popstate/pageshow để đồng bộ URL khi quay lại/tiến tới.
+Trang `/` giới thiệu TaskNest. Đăng nhập và đăng ký dùng `AuthCardLayout` và gọi Identity API qua Gateway. Trang kiểm tra kết nối `/dev/services` chỉ có trong môi trường phát triển.
 
 ## Chạy và thử
 
@@ -10,17 +10,17 @@ Trang `/` là giới thiệu với bố cục hai bên; bên phải có nút **B
 npm --prefix frontend run dev
 ```
 
-Mở `http://localhost:5173/register`. Thử gửi form trống, email sai, mật khẩu dưới 8 ký tự, xác nhận không khớp, dữ liệu hợp lệ, nút hiện/ẩn, Sáng/Tối/Theo hệ thống và màn hình điện thoại. Khi form lỗi, focus chuyển đến trường lỗi đầu tiên. Gửi hợp lệ chỉ hiện thông báo kiểm tra mẫu và xóa hai trường mật khẩu; không tự đăng nhập.
+Mở `http://localhost:5173/register` khi Gateway đang chạy. Thử form trống, email sai, mật khẩu dưới 8 ký tự và xác nhận không khớp. Khi form lỗi, focus chuyển đến trường lỗi đầu tiên. Sau khi gửi thành công, TaskNest chuyển sang trang xác minh email.
 
 ## Đọc code theo thứ tự
 
 | File | Trách nhiệm |
 |---|---|
-| `src/app/App.tsx` | Ghép page với hàm xử lý bản mẫu, không chứa form hoặc validation |
+| `src/app/App.tsx` | Ghép trang đăng ký với bộ xử lý Identity API |
 | `src/features/auth/pages/WelcomePage.tsx` | Trang giới thiệu và nút Bắt đầu ngay dẫn tới đăng nhập |
 | `src/features/auth/pages/LoginPage.tsx` | Ghép thẻ đăng nhập từ AuthCardLayout và LoginForm |
 | `src/features/auth/pages/ForgotPasswordPage.tsx` | Trang `/forgot-password` với form ở giữa, mở từ Quên mật khẩu tại đăng nhập |
-| `src/features/auth/components/ForgotPasswordForm.tsx` | Nhập/kiểm tra email, thông báo trung lập và kết quả kiểm tra mẫu; chưa gọi API/gửi email |
+| `src/features/auth/components/ForgotPasswordForm.tsx` | Kiểm tra email đầu vào và gửi yêu cầu đặt lại mật khẩu |
 | `src/features/auth/components/AuthIntroPanel.tsx` | Phần giới thiệu bên trái chỉ xuất hiện ở trang chào mừng |
 | `src/features/auth/components/AuthCardLayout.tsx` | Bố cục xác thực dạng thẻ ở giữa, header và theme |
 | `src/features/auth/pages/RegisterPage.tsx` | Ghép AuthCardLayout và form đăng ký |
@@ -28,7 +28,7 @@ Mở `http://localhost:5173/register`. Thử gửi form trống, email sai, mậ
 | `src/features/auth/hooks/useRegisterForm.ts` | Quản lý giá trị/lỗi/pending/kết quả, chống gửi lặp, bỏ qua phản hồi sau unmount |
 | `src/features/auth/model/register.validation.ts` | Hàm kiểm tra/chuẩn hóa dữ liệu độc lập React, có test |
 | `src/features/auth/model/register.types.ts` | Kiểu dữ liệu và giao diện hàm xử lý đăng ký |
-| `src/features/auth/mocks/previewRegistration.ts` | Hàm xử lý mẫu, không có request hay lưu dữ liệu |
+| `src/features/auth/api/auth.api.ts` | Gửi đăng ký tới Identity API |
 | `src/shared/ui/*` | Button, TextField, PasswordField dùng lại ở các feature khác |
 | `src/shared/theme/ThemeSwitcher.tsx` | Ba nút icon Sáng/Tối/Theo hệ thống, có nhãn truy cập và trạng thái được chọn, dùng hook hiện có |
 
@@ -42,13 +42,9 @@ Các màu nằm trong `src/styles.css`, với giá trị cho Sáng và Tối. Co
 
 Giới thiệu, đăng nhập và đăng ký cùng dùng bộ màu này. Không đặt lại màu nút/nền riêng ở mỗi page hoặc hardcode mã hex vào component. Chỉnh palette tại styles.css sẽ cập nhật cả các màn hình sử dụng component chung; không cần chép cặp màu light/dark vào từng file.
 
-## Khi nối backend
+## Kết nối backend
 
-Tạo `features/auth/api/register.api.ts` triển khai `RegisterHandler`, rồi truyền hàm đó vào page thay `previewRegistration` tại App. Page và các shared component không cần đổi theo cách gửi HTTP.
-
-Hợp đồng dự thảo hiện nằm tại `local/contracts/auth/`: đăng ký đi qua Gateway bằng `POST /api/identity/auth/register`, gồm fullName/email/password/confirmPassword. Trước tích hợp, thống nhất hợp đồng với backend; mở rộng `shared/api/client.ts` cho POST và CSRF theo hợp đồng. Helper hiện tại chỉ hỗ trợ GET. Không gọi trực tiếp cổng Identity, không rải HTTP trong component, không tự retry POST khi chưa có chính sách idempotency.
-
-Adapter thật phải kiểm tra response runtime và chỉ trả `{ kind: 'registered', emailDelivery: 'QUEUED' }` sau phản hồi 201 hợp lệ. QUEUED chỉ có nghĩa email đã được xếp hàng. Bổ sung lỗi theo field, email trùng, rate limit, CSRF và lỗi kết nối tại lớp API/hook khi tích hợp; không fallback sang mock nếu API thật thất bại. Thay đổi theme không reset form. Không lưu mật khẩu/token trong browser storage hay log.
+`registerAccount` gửi `fullName`, `email`, `password` và `confirmPassword` qua `POST /api/identity/auth/register`. Lỗi ở API được hiển thị tại form. Phản hồi yêu cầu xác minh dẫn tới trang xác minh email.
 
 ## Kiểm tra
 
@@ -58,5 +54,3 @@ npm --prefix frontend run lint
 npm --prefix frontend test
 npm --prefix frontend run build
 ```
-
-Đây là mẫu phân chia source và giao diện, chưa phải hoàn tất nghiệp vụ đăng ký/xác minh email.
