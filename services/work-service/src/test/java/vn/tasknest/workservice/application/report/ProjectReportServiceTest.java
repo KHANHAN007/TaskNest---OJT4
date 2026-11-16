@@ -63,6 +63,23 @@ class ProjectReportServiceTest {
             && !sql.contains("e.user_id=:user")), anyMap());
     }
 
+    @Test void sprintExportProvidesOneReadableSnapshotWithoutTaskRows() {
+        var row = new HashMap<String, Object>();
+        row.put("open_tasks", 4L);
+        row.put("created_tasks", 2L);
+        row.put("completed_tasks", 1L);
+        row.put("overdue_tasks", 1L);
+        row.put("blocked_tasks", 1L);
+        row.put("logged_seconds", 5400L);
+        when(db.queryForList(anyString(), anyMap())).thenReturn(List.of(row));
+        String csv = new String(service.export(actor, 7, SPRINT, day, day).content(), StandardCharsets.UTF_8);
+        assertTrue(csv.contains("Nhiệm vụ hoàn thành trong kỳ"));
+        assertTrue(csv.contains("\"Giờ làm trong kỳ\",\"1.5000\""));
+        assertTrue(csv.contains("\"Nhiệm vụ quá hạn hiện tại\",\"1\""));
+        verify(db).queryForList(argThat(sql -> sql.contains("completed_tasks")
+            && sql.contains("AND t.assignee_user_id=:user") && sql.contains("AND e.user_id=:user")), anyMap());
+    }
+
     @Test void clipsOvernightAndRunningTimeToVietnamDateAndOneSnapshot() {
         var overnight = new HashMap<String, Object>(Map.of("id", 1L, "task_id", 2L, "name", "Việc cũ", "user_id", USER,
             "source", "MANUAL", "started_at", Timestamp.from(Instant.parse("2026-11-03T16:00:00Z")),

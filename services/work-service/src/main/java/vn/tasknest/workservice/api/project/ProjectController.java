@@ -47,13 +47,8 @@ public class ProjectController {
             @AuthenticationPrincipal WorkActor actor,
             @Valid @ModelAttribute ProjectListQuery query) {
         PageResponse<ProjectResponse> result = queries.list(actor, query);
-        return ResponseEntity.ok(ApiDataResponse.<PageResponse<ProjectResponse>>builder()
-                .success(true)
-                .message("Lấy danh sách dự án thành công.")
-                .data(result)
-                .errors(null)
-                .httpStatus(HttpStatus.OK)
-                .build());
+        return ResponseEntity.ok(new ApiDataResponse<>(true,
+                "Lấy danh sách dự án thành công.", result, null, HttpStatus.OK));
     }
 
     @GetMapping("/index")
@@ -66,13 +61,8 @@ public class ProjectController {
             @AuthenticationPrincipal WorkActor actor,
             @PathVariable Long projectId) {
         ProjectResponse result = queries.getDetail(actor, projectId);
-        return ResponseEntity.ok(ApiDataResponse.<ProjectResponse>builder()
-                .success(true)
-                .message("Lấy thông tin dự án thành công.")
-                .data(result)
-                .errors(null)
-                .httpStatus(HttpStatus.OK)
-                .build());
+        return ResponseEntity.ok(new ApiDataResponse<>(true,
+                "Lấy thông tin dự án thành công.", result, null, HttpStatus.OK));
     }
 
     @PutMapping("/{projectId}")

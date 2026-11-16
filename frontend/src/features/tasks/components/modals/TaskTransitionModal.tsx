@@ -57,6 +57,10 @@ export function TaskTransitionModal({
     };
   }, [task.id, task.projectId, task.status, workspace.userId]);
   const required = needsTransitionNote(task.status, target);
+  const resultAttached =
+    resultType === 'FILE'
+      ? Boolean(resultFile && resultFile.size > 0)
+      : Boolean(resultUrl.trim());
   const submit = async () => {
     if (!workspace.userId || busy.current) return;
     if (target === 'REVIEW') {
@@ -185,6 +189,28 @@ export function TaskTransitionModal({
               className="rounded-xl border border-line bg-field p-3 text-ink"
             />
           </label>
+        )}
+        {target === 'REVIEW' && (
+          <section
+            className="rounded-xl border border-line bg-panel p-4"
+            aria-label="Checklist trước khi gửi duyệt"
+          >
+            <h3 className="text-sm font-semibold">Checklist trước khi gửi duyệt</h3>
+            <p className="mt-1 text-xs text-muted">
+              Kiểm tra tự động từ nội dung bạn đang nhập. Không phát sinh thêm thao tác xác nhận.
+            </p>
+            <ul className="mt-3 space-y-2 text-sm">
+              <li className={resultAttached ? 'text-success' : 'text-muted'}>
+                {resultAttached ? '✓' : '○'} Có tệp hoặc liên kết kết quả
+              </li>
+              <li className={note.trim() ? 'text-success' : 'text-muted'}>
+                {note.trim() ? '✓' : '○'} Có ghi chú để người duyệt đối chiếu
+              </li>
+              <li className="text-muted">
+                ○ Nếu dùng liên kết, hãy bảo đảm người duyệt có quyền truy cập.
+              </li>
+            </ul>
+          </section>
         )}
         {(target === 'REVIEW' || target === 'CANCELLED') && (
           <p className="text-sm text-muted">

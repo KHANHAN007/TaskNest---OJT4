@@ -23,6 +23,13 @@ describe('project report download', () => {
     expect(authenticatedAccessToken).not.toHaveBeenCalled();
     expect(requestBlob).not.toHaveBeenCalled();
   });
+  it('keeps the sprint report request and filename stable', async () => {
+    const blob = new Blob(['report'], { type: 'text/csv;charset=UTF-8' });
+    vi.mocked(requestBlob).mockResolvedValue(blob);
+    const result = await exportProjectReport('7', 'SPRINT', '2026-11-01', '2026-11-04');
+    expect(requestBlob).toHaveBeenCalledWith('/api/work/projects/7/reports/export?type=SPRINT&from=2026-11-01&to=2026-11-04', 'session-token');
+    expect(result.filename).toBe('tasknest-project-7-sprint-2026-11-01-2026-11-04.csv');
+  });
   it('does not download JSON or HTML as a successful CSV', async () => {
     vi.mocked(requestBlob).mockResolvedValue(new Blob(['error page'], { type: 'text/html' }));
     await expect(exportProjectReport('7', 'TASKS', '2026-11-01', '2026-11-04')).rejects.toThrow('CSV');

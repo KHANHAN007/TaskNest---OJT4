@@ -62,6 +62,7 @@ export function ProjectReportExport({ project }: { project: string }) {
           <select value={type} disabled={pending} onChange={event => { setType(event.target.value as ProjectReportType); setError(''); }}>
             <option value="TASKS">Tiến độ nhiệm vụ theo deadline</option>
             <option value="TIME">Nhật ký giờ làm</option>
+            <option value="SPRINT">Tổng hợp sprint</option>
           </select>
         </label>
         <div className="field-row">
@@ -70,10 +71,13 @@ export function ProjectReportExport({ project }: { project: string }) {
         </div>
         <p className="text-xs leading-6 text-muted">{type === 'TASKS'
           ? 'Gồm nhiệm vụ có deadline trong khoảng ngày, trạng thái hiện tại, giờ ước tính toàn nhiệm vụ và giờ đã ghi trong kỳ.'
-          : 'Gồm các phiên có thời gian nằm trong khoảng ngày. Phiên qua ngày chỉ tính phần trong kỳ; timer đang chạy được tính đến lúc xuất.'}</p>
+          : type === 'TIME'
+            ? 'Gồm các phiên có thời gian nằm trong khoảng ngày. Phiên qua ngày chỉ tính phần trong kỳ; timer đang chạy được tính đến lúc xuất.'
+            : 'Gồm một bảng tóm tắt các chỉ số của sprint: việc mở, tạo mới, hoàn thành, quá hạn, bị chặn và tổng giờ làm trong kỳ.'}</p>
         <p className="text-xs leading-6 text-muted">{manager
           ? 'Phạm vi: nhiệm vụ và giờ làm của các thành viên trong dự án.'
-          : type === 'TASKS' ? 'Phạm vi: nhiệm vụ đang giao cho bạn và chỉ giờ làm của bạn.'
+          : type === 'TASKS' || type === 'SPRINT'
+            ? 'Phạm vi: các nhiệm vụ đang giao cho bạn và chỉ giờ làm của bạn.'
             : 'Phạm vi: chỉ giờ làm của bạn, kể cả nhiệm vụ đã được giao lại cho người khác.'}
           {' '}Ngày và giờ theo múi giờ Việt Nam. Tối đa 366 ngày và 10.000 dòng mỗi lần xuất.</p>
         <p id="report-period-error" className="text-sm text-danger" role={invalid ? 'alert' : undefined}>{invalid}</p>

@@ -1,4 +1,5 @@
 import { ProjectAnalytics } from './ProjectAnalytics';
+import { ProjectHealthPanel } from './ProjectHealthPanel';
 import { summarizeTasks, type Task, type TaskStatus } from '../../../tasks';
 
 export interface ProjectOverviewViewProps {
@@ -21,7 +22,9 @@ export function ProjectOverviewView({
 }: ProjectOverviewViewProps) {
   const { completed, progress, estimated, logged } = summarizeTasks(tasks);
   const eligible = tasks.filter((task) => task.status !== 'CANCELLED').length;
-  const openTasks=tasks.filter(task=>!['DONE','CANCELLED'].includes(task.status));
+  const openTasks = tasks.filter(
+    (task) => !['DONE', 'CANCELLED'].includes(task.status),
+  );
   const members = [
     ...new Map(openTasks.map((task) => [task.assignee.id, task.assignee])).values(),
   ];
@@ -120,7 +123,9 @@ export function ProjectOverviewView({
                     <div className="h-2 overflow-hidden rounded-full bg-panel">
                       <div
                         className="h-full rounded-full bg-accent"
-                        style={{ width: `${(count / Math.max(1,openTasks.length)) * 100}%` }}
+                        style={{
+                          width: `${(count / Math.max(1, openTasks.length)) * 100}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -134,6 +139,7 @@ export function ProjectOverviewView({
           </div>
         </section>
       </div>
+      <ProjectHealthPanel tasks={tasks} />
       <section className="flex flex-wrap items-center justify-between gap-6 rounded-2xl border border-line bg-surface p-6 shadow-sm">
         <div>
           <h2 className="font-semibold">Thời gian thực hiện</h2>

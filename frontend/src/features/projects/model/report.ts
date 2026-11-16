@@ -1,4 +1,4 @@
-export type ProjectReportType = 'TASKS' | 'TIME';
+export type ProjectReportType = 'TASKS' | 'TIME' | 'SPRINT';
 
 export function reportPeriodError(from: string, to: string): string | undefined {
   const parse = (value: string) => {
