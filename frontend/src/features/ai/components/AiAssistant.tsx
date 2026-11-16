@@ -77,7 +77,7 @@ function Assistant({ userId }: { userId: string }) {
         </div>
       ) : <div className="space-y-4">
         <Button kind="secondary" size="sm" onClick={() => setPreview('tasks')}>Công việc cần làm</Button>
-        <p className="rounded-xl bg-panel p-3 text-xs leading-relaxed text-muted">Mỗi câu hỏi được xử lý độc lập. Khi chọn nhiệm vụ, thông tin trạng thái, deadline, ước tính và giờ được phép xem sẽ được gửi đến Groq. Không gửi bình luận hoặc tài liệu.</p>
+        <p className="rounded-xl bg-panel p-3 text-xs leading-relaxed text-muted">Mỗi câu hỏi được xử lý độc lập. Khi chọn nhiệm vụ, thông tin trạng thái, deadline, ước tính và giờ được phép xem sẽ được gửi đến dịch vụ AI đang cấu hình. Không gửi bình luận hoặc tài liệu.</p>
         <div role="log" aria-live="polite" aria-label="Trao đổi với AI" className="max-h-[40dvh] space-y-4 overflow-y-auto">
           {exchanges.length === 0 && <div className="py-4 text-center text-sm text-muted">Chọn nhiệm vụ để phân tích hoặc đặt câu hỏi về cách tổ chức công việc.</div>}
           {exchanges.map((item, index) => <div key={index} className="space-y-2">
@@ -107,7 +107,7 @@ function Assistant({ userId }: { userId: string }) {
             <Button kind="ghost" disabled={busy || !exchanges.length} onClick={() => setExchanges([])}>Xóa cuộc trò chuyện</Button>
             <Button type="submit" loading={busy} disabled={!message.trim()}>Gửi câu hỏi</Button>
           </div>
-          <p className="text-xs text-muted">Tối đa 20 lượt/ngày/người; hạn mức chung của nhóm 100 lượt/ngày. Gợi ý AI cần được kiểm tra lại.</p>
+          <p className="text-xs text-muted">Hạn mức sử dụng được cấu hình theo tài khoản và nhóm. Khi provider chính bị giới hạn, hệ thống có thể tự dùng provider dự phòng. Gợi ý AI cần được kiểm tra lại.</p>
         </form>
       </div>}
     </Modal>

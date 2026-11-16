@@ -19,7 +19,7 @@ import vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient;
 public class ProjectReportService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int MAX_ROWS = 10000;
-    public enum ReportType { TASKS, TIME }
+    public enum ReportType { TASKS, TIME, SPRINT }
     public record Export(String filename, byte[] content) {}
 
     private final NamedParameterJdbcTemplate db;
@@ -56,10 +56,13 @@ public class ProjectReportService {
         params.put("to", to);
         params.put("start", Timestamp.from(start));
         params.put("end", Timestamp.from(end));
+        params.put("today", LocalDate.now(clock.withZone(BUSINESS_ZONE)));
         params.put("limit", MAX_ROWS + 1);
 
-        List<Map<String, Object>> rows = type == ReportType.TASKS
-            ? tasks(params, manager) : times(params, manager);
+        if (type == ReportType.SPRINT) {
+            return sprint(projectId, access.project().getName(), actor, manager, from, to, now, params);
+        }
+        List<Map<String, Object>> rows = type == ReportType.TASKS ? tasks(params, manager) : times(params, manager);
         if (rows.size() > MAX_ROWS) {
             throw new WorkException(HttpStatus.UNPROCESSABLE_ENTITY, "REPORT_TOO_LARGE",
                 "Báo cáo vượt 10.000 dòng. Hãy chọn khoảng ngày ngắn hơn.");
@@ -100,6 +103,43 @@ public class ProjectReportService {
         }
         return new Export("tasknest-project-" + projectId + "-" + type.name().toLowerCase(Locale.ROOT)
             + "-" + from + "-" + to + ".csv", csv.bytes());
+    }
+
+    private Export sprint(long projectId, String projectName, WorkActor actor, boolean manager,
+            LocalDate from, LocalDate to, Instant now, Map<String, Object> params) {
+        String taskScope = manager ? "" : " AND t.assignee_user_id=:user";
+        String timeScope = manager ? "" : " AND e.user_id=:user";
+        String sql = """
+            SELECT
+              SUM(CASE WHEN t.status NOT IN ('DONE','CANCELLED') THEN 1 ELSE 0 END) open_tasks,
+              SUM(CASE WHEN t.created_at>=:start AND t.created_at<:end THEN 1 ELSE 0 END) created_tasks,
+              SUM(CASE WHEN t.status='DONE' AND t.completed_at>=:start AND t.completed_at<:end THEN 1 ELSE 0 END) completed_tasks,
+              SUM(CASE WHEN t.status NOT IN ('DONE','CANCELLED') AND t.deadline_on<:today THEN 1 ELSE 0 END) overdue_tasks,
+              SUM(CASE WHEN t.status NOT IN ('DONE','CANCELLED') AND t.is_blocked=1 THEN 1 ELSE 0 END) blocked_tasks,
+              COALESCE((SELECT SUM(GREATEST(0,TIMESTAMPDIFF(MICROSECOND,
+                    GREATEST(e.started_at,:start),LEAST(COALESCE(e.ended_at,:end),:end))))/1000000.0
+                FROM time_entries e WHERE e.project_id=:project AND e.started_at<:end
+                  AND COALESCE(e.ended_at,:end)>:start
+            """ + timeScope + """
+              ),0) logged_seconds
+            FROM tasks t WHERE t.project_id=:project
+            """ + taskScope;
+        var row = db.queryForList(sql, params).getFirst();
+        var csv = new CsvDocument();
+        csv.row("ID dự án", "Dự án", "Từ ngày", "Đến ngày", "Chỉ số", "Giá trị", "Xuất lúc (giờ Việt Nam)");
+        String generatedAt = display(now);
+        sprintRow(csv, projectId, projectName, from, to, "Nhiệm vụ đang mở", row.get("open_tasks"), generatedAt);
+        sprintRow(csv, projectId, projectName, from, to, "Nhiệm vụ tạo trong kỳ", row.get("created_tasks"), generatedAt);
+        sprintRow(csv, projectId, projectName, from, to, "Nhiệm vụ hoàn thành trong kỳ", row.get("completed_tasks"), generatedAt);
+        sprintRow(csv, projectId, projectName, from, to, "Nhiệm vụ quá hạn hiện tại", row.get("overdue_tasks"), generatedAt);
+        sprintRow(csv, projectId, projectName, from, to, "Nhiệm vụ bị chặn hiện tại", row.get("blocked_tasks"), generatedAt);
+        sprintRow(csv, projectId, projectName, from, to, "Giờ làm trong kỳ", hours(row.get("logged_seconds")), generatedAt);
+        return new Export("tasknest-project-" + projectId + "-sprint-" + from + "-" + to + ".csv", csv.bytes());
+    }
+
+    private static void sprintRow(CsvDocument csv, long projectId, String projectName,
+            LocalDate from, LocalDate to, String metric, Object value, String generatedAt) {
+        csv.row(projectId, projectName, from, to, metric, value == null ? 0 : value, generatedAt);
     }
 
     private List<Map<String, Object>> tasks(Map<String, Object> params, boolean manager) {

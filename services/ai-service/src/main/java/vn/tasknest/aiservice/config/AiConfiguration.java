@@ -20,8 +20,14 @@ public class AiConfiguration {
         return builder.clone().baseUrl("http://work-service").build();
     }
     @Bean RestClient aiProviderClient(AiProperties properties) {
-        // The configured provider is an allowlist, never a user-controlled URL.
-        String origin = switch (properties.provider()) {
+        return providerClient(properties.provider());
+    }
+    @Bean RestClient aiFallbackProviderClient(AiProperties properties) {
+        return providerClient(properties.fallbackProvider());
+    }
+    private static RestClient providerClient(String provider) {
+        // Providers are an allowlist, never a user-controlled URL.
+        String origin = switch (provider) {
             case "groq" -> "https://api.groq.com/openai/v1";
             case "openrouter" -> "https://openrouter.ai/api/v1";
             default -> throw new IllegalStateException("Unsupported AI provider");
