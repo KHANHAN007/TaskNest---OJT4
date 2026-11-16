@@ -9,6 +9,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.*;
@@ -24,6 +25,7 @@ public class GroqProvider implements AiProvider {
     private final AiProperties properties;
     private final Clock clock;
     private final AtomicLong primaryBlockedUntil = new AtomicLong();
+    @Autowired
     public GroqProvider(@Qualifier("aiProviderClient") RestClient client,
             @Qualifier("aiFallbackProviderClient") RestClient fallbackClient,
             AiProperties properties, Clock clock) {
