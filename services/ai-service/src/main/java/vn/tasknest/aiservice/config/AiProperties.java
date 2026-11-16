@@ -3,6 +3,7 @@ package vn.tasknest.aiservice.config;
 
 
 import jakarta.validation.constraints.*;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -20,6 +21,9 @@ public record AiProperties(boolean enabled, String apiKey,
         @Min(1) @Max(8000) int tokensPerMinute,
         @Min(1) @Max(200000) int tokensPerDay,
         @Min(256) @Max(1500) int maxCompletionTokens) {
+    @ConstructorBinding
+    public AiProperties {}
+
     public AiProperties(boolean enabled, String apiKey, String provider, String model,
             int userDailyLimit, int globalDailyLimit, int requestsPerMinute,
             int tokensPerMinute, int tokensPerDay, int maxCompletionTokens) {
