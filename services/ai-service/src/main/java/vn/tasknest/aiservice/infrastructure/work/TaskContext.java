@@ -27,15 +27,16 @@ public class TaskContext {
         return result.data();
     }
     public Snapshot read(String token, long taskId) {
-        var task = load(token).tasks().stream().filter(t -> t.id() == taskId).findFirst()
+        var data = load(token);
+        var task = data.tasks().stream().filter(t -> t.id() == taskId).findFirst()
             .orElseThrow(() -> new AiException(HttpStatus.NOT_FOUND, "AI_TASK_NOT_FOUND", "Nhiệm vụ không tồn tại hoặc bạn không còn quyền xem."));
-        return snapshot(task);
+        return snapshot(data, task);
     }
     public Snapshot readForViewer(String token, long taskId, String userId) {
         var data = load(token);
         var task = data.tasks().stream().filter(t -> t.id() == taskId).findFirst()
             .orElseThrow(() -> new AiException(HttpStatus.NOT_FOUND, "AI_TASK_NOT_FOUND", "Nhiệm vụ không tồn tại hoặc bạn không còn quyền xem."));
-        var snapshot = snapshot(task);
+        var snapshot = snapshot(data, task);
         snapshot.fields().put("viewerIsAssignee", userId.equals(task.assigneeId()));
         String role = data.members() == null ? "Member" : data.members().stream()
             .filter(m -> userId.equals(m.id()) && Objects.equals(task.projectId(), m.projectId()))
@@ -43,7 +44,8 @@ public class TaskContext {
         snapshot.fields().put("viewerProjectRole", role);
         return snapshot;
     }
-    private Snapshot snapshot(Task task) {
+    private Snapshot snapshot(Task task) { return snapshot(null, task); }
+    private Snapshot snapshot(Data data, Task task) {
         // Explicit allowlist: never forward descriptions, comments, files, invitations or hidden hours.
         var fields = new LinkedHashMap<String,Object>();
         fields.put("currentDateVietnam", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString());
@@ -57,7 +59,29 @@ public class TaskContext {
             fields.put("systemNextStep", task.decision().nextStep());
         }
         fields.put("visibleSpentHours", task.spentSeconds() == null ? "không có quyền xem" : task.spentSeconds() / 3600.0);
+        if (data != null) {
+            var projectTasks = data.tasks().stream()
+                .filter(candidate -> Objects.equals(task.projectId(), candidate.projectId()))
+                .sorted(Comparator.comparing(Task::deadlineOn, Comparator.nullsLast(String::compareTo))
+                    .thenComparingLong(Task::id))
+                .limit(40)
+                .map(candidate -> taskSummary(candidate))
+                .toList();
+            fields.put("projectTaskSummary", projectTasks);
+            fields.put("projectContextRule", "Danh sách là các nhiệm vụ cùng dự án có quyền xem. Không suy luận quan hệ phụ thuộc chỉ từ tên; chỉ khẳng định phụ thuộc khi hệ thống đã khai báo rõ.");
+        }
         return new Snapshot(fields, new Source("TSK-" + task.id(), "/tasks/" + task.id(), task.deadlineOn(), task.estimatedSeconds() / 3600.0, task.spentSeconds() == null ? null : task.spentSeconds() / 3600.0));
+    }
+    private static String safeTitle(String title) { return title == null ? "" : title.substring(0, Math.min(120, title.length())); }
+    private static Map<String, Object> taskSummary(Task task) {
+        var result = new LinkedHashMap<String, Object>();
+        result.put("id", task.id());
+        result.put("title", safeTitle(task.title()));
+        result.put("status", task.status() == null ? "" : task.status());
+        result.put("priority", task.priority() == null ? "" : task.priority());
+        result.put("deadlineOn", task.deadlineOn() == null ? "" : task.deadlineOn());
+        result.put("assigneeId", task.assigneeId() == null ? "" : task.assigneeId());
+        return result;
     }
     public DashboardSnapshot dashboard(String token, String userId) {
         var data = load(token);

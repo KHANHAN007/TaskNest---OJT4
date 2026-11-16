@@ -22,7 +22,7 @@ class TaskContextTest {
         server.expect(requestTo("http://work-service/api/work/projects/workspace"))
             .andExpect(header("Authorization", "Bearer caller"))
             .andRespond(withSuccess("""
-                {"data":{"tasks":[{"id":1,"title":"Selected","status":"IN_PROGRESS","priority":"HIGH","startsOn":"2026-11-01","deadlineOn":"2026-11-03","estimatedSeconds":3600,"blocked":false,"spentSeconds":null,"description":"private omitted"},{"id":2,"title":"Other private task","estimatedSeconds":0,"blocked":false}],"invitations":["secret invitation"]}}
+                {"data":{"tasks":[{"id":1,"projectId":1,"title":"Selected","status":"IN_PROGRESS","priority":"HIGH","startsOn":"2026-11-01","deadlineOn":"2026-11-03","estimatedSeconds":3600,"blocked":false,"spentSeconds":null,"description":"private omitted"},{"id":2,"projectId":2,"title":"Other private task","estimatedSeconds":0,"blocked":false}],"invitations":["secret invitation"]}}
                 """,MediaType.APPLICATION_JSON));
         var result = context.read("caller",1);
         assertThat(result.fields().toString()).doesNotContain("Other private", "private omitted", "secret invitation");
@@ -35,6 +35,17 @@ class TaskContextTest {
     @Test void inaccessibleTaskIsNeverInvented() {
         server.expect(anything()).andRespond(withSuccess("{\"data\":{\"tasks\":[]}}",MediaType.APPLICATION_JSON));
         assertThatThrownBy(() -> context.read("caller",999)).isInstanceOf(AiException.class).hasMessageContaining("quyền xem");
+    }
+    @Test void includesSafeProjectTaskSummaryForTaskAnalysis() {
+        server.expect(anything()).andRespond(withSuccess("""
+            {"data":{"tasks":[
+            {"id":18,"projectId":1,"assigneeId":"other","title":"Hoàn tất API","status":"IN_PROGRESS","priority":"HIGH","deadlineOn":"2026-11-17","estimatedSeconds":3600,"blocked":false},
+            {"id":19,"projectId":1,"assigneeId":"me","title":"Tích hợp giao diện","status":"TODO","priority":"MEDIUM","deadlineOn":"2026-11-18","estimatedSeconds":3600,"blocked":false}]}}
+            """, MediaType.APPLICATION_JSON));
+        var result = context.read("caller", 19);
+        assertThat(result.fields().get("projectTaskSummary").toString())
+            .contains("Hoàn tất API", "Tích hợp giao diện")
+            .doesNotContain("description");
     }
     @Test void failsClosedWhenMembershipRevoked() {
         server.expect(anything()).andRespond(withStatus(HttpStatus.FORBIDDEN));
