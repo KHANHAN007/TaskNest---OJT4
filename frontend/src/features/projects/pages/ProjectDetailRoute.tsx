@@ -51,7 +51,7 @@ export function ProjectDetailRoute({
     };
   }, [userId, projectId, key, attempt]);
   if (!/^[1-9][0-9]*$/.test(projectId) || (state.key === key && state.notFound))
-    return <RouteNoticePage notFound />;
+    return <RouteNoticePage />;
   if (state.key !== key || !state.project)
     return (
       <section

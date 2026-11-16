@@ -1,6 +1,5 @@
 import { ProjectAnalytics } from './ProjectAnalytics';
 import { ProjectHealthPanel } from './ProjectHealthPanel';
-import { ProjectBurndownChart } from './ProjectBurndownChart';
 import { summarizeTasks, type Task, type TaskStatus } from '../../../tasks';
 
 export interface ProjectOverviewViewProps {
@@ -73,7 +72,7 @@ export function ProjectOverviewView({
               aria-label={`Hoàn thành ${eligible ? `${progress}%` : 'Chưa có nhiệm vụ'}`}
               className="relative flex size-40 shrink-0 items-center justify-center rounded-full"
               style={{
-                background: `conic-gradient(var(--success) ${eligible ? `${progress}%` : 'Chưa có nhiệm vụ'}, var(--panel) 0)`,
+                background: eligible ? `conic-gradient(var(--success) ${progress}%, var(--panel) 0)` : 'var(--panel)',
               }}
             >
               <div className="flex size-32 flex-col items-center justify-center rounded-full bg-surface">
@@ -164,7 +163,6 @@ export function ProjectOverviewView({
           </div>
         </div>
       </section>
-      <ProjectBurndownChart tasks={tasks} />
       <ProjectAnalytics project={projectId} />
     </div>
   );

@@ -9,6 +9,7 @@ export interface CreateTaskModalProps {
   open: boolean;
   projectId: string;
   role: 'Owner' | 'Manager' | 'Member';
+  initialDeadline?: string;
   onClose: () => void;
   onCreated: () => void;
 }
@@ -16,6 +17,7 @@ export function CreateTaskModal({
   open,
   projectId,
   role,
+  initialDeadline,
   onClose,
   onCreated,
 }: CreateTaskModalProps) {
@@ -71,6 +73,7 @@ export function CreateTaskModal({
         <TaskForm
           key={projectId}
           projectRange={project}
+          initialValues={{ deadline: initialDeadline }}
           members={members}
           role={role}
           onSubmit={(input) => {

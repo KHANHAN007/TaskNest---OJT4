@@ -6,7 +6,7 @@ import { useRegisterForm } from '../hooks/useRegisterForm';
 import type { RegisterHandler } from '../model/register.types';
 
 export function RegisterForm({ register, onRegistered }: { register: RegisterHandler; onRegistered: (email: string) => void }) {
-  const { values, errors, pending, outcome, submitError, updateField, submit } = useRegisterForm(register, onRegistered);
+  const { values, errors, pending, submitError, updateField, submit } = useRegisterForm(register, onRegistered);
   const formRef = useRef<HTMLFormElement>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -25,12 +25,6 @@ export function RegisterForm({ register, onRegistered }: { register: RegisterHan
         <PasswordField label="Xác nhận mật khẩu" name="confirmPassword" autoComplete="new-password" placeholder="Nhập lại mật khẩu" required value={values.confirmPassword} error={errors.confirmPassword} onChange={(event) => updateField('confirmPassword', event.target.value)} />
       </fieldset>
       {submitError && <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm leading-6 text-danger">{submitError}</p>}
-      <div role="status" aria-live="polite" aria-atomic="true">
-        {outcome && <p className="rounded-xl bg-tint px-4 py-3 text-sm leading-6 text-accent">
-          {outcome.kind === 'preview' ? 'Thông tin hợp lệ. Đây là bản mẫu giao diện; chưa tạo tài khoản và chưa gửi email.'
-            : 'Tài khoản đã được tạo. Email xác minh đang chờ gửi. Vui lòng kiểm tra hộp thư trước khi đăng nhập.'}
-        </p>}
-      </div>
       <Button type="submit" loading={pending} className="w-full">{pending ? 'Đang xử lý…' : 'Tạo tài khoản'}<span aria-hidden="true">→</span></Button>
     </form>
   );

@@ -276,7 +276,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
           task={tasks.find((task) => task.id === pathname.split('/')[2])!}
         />
       ) : (
-        <RouteNoticePage notFound />
+        <RouteNoticePage />
       )
     ) : projectMatch ? (
       <ProjectDetailRoute
@@ -306,10 +306,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
         onCreateTask={() => navigateTo('/tasks/new')}
       />
     ) : (
-      <RouteNoticePage
-        title={route.kind === 'placeholder' ? route.title : undefined}
-        notFound={route.kind === 'not-found'}
-      />
+      <RouteNoticePage />
     );
 
   return (

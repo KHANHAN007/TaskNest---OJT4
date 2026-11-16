@@ -22,7 +22,7 @@ export interface TaskBoardProps {
   role: 'Owner' | 'Manager' | 'Member';
   archived: boolean;
   initialStatus?: TaskStatus | 'ALL';
-  onOpenCreateModal?: () => void;
+  onOpenCreateModal?: (deadline?: string) => void;
 }
 export function TaskBoard({
   tasks,
@@ -102,7 +102,7 @@ export function TaskBoard({
   };
   return (
     <section className="space-y-4" aria-label="Bảng nhiệm vụ">
-      <div className="tasks-toolbar !mt-0"><div><h2>Nhiệm vụ</h2><p>{tasks.length} nhiệm vụ trong dự án</p></div>{onOpenCreateModal && !archived && <Button icon="plus" size="sm" onClick={onOpenCreateModal}>Tạo nhiệm vụ</Button>}</div>
+      <div className="tasks-toolbar !mt-0"><div><h2>Nhiệm vụ</h2><p>{tasks.length} nhiệm vụ trong dự án</p></div>{onOpenCreateModal && !archived && <Button icon="plus" size="sm" onClick={() => onOpenCreateModal()}>Tạo nhiệm vụ</Button>}</div>
       <TaskFilters filters={filters} assignees={assignees} onChange={changeFilter} view={view}
         onReset={() => { setFilters({search:'',assignee:'ALL',status:'ALL',priority:'ALL',todayOnly:false,fromDate:'',toDate:'',alert:'ALL',sort:'DEADLINE'}); setMessage(''); }}
         onView={mode => { if (mode !== 'list' && filters.status === 'CANCELLED') { setMessage(`Nhiệm vụ đã hủy chỉ hiển thị trong Danh sách. Xóa bộ lọc Đã hủy để mở ${mode === 'kanban' ? 'Kanban' : 'Lịch'}.`); return; } setView(mode); setMessage(''); }} />
@@ -206,7 +206,11 @@ export function TaskBoard({
                         Chưa có nhiệm vụ trong cột này
                       </p>
                     )}
-                    {!archived && onOpenCreateModal && <button type="button" className="add-task" onClick={onOpenCreateModal} title="Tạo nhiệm vụ mới với trạng thái Chưa bắt đầu"><Icon name="plus" size={16} />Thêm nhiệm vụ</button>}
+                    {!archived && onOpenCreateModal && column.status === 'TODO' && (
+                      <button type="button" className="add-task" onClick={() => onOpenCreateModal()}>
+                        <Icon name="plus" size={16} />Thêm nhiệm vụ
+                      </button>
+                    )}
                   </div>
                 </section>
               );
