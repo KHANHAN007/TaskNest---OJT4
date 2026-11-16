@@ -26,7 +26,6 @@ function Assistant({ userId }: { userId: string }) {
   const [preview, setPreview] = useState<Exchange | 'tasks' | null>(null);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
-  const [taskId, setTaskId] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -36,8 +35,11 @@ function Assistant({ userId }: { userId: string }) {
     if (inFlight.current || !message.trim()) return;
     inFlight.current = true; setBusy(true); setError('');
     const question = message.trim();
+    const path = window.location.pathname;
+    const projectId = path.match(/^\/projects\/(\d+)\/?$/)?.[1];
+    const taskId = path.match(/^\/tasks\/(\d+)\/?$/)?.[1];
     try {
-      const answer = await askAi(userId, question, taskId ? Number(taskId) : undefined);
+      const answer = await askAi(userId, question, taskId ? Number(taskId) : undefined, projectId ? Number(projectId) : undefined);
       setExchanges(current => [...current.slice(-9), { question, answer, taskLabel: tasks.find(t => t.id === taskId)?.title }]);
       setMessage('');
     } catch (cause) {
@@ -77,9 +79,9 @@ function Assistant({ userId }: { userId: string }) {
         </div>
       ) : <div className="space-y-4">
         <Button kind="secondary" size="sm" onClick={() => setPreview('tasks')}>Công việc cần làm</Button>
-        <p className="rounded-xl bg-panel p-3 text-xs leading-relaxed text-muted">Mỗi câu hỏi được xử lý độc lập. Khi chọn nhiệm vụ, thông tin trạng thái, deadline, ước tính và giờ được phép xem sẽ được gửi đến dịch vụ AI đang cấu hình. Không gửi bình luận hoặc tài liệu.</p>
+        <p className="rounded-xl bg-panel p-3 text-xs leading-relaxed text-muted">Trợ lý tự lấy ngữ cảnh từ trang bạn đang mở và các nhiệm vụ bạn có quyền xem. Khi cần, thông tin nhiệm vụ liên quan được gửi tới mô hình AI.</p>
         <div role="log" aria-live="polite" aria-label="Trao đổi với AI" className="max-h-[40dvh] space-y-4 overflow-y-auto">
-          {exchanges.length === 0 && <div className="py-4 text-center text-sm text-muted">Chọn nhiệm vụ để phân tích hoặc đặt câu hỏi về cách tổ chức công việc.</div>}
+          {exchanges.length === 0 && <div className="py-4 text-center text-sm text-muted">Ví dụ: “Tôi còn việc nào chưa xong?” hoặc “TSK-87 đang chờ việc gì?”</div>}
           {exchanges.map((item, index) => <div key={index} className="space-y-2">
             <div className="ml-8 rounded-xl bg-accent-soft p-3 text-sm whitespace-pre-wrap">{item.question}{item.taskLabel && <p className="mt-2 text-xs text-muted">Nhiệm vụ: {item.taskLabel}</p>}</div>
             <div className="mr-4 rounded-xl border border-line bg-surface p-3">
@@ -87,20 +89,14 @@ function Assistant({ userId }: { userId: string }) {
                 <AiAnswerMarkdown text={item.answer.text} />
               </Suspense>
               <Button kind="ghost" size="sm" className="mt-2" onClick={() => setPreview(item)}>Xem trước</Button>
-              {item.answer.sources.length > 0 && <div className="mt-3 flex gap-2 text-xs text-accent">Nguồn: {item.answer.sources.map(source => <div key={source.href} className="rounded-lg bg-panel p-2 text-muted"><a href={source.href} className="text-accent underline">{source.label}</a><p className="mt-1">Dữ liệu hệ thống: deadline {source.deadline} · ước tính {source.estimatedHours.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giờ{source.visibleSpentHours !== null && ` · đã ghi ${source.visibleSpentHours.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giờ`}</p></div>)}</div>}
+              {item.answer.sources.length > 0 && <div className="mt-3 flex flex-wrap gap-2 text-xs text-accent">Nguồn: {item.answer.sources.map(source => <a key={source.href} href={source.href} className="rounded-lg bg-panel px-2 py-1 text-accent underline">{source.label}</a>)}</div>}
             </div>
           </div>)}
           {busy && <p role="status" className="text-sm text-muted">AI đang phân tích…</p>}
         </div>
         <form onSubmit={event => void submit(event)} className="space-y-3 border-t border-line pt-4">
-          <label className="block text-sm font-semibold">Phạm vi dữ liệu
-            <select value={taskId} onChange={event => setTaskId(event.target.value)} disabled={busy} className="mt-2 w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink">
-              <option value="">Phân tích không gian làm việc · dùng tóm tắt các nhiệm vụ bạn được quyền xem</option>
-              {tasks.map(task => <option key={task.id} value={task.id}>TSK-{task.id} · {task.title}</option>)}
-            </select>
-          </label>
           <label className="block text-sm font-semibold">Câu hỏi
-            <textarea value={message} onChange={event => setMessage(event.target.value)} maxLength={1000} rows={3} disabled={busy} placeholder="Ví dụ: Nhiệm vụ này có rủi ro gì và nên làm gì tiếp?" className="mt-2 w-full resize-y rounded-xl border border-line bg-surface p-3 text-sm text-ink" />
+            <textarea value={message} onChange={event => setMessage(event.target.value)} maxLength={1000} rows={3} disabled={busy} placeholder="Ví dụ: Tôi còn việc nào chưa xong?" className="mt-2 w-full resize-y rounded-xl border border-line bg-surface p-3 text-sm text-ink" />
           </label>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <div className="flex items-center justify-between gap-3">
