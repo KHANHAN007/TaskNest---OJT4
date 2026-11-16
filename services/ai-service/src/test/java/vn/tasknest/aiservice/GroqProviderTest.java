@@ -17,7 +17,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class GroqProviderTest {
     MockRestServiceServer server;
     GroqProvider provider;
-    static AiProperties properties() { return new AiProperties(true, "test-secret", "openai/gpt-oss-120b", 20, 100, 2, 8000, 200000, 1500); }
+    static AiProperties properties() { return new AiProperties(true, "test-secret", "groq", "openai/gpt-oss-120b", 20, 100, 2, 8000, 200000, 1500); }
     @BeforeEach void setup() {
         var builder = RestClient.builder().baseUrl("https://api.groq.com/openai/v1");
         server = MockRestServiceServer.bindTo(builder).build();
@@ -43,6 +43,21 @@ class GroqProviderTest {
         });
         assertThatThrownBy(() -> provider.complete("b")).isInstanceOf(AiException.class);
         server.verify();
+    }
+    @Test void usesStandardOpenAiPayloadForOpenRouter() {
+        var openRouter = new AiProperties(true, "test-secret", "openrouter", "openrouter/free", 20, 45, 2, 8000, 200000, 1500);
+        var builder = RestClient.builder().baseUrl("https://openrouter.ai/api/v1");
+        var openRouterServer = MockRestServiceServer.bindTo(builder).build();
+        var openRouterProvider = new GroqProvider(builder.build(), openRouter, Clock.systemUTC());
+        openRouterServer.expect(requestTo("https://openrouter.ai/api/v1/chat/completions"))
+            .andExpect(header("Authorization", "Bearer test-secret"))
+            .andExpect(header("X-Title", "TaskNest"))
+            .andExpect(jsonPath("$.model").value("openrouter/free"))
+            .andExpect(jsonPath("$.max_tokens").value(1500))
+            .andExpect(jsonPath("$.max_completion_tokens").doesNotExist())
+            .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"Ưu tiên việc quá hạn.\"}}]}", MediaType.APPLICATION_JSON));
+        assertThat(openRouterProvider.complete("Việc nào trước?").text()).isEqualTo("Ưu tiên việc quá hạn.");
+        openRouterServer.verify();
     }
     @Test void hidesProviderAuthenticationErrors() {
         server.expect(anything()).andRespond(withStatus(HttpStatus.UNAUTHORIZED).body("test-secret private prompt"));

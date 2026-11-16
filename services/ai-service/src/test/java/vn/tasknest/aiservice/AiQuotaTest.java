@@ -26,7 +26,7 @@ class AiQuotaTest {
         jdbc.execute("CREATE TABLE ai_usage_buckets (bucket_key VARCHAR(120) PRIMARY KEY, request_count INT DEFAULT 0 NOT NULL, reserved_tokens INT DEFAULT 0 NOT NULL, expires_at TIMESTAMP NOT NULL)");
     }
     AiQuota quota(int userLimit, int globalLimit, int rpm, int tpm) {
-        return new AiQuota(jdbc, tx, clock, new AiProperties(true, "key", "openai/gpt-oss-120b", userLimit, globalLimit, rpm, tpm, 200000, 1500));
+        return new AiQuota(jdbc, tx, clock, new AiProperties(true, "key", "groq", "openai/gpt-oss-120b", userLimit, globalLimit, rpm, tpm, 200000, 1500));
     }
     @Test void rollsBackAllBucketsWhenUserQuotaExceeded() {
         var quota = quota(1, 100, 10, 8000);

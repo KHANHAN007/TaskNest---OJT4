@@ -23,7 +23,7 @@ public class AiController {
         this.service = service; this.properties = properties; this.context = context; this.json = json;
     }
     @GetMapping("/status") public Map<String, Object> status() {
-        return Map.of("success", true, "data", Map.of("service", "ai-service", "stage", "task-context", "provider", "groq", "model", properties.model(), "configured", properties.configured(), "businessDataAccess", true));
+        return Map.of("success", true, "data", Map.of("service", "ai-service", "stage", "task-context", "provider", properties.provider(), "model", properties.model(), "configured", properties.configured(), "businessDataAccess", true));
     }
     @PostMapping("/chat") public Map<String, Object> chat(Principal user, @RequestHeader("Authorization") String authorization, @Valid @RequestBody ChatRequest request) {
         String prompt = request.message().strip();

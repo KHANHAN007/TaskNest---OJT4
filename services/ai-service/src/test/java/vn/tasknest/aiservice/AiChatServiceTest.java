@@ -10,13 +10,13 @@ import static org.assertj.core.api.Assertions.*;
 class AiChatServiceTest {
     @Test void disabledServiceNeverSpendsQuotaOrCallsGroq() {
         var quota = mock(AiQuota.class); var provider = mock(AiProvider.class);
-        var p = new AiProperties(false, "", "openai/gpt-oss-120b", 20, 100, 2, 8000, 200000, 1500);
+        var p = new AiProperties(false, "", "groq", "openai/gpt-oss-120b", 20, 100, 2, 8000, 200000, 1500);
         assertThatThrownBy(() -> new AiChatService(p, quota, provider).chat("u", "hello")).isInstanceOf(AiException.class);
         verifyNoInteractions(quota, provider);
     }
     @Test void missingKeyNeverSpendsQuotaOrCallsGroq() {
         var quota = mock(AiQuota.class); var provider = mock(AiProvider.class);
-        var p = new AiProperties(true, " ", "openai/gpt-oss-120b", 20, 100, 2, 8000, 200000, 1500);
+        var p = new AiProperties(true, " ", "groq", "openai/gpt-oss-120b", 20, 100, 2, 8000, 200000, 1500);
         assertThatThrownBy(() -> new AiChatService(p, quota, provider).chat("u", "hello")).isInstanceOf(AiException.class);
         verifyNoInteractions(quota, provider);
     }

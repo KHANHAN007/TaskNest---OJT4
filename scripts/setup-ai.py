@@ -19,7 +19,7 @@ def main():
         text = re.sub(r'^AI_DB_PASSWORD=.*$', 'AI_DB_PASSWORD=' + password, text, flags=re.M) if match else text.rstrip() + '\nAI_DB_PASSWORD=' + password + '\n'
     if not re.fullmatch(r'[a-fA-F0-9]{48}', password):
         raise SystemExit('AI_DB_PASSWORD must be a generated 48-character hexadecimal value; existing setting kept.')
-    for key, value in [('AI_ENABLED', 'false'), ('GROQ_API_KEY', ''), ('GROQ_MODEL', 'openai/gpt-oss-120b')]:
+    for key, value in [('AI_ENABLED', 'false'), ('AI_PROVIDER', 'groq'), ('AI_API_KEY', ''), ('AI_MODEL', 'openai/gpt-oss-120b')]:
         if not re.search(r'^' + key + '=', text, re.M): text = text.rstrip() + '\n' + key + '=' + value + '\n'
     os.chmod(path, 0o600)
     path.write_text(text)

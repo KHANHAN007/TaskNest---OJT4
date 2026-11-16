@@ -10,6 +10,7 @@ spring:
 tasknest:
   ai:
     enabled: false
+    provider: groq
     model: openai/gpt-oss-120b
     user-daily-limit: 20
     global-daily-limit: 100

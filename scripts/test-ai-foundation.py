@@ -37,7 +37,17 @@ def main():
                 if result.returncode == 0: break
                 time.sleep(1)
             else: raise RuntimeError('Disposable MySQL did not become ready')
-            subprocess.run(['docker', 'exec', container, 'sh', '-c', 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE tasknest_ai"'], check=True, capture_output=True)
+            # MySQL can accept the first health probe while its initial data
+            # dictionary is still settling on an empty tmpfs volume. Retry the
+            # one-time test schema creation instead of making CI flaky.
+            create = None
+            for _ in range(30):
+                create = subprocess.run(['docker', 'exec', container, 'sh', '-c', 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS tasknest_ai"'], capture_output=True, timeout=10)
+                if create.returncode == 0: break
+                time.sleep(1)
+            else:
+                detail = (create.stderr or b'').decode(errors='replace').replace(password, '[redacted]')
+                raise RuntimeError('Disposable MySQL could not create AI schema: ' + detail[-1000:])
             db_port = subprocess.check_output(['docker', 'port', container, '3306/tcp'], text=True).strip().rsplit(':', 1)[1]
             class Identity(http.server.BaseHTTPRequestHandler):
                 def do_GET(self):
@@ -63,6 +73,7 @@ management.server.port={health_port}
 management.endpoints.web.exposure.include=health
 management.endpoint.health.probes.enabled=true
 tasknest.ai.enabled=false
+tasknest.ai.provider=groq
 tasknest.ai.model=openai/gpt-oss-120b
 tasknest.ai.user-daily-limit=20
 tasknest.ai.global-daily-limit=100
