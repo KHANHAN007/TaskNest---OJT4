@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Task, TaskPriority, TaskStatus } from '../model/task.types';
 import { Icon } from '../../../shared/ui/Icon';
 import { Button } from '../../../shared/ui/Button';
@@ -51,6 +52,128 @@ function formatDisplayDate(dateStr: string): string {
   if (!dateStr) return '';
   const [y, m, d] = dateStr.split('-');
   return `${d}/${m}/${y}`;
+}
+
+function CalendarTaskLink({ task, className, children }: {
+  task: Task;
+  className: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const previewId = useId();
+  const link = useRef<HTMLAnchorElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number>(undefined);
+
+  function showPreview() {
+    window.clearTimeout(closeTimer.current);
+    setOpen(true);
+  }
+
+  function scheduleClose() {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      if (!link.current?.matches(':hover, :focus-visible') && !preview.current?.matches(':hover')) {
+        setOpen(false);
+      }
+    }, 120);
+  }
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  useLayoutEffect(() => {
+    if (!open || !link.current || !preview.current) return;
+    const anchor = link.current.getBoundingClientRect();
+    const card = preview.current;
+    const { offsetWidth: width, offsetHeight: height } = card;
+    const margin = 8;
+    const gap = 5;
+    const right = anchor.right + gap;
+    const left = anchor.left - gap - width;
+    const fitsRight = right + width <= window.innerWidth - margin;
+    const fitsLeft = left >= margin;
+    const x = fitsRight ? right : fitsLeft ? left : anchor.left;
+    const below = anchor.bottom + gap;
+    const y = fitsRight || fitsLeft ? anchor.top : below + height <= window.innerHeight - margin
+      ? below : anchor.top - gap - height;
+    card.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - width - margin))}px`;
+    card.style.top = `${Math.max(margin, Math.min(y, window.innerHeight - height - margin))}px`;
+
+    const close = () => setOpen(false);
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && card.contains(event.target)) return;
+      close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <a
+        ref={link}
+        href={`/tasks/${task.id}`}
+        className={className}
+        aria-describedby={open ? previewId : undefined}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'touch') return;
+          showPreview();
+        }}
+        onPointerLeave={scheduleClose}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(':focus-visible')) showPreview();
+        }}
+        onBlur={scheduleClose}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen(false);
+        }}
+      >
+        {children}
+      </a>
+      {open && createPortal(
+        <div
+          ref={preview}
+          id={previewId}
+          role="tooltip"
+          className="fixed z-50 max-h-[calc(100dvh-1rem)] w-[min(20rem,calc(100vw-1rem))] space-y-2.5 overflow-auto rounded-xl border border-line bg-surface p-3 text-xs text-ink shadow-xl"
+          onPointerEnter={() => window.clearTimeout(closeTimer.current)}
+          onPointerLeave={scheduleClose}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <p className="font-semibold text-accent">{task.code}</p>
+          <p className="text-sm font-bold wrap-break-word">{task.title}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <TaskStatusBadge status={task.isBlocked ? 'BLOCKED' : task.status} />
+            <TaskPriorityBadge priority={task.priority} />
+          </div>
+          {task.description.trim() && (
+            <p className="line-clamp-3 whitespace-pre-line wrap-break-word text-muted">{task.description}</p>
+          )}
+          <dl className="space-y-1.5 border-t border-line pt-2">
+            <div className="flex items-start justify-between gap-3">
+              <dt className="shrink-0 text-muted">Người phụ trách</dt>
+              <dd className="text-right wrap-break-word">{task.assignee.name}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted">Hạn chót</dt>
+              <dd>{task.deadline ? formatDisplayDate(task.deadline) : 'Chưa đặt'}</dd>
+            </div>
+          </dl>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
 }
 
 export function TaskCalendarView({ tasks, onOpenCreateModal, renderActions }: TaskCalendarViewProps) {
@@ -326,11 +449,9 @@ export function TaskCalendarView({ tasks, onOpenCreateModal, renderActions }: Ta
                       const isTaskOverdue = !isTaskDone && isOverdueDay;
 
                       return (
-                        <a
+                        <CalendarTaskLink
                           key={task.id}
-                          href={`/tasks/${task.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          title={`${task.code}: ${task.title} (${task.assignee.name})`}
+                          task={task}
                           className={`flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-tight transition ${
                             priorityPillClasses[task.priority]
                           } ${isTaskDone ? 'opacity-60 line-through' : ''}`}
@@ -342,7 +463,7 @@ export function TaskCalendarView({ tasks, onOpenCreateModal, renderActions }: Ta
                           />
                           <span className="font-semibold shrink-0">{task.code}</span>
                           <span className="truncate">{task.title}</span>
-                        </a>
+                        </CalendarTaskLink>
                       );
                     })}
 
@@ -399,12 +520,12 @@ export function TaskCalendarView({ tasks, onOpenCreateModal, renderActions }: Ta
                       <span className="font-bold text-accent">{task.code}</span>
                       <TaskPriorityBadge priority={task.priority} />
                     </div>
-                    <a
-                      href={`/tasks/${task.id}`}
+                    <CalendarTaskLink
+                      task={task}
                       className="line-clamp-2 font-medium text-ink hover:text-accent hover:underline"
                     >
                       {task.title}
-                    </a>
+                    </CalendarTaskLink>
                     <div className="flex items-center justify-between text-muted pt-1">
                       <div className="flex items-center gap-1.5">
                         <Avatar
