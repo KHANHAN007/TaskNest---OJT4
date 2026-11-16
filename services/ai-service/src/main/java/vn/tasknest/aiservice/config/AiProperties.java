@@ -13,8 +13,8 @@ public record AiProperties(boolean enabled, String apiKey,
         @NotBlank @Pattern(regexp = "groq|openrouter") String provider,
         @NotBlank @Pattern(regexp = "[A-Za-z0-9._:/-]{1,120}") String model,
         String fallbackApiKey,
-        @NotBlank @Pattern(regexp = "groq|openrouter") String fallbackProvider,
-        @NotBlank @Pattern(regexp = "[A-Za-z0-9._:/-]{1,120}") String fallbackModel,
+        @Pattern(regexp = "groq|openrouter") String fallbackProvider,
+        @Pattern(regexp = "[A-Za-z0-9._:/-]{1,120}") String fallbackModel,
         @Min(1) @Max(200) int userDailyLimit,
         @Min(1) @Max(1000) int globalDailyLimit,
         @Min(1) @Max(10) int requestsPerMinute,
@@ -22,7 +22,10 @@ public record AiProperties(boolean enabled, String apiKey,
         @Min(1) @Max(200000) int tokensPerDay,
         @Min(256) @Max(1500) int maxCompletionTokens) {
     @ConstructorBinding
-    public AiProperties {}
+    public AiProperties {
+        if (fallbackProvider == null || fallbackProvider.isBlank()) fallbackProvider = "openrouter";
+        if (fallbackModel == null || fallbackModel.isBlank()) fallbackModel = "openrouter/free";
+    }
 
     public AiProperties(boolean enabled, String apiKey, String provider, String model,
             int userDailyLimit, int globalDailyLimit, int requestsPerMinute,
