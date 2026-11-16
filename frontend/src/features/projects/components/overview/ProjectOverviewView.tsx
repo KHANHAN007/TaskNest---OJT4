@@ -1,5 +1,6 @@
 import { ProjectAnalytics } from './ProjectAnalytics';
 import { ProjectHealthPanel } from './ProjectHealthPanel';
+import { ProjectBurndownChart } from './ProjectBurndownChart';
 import { summarizeTasks, type Task, type TaskStatus } from '../../../tasks';
 
 export interface ProjectOverviewViewProps {
@@ -163,6 +164,7 @@ export function ProjectOverviewView({
           </div>
         </div>
       </section>
+      <ProjectBurndownChart tasks={tasks} />
       <ProjectAnalytics project={projectId} />
     </div>
   );
