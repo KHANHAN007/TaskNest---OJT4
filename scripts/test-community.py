@@ -301,11 +301,49 @@ def main():
             assert len(customer_offers) == 2
             first_offer = next(item for item in customer_offers if item["team_id"] == team)["id"]
             second_offer = next(item for item in customer_offers if item["team_id"] == second_team)["id"]
+            # Proposal discussions are scoped to the customer and the owning team's representative.
+            discussion = offers + "/" + str(first_offer) + "/messages"
+            other_discussion = offers + "/" + str(second_offer) + "/messages"
+            request(discussion, token=None, expected=401)
+            request(discussion, token="valid-member", expected=404)
+            request(discussion, token="valid-outsider", expected=404)
+            assert request(discussion, token="valid-other")["items"] == []
+            message_body = {"body": "Đội có thể làm rõ cách bàn giao và thời gian bảo hành không?", "clientId": str(uuid.uuid4())}
+            sent = request(discussion, body=message_body, expected=201)
+            assert request(discussion, body=message_body, expected=201) == sent
+            request(discussion, body={**message_body, "body": "Nội dung khác"}, expected=409)
+            request(discussion, body={"body": " ", "clientId": str(uuid.uuid4())}, expected=400)
+            request(discussion, token="valid-member", body=message_body, expected=404)
+            request(market + "/" + str(posted + 99999) + "/proposals/" + str(first_offer) + "/messages", token="valid-other", expected=404)
+            assert next(row for row in request(offers, token="valid-other")["items"] if row["id"] == first_offer)["unread_messages"] == 1
+            assert request(offers)["items"][0]["unread_messages"] == 0
+            other_message = request(other_discussion, token="valid-outsider", body={"body": "Đội thứ hai muốn trao đổi riêng với khách hàng.", "clientId": str(uuid.uuid4())}, expected=201)
+            request(discussion + "/read", token="valid-other", body={"messageId": other_message}, method="PUT", expected=400)
+            request(discussion + "/read", token="valid-other", body={"messageId": sent}, method="PUT")
+            assert request(discussion)["otherReadId"] == sent
+            reply_message = request(discussion, token="valid-other", body={"body": "Khách hàng mong muốn được hỗ trợ sau bàn giao.", "clientId": str(uuid.uuid4())}, expected=201)
+            assert request(offers)["items"][0]["unread_messages"] == 1
+            # More than one page: keyset pagination must preserve ordering with no duplicates.
+            for index in range(33):
+                sql(f"INSERT INTO proposal_messages(proposal_id,sender_user_id,sender_name,body,client_message_id) VALUES({first_offer},'{base.OTHER}','Khách hàng','Nội dung trao đổi số {index}','{uuid.uuid4()}');")
+            latest_messages = request(discussion)
+            assert len(latest_messages["items"]) == 30 and latest_messages["nextBefore"]
+            older_messages = request(discussion + "?before=" + str(latest_messages["nextBefore"]))
+            all_messages = older_messages["items"] + latest_messages["items"]
+            ids = [row["id"] for row in all_messages]
+            assert len(ids) == 35 and ids == sorted(set(ids))
+            newest = latest_messages["items"][-1]["id"]
+            request(discussion + "/read", body={"messageId": newest}, method="PUT")
+            request(discussion + "/read", body={"messageId": reply_message}, method="PUT")
+            assert request(discussion)["myReadId"] == newest
+            assert request(offers)["items"][0]["unread_messages"] == 0
             request(detail, token="valid-other", body={**request_body, "version": 1, "publish": True}, method="PUT")
             request(offers + "/" + str(first_offer) + "/accept", token="valid-other", body={"version": 0}, method="PUT", expected=409)
             request(offers, body={**proposal_body, "requestVersion": 2, "version": 0}, method="PUT")
             request(offers, token="valid-outsider", body={**proposal_body, "teamId": second_team, "requestVersion": 2, "version": 0}, method="PUT")
             request(offers + "/" + str(first_offer) + "/withdraw", body={"version": 1}, method="PUT")
+            assert not request(discussion)["canSend"]
+            request(discussion, body={"body": "Không được gửi sau khi rút.", "clientId": str(uuid.uuid4())}, expected=409)
             request(offers + "/" + str(first_offer) + "/accept", token="valid-other", body={"version": 2}, method="PUT", expected=409)
             request(offers, body={**proposal_body, "requestVersion": 2, "version": 2}, method="PUT")
             before_projects = int(sql("SELECT COUNT(*) FROM projects;"))
@@ -315,6 +353,11 @@ def main():
                 awarded = list(pool.map(accept_offer, range(2)))
             assert awarded[0] == awarded[1]
             awarded_project = awarded[0]
+            assert not request(discussion)["canSend"]
+            assert not request(other_discussion, token="valid-outsider")["canSend"]
+            assert len(request(discussion)["items"]) == 30
+            request(discussion, body={"body": "Tiếp tục sau khi chọn đội.", "clientId": str(uuid.uuid4())}, expected=409)
+            assert request(discussion, body=message_body, expected=201) == sent
             assert int(sql("SELECT COUNT(*) FROM projects;")) == before_projects + 1
             request(offers + "/" + str(second_offer) + "/accept", token="valid-other", body={"version": 1}, method="PUT", expected=409)
             assert request(f"/api/work/projects/{awarded_project}")["role"] == "OWNER"
@@ -409,7 +452,7 @@ def main():
             # A customer's removed project membership must revoke review access immediately.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
-            print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity and application withdrawal.")
+            print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:
             for log in logs:
                 log.flush()

@@ -34,6 +34,8 @@ export type Proposal = {
   version: number;
   updated_at: string;
   member_count: number;
+  message_count?: number;
+  unread_messages?: number;
 };
 export type MarketplacePageResult<T> = {
   items: T[];
