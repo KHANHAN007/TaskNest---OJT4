@@ -1,6 +1,7 @@
 import { RoleBadge } from '../../../shared/ui/RoleBadge';
 import { ProjectSettings } from '../components/ProjectSettings';
 import { ProjectResources } from '../../collaboration';
+import { ProjectReputation } from '../../community/ProjectReputation';
 import { useState } from 'react';
 import { useSession } from '../../auth';
 import { useWorkspace } from '../../workspace';
@@ -39,10 +40,10 @@ interface Props {
   tasks: Task[];
 }
 export function ProjectDetailPage({ project, tasks }: Props) {
-  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'resources' | 'settings'>(
+  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'resources' | 'reputation' | 'settings'>(
     () => {
       const requested=new URLSearchParams(window.location.search).get('tab');
-      return requested==='tasks'||requested==='members'||requested==='resources'||requested==='settings'?requested:'overview';
+      return requested==='tasks'||requested==='members'||requested==='resources'||requested==='reputation'||requested==='settings'?requested:'overview';
     },
   );
   const [filter, setFilter] = useState<TaskStatus | undefined>();
@@ -195,6 +196,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         { value: 'tasks', label: 'Nhiệm vụ', count: tasks.length },
         { value: 'members', label: 'Thành viên' },
         { value: 'resources', label: 'Tài liệu & Liên kết' },
+        { value: 'reputation', label: 'Nghiệm thu & Đánh giá' },
         { value: 'settings', label: 'Cài đặt' },
       ]} />
       {tab === 'overview' ? (
@@ -211,6 +213,8 @@ export function ProjectDetailPage({ project, tasks }: Props) {
             setModalOpen(true);
           }}
         />
+      ) : tab === 'reputation' ? (
+        <ProjectReputation project={project} />
       ) : tab === 'resources' ? (
         <ProjectResources project={project.id} role={project.role} archived={archived} />
       ) : tab === 'members' ? (

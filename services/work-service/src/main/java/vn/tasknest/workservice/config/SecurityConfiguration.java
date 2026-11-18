@@ -14,8 +14,10 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain security(HttpSecurity http, IdentitySessionVerifier verifier, ObjectMapper mapper) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
+                .requestMatchers(org.springframework.http.HttpMethod.GET,
+                    "/api/work/community/teams", "/api/work/community/teams/{id}", "/api/work/community/members/{id}").permitAll()
                 .requestMatchers("/ws/work", "/api/work/status", "/actuator/health", "/actuator/health/**").permitAll()
-                .requestMatchers("/api/work/projects", "/api/work/projects/**").authenticated()
+                .requestMatchers("/api/work/projects", "/api/work/projects/**", "/api/work/community/**").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -23,7 +25,7 @@ public class SecurityConfiguration {
             .httpBasic(basic -> basic.disable()).formLogin(form -> form.disable())
             .addFilterBefore(new WorkBearerFilter(verifier, mapper), AnonymousAuthenticationFilter.class)
             // Project APIs accept Authorization only; cookie-based Identity endpoints retain CSRF.
-            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/work/projects", "/api/work/projects/**"))
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/work/projects", "/api/work/projects/**", "/api/work/community/**"))
             .build();
     }
 }

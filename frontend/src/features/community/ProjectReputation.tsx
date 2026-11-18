@@ -1,0 +1,596 @@
+import { useState } from 'react';
+import { Button } from '../../shared/ui/Button';
+import { useWorkspace } from '../workspace';
+import type { MyProjectItem } from '../projects/model/project.types';
+import {
+  communityRequest,
+  dateLabel,
+  errorMessage,
+  inputClass,
+  panelClass,
+  strengths,
+  useCommunityResource,
+  type Engagement,
+  type MyTeams,
+  type Review,
+} from './community.api';
+
+export function ProjectReputation({ project }: { project: MyProjectItem }) {
+  const resource = useCommunityResource<Engagement>(
+    `projects/${project.id}/reputation`,
+  );
+  const mine = useCommunityResource<MyTeams>(
+    resource.user && project.role === 'Owner' ? 'community/me' : null,
+  );
+  const workspace = useWorkspace();
+  const [teamId, setTeamId] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [publish, setPublish] = useState(false);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const teams =
+    mine.data?.teams.filter((team) => team.owner_user_id === resource.user) ??
+    [];
+  const members =
+    workspace.data?.members.filter(
+      (member) =>
+        member.projectId === project.id && member.id !== resource.user,
+    ) ?? [];
+  const data = resource.data;
+  async function action(path: string, body: unknown, success: string) {
+    setBusy(true);
+    setMessage('');
+    try {
+      await communityRequest(
+        `projects/${project.id}/reputation${path}`,
+        resource.user,
+        body,
+        'PUT',
+      );
+      await resource.reload();
+      setMessage(success);
+    } catch (error) {
+      setMessage(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (resource.error)
+    return (
+      <div className={panelClass} role="alert">
+        <p className="mb-3 text-danger">{resource.error}</p>
+        <Button onClick={() => void resource.reload()}>Thử lại</Button>
+      </div>
+    );
+  if (!data) return <p role="status">Đang tải thông tin hợp tác…</p>;
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl font-semibold">Nghiệm thu & đánh giá</h2>
+        <p className="mt-2 text-sm text-muted">
+          Liên kết đội thực hiện với khách hàng và ghi nhận kết quả hợp tác.
+        </p>
+      </div>
+      {message && (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-panel p-3 text-sm"
+        >
+          {message}
+        </p>
+      )}
+      {!data.configured ? (
+        <section className={panelClass + ' space-y-4'}>
+          {project.role === 'Owner' ? (
+            <>
+              <p className="text-sm text-muted">
+                Chọn đội bạn đại diện và một khách hàng đã tham gia dự án. Khách
+                hàng sẽ xác nhận thông tin hợp tác trước khi nghiệm thu.
+              </p>
+              <a
+                href="/teams?view=mine"
+                className="inline-block text-sm font-semibold text-accent"
+              >
+                Quản lý hồ sơ đội →
+              </a>
+              {mine.error && (
+                <p role="alert" className="text-danger">
+                  {mine.error}{' '}
+                  <button onClick={() => void mine.reload()}>Thử lại</button>
+                </p>
+              )}
+              <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void action(
+                    '',
+                    { teamId: Number(teamId), customerId },
+                    'Đã gửi thông tin hợp tác. Khách hàng có thể xác nhận tại tab này.',
+                  );
+                }}
+              >
+                <label className="block text-sm font-medium">
+                  Đội thực hiện
+                  <select
+                    required
+                    value={teamId}
+                    onChange={(event) => setTeamId(event.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Chọn đội bạn làm chủ</option>
+                    {teams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-sm font-medium">
+                  Đại diện khách hàng
+                  <select
+                    required
+                    value={customerId}
+                    onChange={(event) => setCustomerId(event.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">
+                      Chọn thành viên đại diện khách hàng
+                    </option>
+                    {members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="text-xs text-muted">
+                  Khách hàng phải ở ngoài đội thực hiện. Bạn có thể mời khách
+                  hàng vào dự án qua tab Thành viên.
+                </p>
+                <Button
+                  type="submit"
+                  loading={busy}
+                  disabled={!teamId || !customerId}
+                >
+                  Gửi khách hàng xác nhận
+                </Button>
+              </form>
+            </>
+          ) : (
+            <p className="text-muted">
+              Chủ dự án cần thiết lập đội thực hiện và đại diện khách hàng.
+            </p>
+          )}
+        </section>
+      ) : (
+        <>
+          <section className={panelClass + ' space-y-4'}>
+            <div className="flex flex-wrap justify-between gap-3">
+              <div>
+                <h3 className="font-semibold">
+                  <a href={'/teams/' + data.team_id} className="text-accent">
+                    {data.team_name}
+                  </a>
+                </h3>
+                <p className="mt-1 text-sm text-muted">
+                  Khách hàng · {data.customer_name}
+                </p>
+              </div>
+              <span className="text-sm font-semibold">
+                {data.status === 'PROPOSED'
+                  ? 'Chờ khách hàng xác nhận'
+                  : data.status === 'ACTIVE'
+                    ? 'Đang hợp tác'
+                    : 'Khách hàng đã nghiệm thu'}
+              </span>
+            </div>
+            {data.isCustomer && data.status === 'PROPOSED' && (
+              <div className="space-y-3">
+                <p className="text-sm">
+                  Xác nhận bạn là đại diện khách hàng và đội trên đang thực hiện
+                  dự án này.
+                </p>
+                <Button
+                  loading={busy}
+                  onClick={() =>
+                    void action('/accept', {}, 'Đã xác nhận hợp tác với đội.')
+                  }
+                >
+                  Xác nhận hợp tác
+                </Button>
+                <Button
+                  kind="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void action(
+                      '/decline',
+                      {},
+                      'Đã từ chối. Chủ dự án có thể thiết lập lại thông tin hợp tác.',
+                    )
+                  }
+                >
+                  Thông tin không đúng, từ chối
+                </Button>
+              </div>
+            )}
+            {data.isCustomer && data.status === 'ACTIVE' && (
+              <form
+                className="space-y-4 border-t border-line pt-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void action(
+                    '/complete',
+                    { publishProject: publish },
+                    'Đã nghiệm thu. Bạn có thể đánh giá đội và ghi nhận thành viên bên dưới.',
+                  );
+                }}
+              >
+                <p className="text-sm">
+                  Xác nhận sản phẩm đã được bàn giao và đáp ứng thỏa thuận. Hệ
+                  thống kiểm tra tất cả nhiệm vụ đã hoàn thành hoặc hủy trước
+                  khi ghi nhận nghiệm thu.
+                </p>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" required className="mt-1" />
+                  Tôi xác nhận nghiệm thu dự án.
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={publish}
+                    onChange={(event) => setPublish(event.target.checked)}
+                    className="mt-1"
+                  />
+                  Cho phép hiển thị tên dự án trên hồ sơ công khai của đội và
+                  thành viên.
+                </label>
+                <Button type="submit" loading={busy}>
+                  Xác nhận nghiệm thu
+                </Button>
+              </form>
+            )}
+          </section>
+          {data.status === 'COMPLETED' && (
+            <>
+              {data.isCustomer && (
+                <ReviewForm
+                  key={data.review?.version ?? 'new'}
+                  review={data.review}
+                  busy={busy}
+                  onSave={(body) =>
+                    action(
+                      '/review',
+                      body,
+                      'Đã công khai đánh giá của bạn trên hồ sơ đội.',
+                    )
+                  }
+                />
+              )}
+              {data.review && (
+                <section className={panelClass + ' space-y-3'}>
+                  <h3 className="font-semibold">Nhận xét của khách hàng</h3>
+                  <p className="whitespace-pre-wrap break-words text-sm">
+                    {data.review.comment}
+                  </p>
+                  <p className="text-xs text-muted">
+                    Chất lượng {data.review.quality}/5 · Tiến độ{' '}
+                    {data.review.schedule}/5 · Giao tiếp{' '}
+                    {data.review.communication}/5 · Hỗ trợ {data.review.support}
+                    /5
+                  </p>
+                  {data.review.reply && (
+                    <div className="rounded-xl bg-panel p-3 text-sm">
+                      <p className="mb-1 font-semibold">Phản hồi từ đội</p>
+                      <p className="whitespace-pre-wrap break-words">
+                        {data.review.reply}
+                      </p>
+                    </div>
+                  )}
+                  {data.isTeamOwner && (
+                    <ReplyForm
+                      key={data.review.version}
+                      review={data.review}
+                      busy={busy}
+                      onSave={(body) =>
+                        action('/reply', body, 'Đã lưu phản hồi của đội.')
+                      }
+                    />
+                  )}
+                </section>
+              )}
+              {data.isCustomer && (
+                <section className="space-y-3">
+                  <h3 className="text-lg font-semibold">Ghi nhận thành viên</h3>
+                  <p className="text-sm text-muted">
+                    Danh sách được ghi nhận từ các nhiệm vụ đã hoàn thành khi
+                    nghiệm thu. Lời ghi nhận sẽ xuất hiện trên hồ sơ thành viên.
+                  </p>
+                  {data.contributors?.length ? (
+                    data.contributors.map((member) => (
+                      <RecognitionForm
+                        key={member.user_id + (member.comment ?? '')}
+                        member={member}
+                        busy={busy}
+                        onSave={(body) =>
+                          action(
+                            '/recognitions',
+                            body,
+                            'Đã ghi nhận đóng góp của thành viên.',
+                          )
+                        }
+                      />
+                    ))
+                  ) : (
+                    <p className={panelClass + ' text-sm text-muted'}>
+                      Chưa có thành viên của đội được phân công nhiệm vụ đã hoàn
+                      thành trong dự án.
+                    </p>
+                  )}
+                </section>
+              )}
+              <button
+                type="button"
+                className="text-sm font-semibold text-accent"
+                onClick={() => setHistoryOpen((value) => !value)}
+              >
+                {historyOpen
+                  ? 'Ẩn lịch sử chỉnh sửa'
+                  : 'Xem lịch sử đánh giá và phản hồi'}
+              </button>
+              {historyOpen && <ReviewHistory project={project.id} />}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+function ReviewForm({
+  review,
+  busy,
+  onSave,
+}: {
+  review?: Review | null;
+  busy: boolean;
+  onSave: (body: unknown) => Promise<void>;
+}) {
+  const [scores, setScores] = useState({
+    quality: review?.quality ?? 5,
+    schedule: review?.schedule ?? 5,
+    communication: review?.communication ?? 5,
+    support: review?.support ?? 5,
+  });
+  const [comment, setComment] = useState(review?.comment ?? '');
+  const [rehire, setRehire] = useState(review?.would_rehire ?? true);
+  const labels = {
+    quality: 'Chất lượng sản phẩm',
+    schedule: 'Tiến độ theo thỏa thuận',
+    communication: 'Giao tiếp',
+    support: 'Hỗ trợ bàn giao',
+  };
+  return (
+    <form
+      className={panelClass + ' space-y-4'}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave({
+          ...scores,
+          comment,
+          wouldRehire: rehire,
+          version: review?.version,
+        });
+      }}
+    >
+      <h3 className="text-lg font-semibold">
+        {review ? 'Cập nhật đánh giá của bạn' : 'Đánh giá đội thực hiện'}
+      </h3>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {Object.entries(labels).map(([key, label]) => (
+          <label key={key} className="text-sm">
+            {label}
+            <select
+              className={inputClass}
+              value={scores[key as keyof typeof scores]}
+              onChange={(event) =>
+                setScores((current) => ({
+                  ...current,
+                  [key]: Number(event.target.value),
+                }))
+              }
+            >
+              {[5, 4, 3, 2, 1].map((score) => (
+                <option key={score} value={score}>
+                  {score} sao
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <label className="block text-sm">
+        Nhận xét công khai
+        <textarea
+          required
+          maxLength={2000}
+          rows={4}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+          className={inputClass}
+          placeholder="Chia sẻ trải nghiệm hợp tác và kết quả bàn giao…"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={rehire}
+          onChange={(event) => setRehire(event.target.checked)}
+        />
+        Sẵn sàng hợp tác lại
+      </label>
+      <p className="text-xs text-muted">
+        Tên hiển thị của bạn đi cùng đánh giá. Lịch sử chỉnh sửa được lưu trong
+        dự án.
+      </p>
+      <Button type="submit" loading={busy}>
+        {review ? 'Cập nhật đánh giá' : 'Đăng đánh giá'}
+      </Button>
+    </form>
+  );
+}
+function ReplyForm({
+  review,
+  busy,
+  onSave,
+}: {
+  review: Review;
+  busy: boolean;
+  onSave: (body: unknown) => Promise<void>;
+}) {
+  const [comment, setComment] = useState(review.reply ?? '');
+  return (
+    <form
+      className="space-y-3 border-t border-line pt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave({ comment, version: review.version });
+      }}
+    >
+      <label className="block text-sm">
+        Phản hồi công khai của đội
+        <textarea
+          required
+          maxLength={2000}
+          rows={3}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <Button type="submit" loading={busy}>
+        Lưu phản hồi
+      </Button>
+    </form>
+  );
+}
+function RecognitionForm({
+  member,
+  busy,
+  onSave,
+}: {
+  member: NonNullable<Engagement['contributors']>[number];
+  busy: boolean;
+  onSave: (body: unknown) => Promise<void>;
+}) {
+  const [comment, setComment] = useState(member.comment ?? '');
+  const [selected, setSelected] = useState<string[]>(
+    member.strengths?.split(',').filter(Boolean) ?? [],
+  );
+  return (
+    <form
+      className={panelClass + ' space-y-3'}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave({ userId: member.user_id, comment, strengths: selected });
+      }}
+    >
+      <a
+        href={'/members/' + member.user_id}
+        className="font-semibold text-accent"
+      >
+        {member.display_name}
+      </a>
+      <fieldset>
+        <legend className="mb-2 text-sm">Điểm mạnh bạn ghi nhận</legend>
+        <div className="flex flex-wrap gap-3">
+          {Object.entries(strengths).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={selected.includes(key)}
+                onChange={(event) =>
+                  setSelected((current) =>
+                    event.target.checked
+                      ? [...current, key]
+                      : current.filter((value) => value !== key),
+                  )
+                }
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="block text-sm">
+        Lời ghi nhận
+        <textarea
+          required
+          maxLength={1000}
+          rows={3}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <Button type="submit" disabled={!selected.length} loading={busy}>
+        {member.comment ? 'Cập nhật ghi nhận' : 'Ghi nhận đóng góp'}
+      </Button>
+    </form>
+  );
+}
+function ReviewHistory({ project }: { project: string }) {
+  type Entry = {
+    id: number;
+    created_at: string;
+    content: string | Record<string, unknown>;
+  };
+  const resource = useCommunityResource<Entry[]>(
+    `projects/${project}/reputation/history`,
+  );
+  if (resource.error)
+    return (
+      <p role="alert" className="text-danger">
+        {resource.error}
+      </p>
+    );
+  if (!resource.data) return <p role="status">Đang tải lịch sử…</p>;
+  return (
+    <div className={panelClass + ' space-y-4'}>
+      {resource.data.length ? (
+        resource.data.map((entry) => {
+          let value: Record<string, unknown>;
+          try {
+            value =
+              typeof entry.content === 'string'
+                ? JSON.parse(entry.content)
+                : entry.content;
+          } catch {
+            return <p key={entry.id}>Không thể hiển thị phiên bản này.</p>;
+          }
+          return (
+            <article
+              key={entry.id}
+              className="border-b border-line pb-3 last:border-0"
+            >
+              <p className="mb-2 text-xs text-muted">
+                Phiên bản {Number(value.version) + 1} ·{' '}
+                {dateLabel(entry.created_at)}
+              </p>
+              <p className="whitespace-pre-wrap break-words text-sm">
+                {String(value.comment ?? '')}
+              </p>
+              {typeof value.reply === 'string' && value.reply && (
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">
+                  Phản hồi của đội · {value.reply}
+                </p>
+              )}
+            </article>
+          );
+        })
+      ) : (
+        <p className="text-sm text-muted">Chưa có đánh giá.</p>
+      )}
+    </div>
+  );
+}

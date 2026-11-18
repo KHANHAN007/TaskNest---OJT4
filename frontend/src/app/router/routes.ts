@@ -24,11 +24,13 @@ type Route =
         | 'session'
         | 'dashboard'
         | 'profile'
+        | 'community'
         | 'not-found';
     }
   | { kind: 'workspace'; title: string };
 
 export function resolveRoute(pathname: string): Route {
+  if (pathname === '/teams' || /^\/teams\/[1-9]\d*$/.test(pathname) || /^\/members\/[0-9a-f-]{36}$/.test(pathname)) return { kind: 'community' };
   if (pathname === '/') return { kind: 'welcome' };
   if (pathname === '/verify-email') return { kind: 'verify-email' };
   if (pathname === '/login') return { kind: 'login' };
@@ -54,6 +56,7 @@ export function resolveRoute(pathname: string): Route {
 
 // Explicit public allowlist: new business routes are protected by default.
 export function requiresSession(pathname: string) {
+  if (resolveRoute(pathname).kind === 'community') return false;
   return ![
     '/',
     '/login',
@@ -73,7 +76,7 @@ export function safeReturnTo(value: string | null) {
     return '/dashboard';
   const pathname = value.split(/[?#]/, 1)[0];
   const route = resolveRoute(pathname);
-  return requiresSession(pathname) && route.kind !== 'not-found'
+  return (requiresSession(pathname) || route.kind === 'community') && route.kind !== 'not-found'
     ? value
     : '/dashboard';
 }

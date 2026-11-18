@@ -18,6 +18,7 @@ export function WelcomePage() {
           <h2 className="mt-5 text-4xl font-bold leading-tight tracking-tight">Công việc rõ ràng.<br />Cả nhóm cùng tiến.</h2>
           <p className="mt-5 text-base leading-7 text-muted">Quản lý dự án, theo dõi tiến độ và kết nối các thành viên trong một không gian chung.</p>
           <a href="/login" className="mt-9 flex min-h-12 items-center justify-center gap-3 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Bắt đầu ngay <span aria-hidden="true">→</span></a>
+          <a href="/teams" className="mt-3 flex min-h-12 items-center justify-center rounded-xl border border-line px-5 py-3 text-sm font-semibold text-accent hover:bg-panel">Khám phá đội phát triển</a>
           <p className="mt-5 text-center text-sm text-muted">Chưa có tài khoản? <a href="/register" className="font-semibold text-accent hover:underline">Đăng ký miễn phí</a></p>
         </div>
         <footer className="text-center text-xs text-muted">TaskNest · Quản lý công việc và dự án</footer>

@@ -20,6 +20,13 @@ public class WorkBearerFilter extends OncePerRequestFilter {
     public WorkBearerFilter(IdentitySessionVerifier verifier, ObjectMapper mapper) { this.verifier = verifier; this.mapper = mapper; }
     @Override protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.startsWith("/api/work/community/")) {
+            boolean publicRead = request.getMethod().equals("GET") && (
+                path.equals("/api/work/community/teams")
+                || path.matches("/api/work/community/teams/[1-9][0-9]*")
+                || path.matches("/api/work/community/members/[0-9a-f-]{36}"));
+            return publicRead && request.getHeader("Authorization") == null;
+        }
         return !path.equals("/api/work/projects") && !path.startsWith("/api/work/projects/");
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
