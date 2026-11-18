@@ -188,9 +188,58 @@ def main():
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT", expected=409)
             tasks = f"/api/work/projects/{project}/tasks"
             task = request(tasks, body={"title": "Bàn giao website lịch hẹn", "description": "Hoàn thiện và kiểm thử sản phẩm.", "assigneeId": base.MEMBER, "priority": "HIGH", "startsOn": "2026-11-18", "deadlineOn": "2026-12-01", "estimatedSeconds": 3600}, expected=201)
+            # Milestone plans, deliveries and customer acceptance use the same project permissions.
+            milestones = f"/api/work/projects/{project}/milestones"
+            plan = {"title": "Bàn giao website lịch hẹn", "criteria": ["Đặt lịch và tra cứu lịch hẹn hoạt động", "Có hướng dẫn sử dụng và bàn giao mã nguồn"],
+                    "dueOn": "2026-12-01", "taskIds": [task], "requestId": str(uuid.uuid4())}
+            request(milestones, token=None, expected=401)
+            request(milestones, token="valid-outsider", expected=404)
+            request(milestones, token="valid-other", body=plan, expected=403)
+            request(milestones, token="valid-member", body=plan, expected=403)
+            request(milestones, body={**plan, "requestId": str(uuid.uuid4()), "taskIds": [999999]}, expected=400)
+            request(milestones, body={**plan, "requestId": "-" * 36}, expected=400)
+            milestone = request(milestones, body=plan, expected=201)
+            assert request(milestones, body=plan, expected=201) == milestone
+            milestone_path = milestones + "/" + str(milestone)
+            cancelled = request(milestones, body={**plan, "title": "Kế hoạch thử cần hủy", "requestId": str(uuid.uuid4()), "taskIds": []}, expected=201)
+            request(milestones + "/" + str(cancelled) + "/cancel", body={"version": 0, "reason": "Gộp nội dung vào mốc bàn giao chính."}, method="PUT")
+            request(milestone_path + "/approve-plan", body={"version": 0}, method="PUT", expected=403)
+            request(milestone_path + "/approve-plan", token="valid-other", body={"version": 9}, method="PUT", expected=409)
+            request(milestone_path + "/approve-plan", token="valid-other", body={"version": 0}, method="PUT")
+            request(milestone_path, body={**plan, "version": 1}, method="PUT", expected=409)
+            delivery = {"note": "Kết quả bàn giao và hướng dẫn kiểm tra các chức năng.", "resultUrl": "https://example.test/milestone",
+                        "requestId": str(uuid.uuid4()), "version": 1}
+            request(milestone_path + "/submissions", body=delivery, expected=409)
             request(f"{tasks}/{task}/start", token="valid-member", body={"version": 0}, method="PUT")
             request(f"{tasks}/{task}/status", token="valid-member", body={"version": 1, "status": "REVIEW", "confirmed": False, "note": "Đã kiểm thử và bàn giao.", "resultUrl": "https://example.test/product"}, method="PUT")
             request(f"{tasks}/{task}/status", body={"version": 2, "status": "DONE", "confirmed": True}, method="PUT")
+            request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT", expected=409)
+            submitted = request(milestone_path + "/submissions", body=delivery, expected=201)
+            assert request(milestone_path + "/submissions", body=delivery, expected=201) == submitted
+            assert sql(f"SELECT COUNT(*) FROM milestone_submissions WHERE milestone_id={milestone};") == "1"
+            request(milestone_path + "/submissions", token="valid-other", body=delivery, expected=403)
+            review_path = milestone_path + "/submissions/" + str(submitted) + "/review"
+            accept_milestone = {"accepted": True, "feedback": "Đã kiểm tra đầy đủ.", "checkedCriteria": [0, 1], "version": 2}
+            request(review_path, body=accept_milestone, method="PUT", expected=403)
+            request(review_path, token="valid-outsider", body=accept_milestone, method="PUT", expected=404)
+            request(review_path, token="valid-other", body={**accept_milestone, "checkedCriteria": []}, method="PUT", expected=400)
+            request(review_path, token="valid-other", body={"accepted": False, "feedback": "Bổ sung hướng dẫn sử dụng chi tiết.", "checkedCriteria": [0], "version": 2}, method="PUT")
+            changed = request(milestone_path)
+            assert changed["status"] == "CHANGES_REQUESTED"
+            assert changed["submissions"][0]["feedback"] == "Bổ sung hướng dẫn sử dụng chi tiết."
+            assert request(milestone_path + "/submissions", body=delivery, expected=201) == submitted
+            revised = request(milestone_path + "/submissions", body={**delivery, "note": "Đã bổ sung hướng dẫn sử dụng chi tiết.", "requestId": str(uuid.uuid4()), "version": 3}, expected=201)
+            request(review_path, token="valid-other", body={**accept_milestone, "version": 4}, method="PUT", expected=409)
+            revised_review = milestone_path + "/submissions/" + str(revised) + "/review"
+            request(revised_review, token="valid-other", body={**accept_milestone, "version": 4}, method="PUT")
+            request(revised_review, token="valid-other", body={**accept_milestone, "version": 4}, method="PUT")
+            accepted = request(milestone_path, token="valid-other")
+            assert accepted["status"] == "ACCEPTED" and accepted["submissionCount"] == 2
+            assert accepted["submissions"][1]["decision"] == "CHANGES_REQUESTED"
+            assert accepted["submissions"][0]["decision"] == "ACCEPTED"
+            request(milestone_path + "/cancel", token="valid-other", body={"version": 5, "reason": "Không được thay đổi mốc đã chấp nhận."}, method="PUT", expected=409)
+            counts = request(milestones)["counts"]
+            assert counts["total"] == 2 and counts["accepted"] == 1
             request(reputation + "/complete", body={"publishProject": True}, method="PUT", expected=403)
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT")
             request(reputation + "/review", body=review, method="PUT", expected=403)
@@ -211,10 +260,89 @@ def main():
             assert member["recognitionCount"] == 1 and member["recognitions"][0]["project_public_name"] is None
             assert len(request(reputation + "/history")) == 3
             request(reputation + "/history", token="valid-outsider", expected=404)
+            # Customer requests and team proposals become a real project atomically.
+            from datetime import datetime, timedelta, timezone
+            today = datetime.now(timezone(timedelta(hours=7))).date()
+            market = public + "/requests"
+            request_body = {
+                "title": "Xây dựng website đặt lịch theo yêu cầu",
+                "description": "Khách hàng cần website đặt lịch, quản lý khách hàng và thống kê hoạt động.",
+                "skills": "Java, React", "budgetMin": 1000000, "budgetMax": 20000000,
+                "desiredDelivery": str(today + timedelta(days=30)), "referenceUrl": "https://example.test/brief",
+                "publish": False, "requestId": str(uuid.uuid4()),
+            }
+            posted = request(market, token="valid-other", body=request_body, expected=201)
+            assert request(market, token="valid-other", body=request_body, expected=201) == posted
+            request(market, token="valid-other", body={**request_body, "title": "Nội dung khác"}, expected=409)
+            request(market + "/" + str(posted), token=None, expected=404)
+            request(public + "/my-requests", token=None, expected=401)
+            assert request(public + "/my-requests", token="valid-other")["total"] == 1
+            detail = market + "/" + str(posted)
+            request(detail + "/status", token="valid-other", body={"status": "CLOSED", "version": 0}, method="PUT", expected=400)
+            request(detail, token=None, expected=404)
+            request(detail + "/status", token="valid-other", body={"status": "OPEN", "version": 0}, method="PUT")
+            assert request(detail, token=None)["status"] == "OPEN"
+            assert request(market, token=None)["total"] == 1
+            request(detail, token="valid-outsider", body={**request_body, "version": 1}, method="PUT", expected=403)
+            second_team = request(public + "/teams", token="valid-outsider", body={"name": "Đội phát triển độc lập", "description": "Nhận phát triển phần mềm theo yêu cầu.", "skills": "React", "acceptingWork": True}, expected=201)
+            proposal_body = {
+                "teamId": team, "requestVersion": 1, "plan": "Phân tích yêu cầu, thiết kế giao diện, triển khai API và kiểm thử trước bàn giao.",
+                "amount": 12000000, "startsOn": str(today + timedelta(days=1)), "endsOn": str(today + timedelta(days=20)),
+            }
+            offers = detail + "/proposals"
+            request(offers, token="valid-other", body=proposal_body, method="PUT", expected=403)
+            request(offers, body=proposal_body, method="PUT")
+            request(offers, token="valid-outsider", body={**proposal_body, "teamId": second_team, "amount": 15000000}, method="PUT")
+            request(offers, token=None, expected=401)
+            assert request(offers, token="valid-member")["total"] == 0
+            assert request(offers + "?teamId=" + str(second_team))["total"] == 0
+            assert request(offers)["total"] == 1
+            customer_offers = request(offers, token="valid-other")["items"]
+            assert len(customer_offers) == 2
+            first_offer = next(item for item in customer_offers if item["team_id"] == team)["id"]
+            second_offer = next(item for item in customer_offers if item["team_id"] == second_team)["id"]
+            request(detail, token="valid-other", body={**request_body, "version": 1, "publish": True}, method="PUT")
+            request(offers + "/" + str(first_offer) + "/accept", token="valid-other", body={"version": 0}, method="PUT", expected=409)
+            request(offers, body={**proposal_body, "requestVersion": 2, "version": 0}, method="PUT")
+            request(offers, token="valid-outsider", body={**proposal_body, "teamId": second_team, "requestVersion": 2, "version": 0}, method="PUT")
+            request(offers + "/" + str(first_offer) + "/withdraw", body={"version": 1}, method="PUT")
+            request(offers + "/" + str(first_offer) + "/accept", token="valid-other", body={"version": 2}, method="PUT", expected=409)
+            request(offers, body={**proposal_body, "requestVersion": 2, "version": 2}, method="PUT")
+            before_projects = int(sql("SELECT COUNT(*) FROM projects;"))
+            def accept_offer(_):
+                return request(offers + "/" + str(first_offer) + "/accept", token="valid-other", body={"version": 3}, method="PUT")
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                awarded = list(pool.map(accept_offer, range(2)))
+            assert awarded[0] == awarded[1]
+            awarded_project = awarded[0]
+            assert int(sql("SELECT COUNT(*) FROM projects;")) == before_projects + 1
+            request(offers + "/" + str(second_offer) + "/accept", token="valid-other", body={"version": 1}, method="PUT", expected=409)
+            assert request(f"/api/work/projects/{awarded_project}")["role"] == "OWNER"
+            assert request(f"/api/work/projects/{awarded_project}", token="valid-other")["role"] == "MEMBER"
+            request(f"/api/work/projects/{awarded_project}", token="valid-member")
+            request(f"/api/work/projects/{awarded_project}", token="valid-outsider", expected=404)
+            partnership = request(f"/api/work/projects/{awarded_project}/reputation", token="valid-other")
+            assert partnership["status"] == "ACTIVE" and partnership["isCustomer"]
+            assert not request(detail, token=None)["canAccessProject"]
+            assert request(detail, token="valid-other")["canAccessProject"]
+            request(offers, body={**proposal_body, "requestVersion": 2, "version": 4}, method="PUT", expected=409)
+            # A failure after project insertion rolls back the project, memberships and acceptance.
+            retry_body = {**request_body, "title": "Website quản lý phòng khám", "publish": True, "requestId": str(uuid.uuid4())}
+            retry_request = request(market, token="valid-other", body=retry_body, expected=201)
+            retry_offers = market + "/" + str(retry_request) + "/proposals"
+            request(retry_offers, body={**proposal_body, "requestVersion": 0}, method="PUT")
+            retry_offer = request(retry_offers)["items"][0]["id"]
+            sql("CREATE TRIGGER reject_market_storage BEFORE INSERT ON project_storage_usage FOR EACH ROW SIGNAL SQLSTATE '23000' SET MESSAGE_TEXT='intentional storage failure';")
+            request(retry_offers + "/" + str(retry_offer) + "/accept", token="valid-other", body={"version": 0}, method="PUT", expected=409)
+            assert int(sql("SELECT COUNT(*) FROM projects;")) == before_projects + 1
+            assert request(market + "/" + str(retry_request), token="valid-other")["status"] == "OPEN"
+            assert request(retry_offers)["items"][0]["status"] == "SUBMITTED"
+            sql("DROP TRIGGER reject_market_storage;")
+            request(retry_offers + "/" + str(retry_offer) + "/accept", token="valid-other", body={"version": 0}, method="PUT")
             # A customer's removed project membership must revoke review access immediately.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
-            print("PASS real MySQL migrations, professional profile editing, public/private visibility, standalone member likes, safe portfolio links, concurrent profile edits, team invitations, verified reviews, contribution snapshots and project privacy.")
+            print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history and final-project acceptance guards.")
         except Exception:
             for log in logs:
                 log.flush()

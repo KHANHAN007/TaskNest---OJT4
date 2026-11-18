@@ -234,6 +234,9 @@ public class CommunityService {
         var engagement = customer(project, actor);
         if ("COMPLETED".equals(engagement.get("status"))) return;
         if (!"ACTIVE".equals(engagement.get("status"))) throw conflict("Khách hàng cần xác nhận hợp tác trước.");
+        if (count("SELECT COUNT(*) FROM project_milestones WHERE project_id=? AND status NOT IN ('ACCEPTED','CANCELLED')", project) > 0) {
+            throw conflict("Các mốc bàn giao cần được khách hàng chấp nhận hoặc thống nhất hủy trước khi nghiệm thu toàn dự án.");
+        }
         long team = ((Number) engagement.get("team_id")).longValue();
         lockTeam(team);
         if (count("SELECT COUNT(*) FROM tasks WHERE project_id=?", project) == 0

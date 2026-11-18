@@ -20,7 +20,8 @@ public class SecurityConfiguration {
             org.springframework.security.authorization.ReactiveAuthorizationManager<org.springframework.security.web.server.authorization.AuthorizationContext> projects) {
         return http.authorizeExchange(auth -> auth
                 .pathMatchers(org.springframework.http.HttpMethod.GET,
-                    "/api/work/community/teams", "/api/work/community/teams/{id}", "/api/work/community/members/{id}").permitAll()
+                    "/api/work/community/teams", "/api/work/community/teams/{id}", "/api/work/community/members/{id}",
+                    "/api/work/community/requests", "/api/work/community/requests/{id}").permitAll()
                 .pathMatchers("/api/work/community/**").access(projects)
                 .pathMatchers("/api/ai/**", "/api/work/projects", "/api/work/projects/**", "/api/notifications/inbox", "/api/notifications/inbox/**").access(projects)
                 .pathMatchers(

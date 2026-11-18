@@ -23,6 +23,8 @@ public class WorkBearerFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/work/community/")) {
             boolean publicRead = request.getMethod().equals("GET") && (
                 path.equals("/api/work/community/teams")
+                || path.equals("/api/work/community/requests")
+                || path.matches("/api/work/community/requests/[1-9][0-9]*")
                 || path.matches("/api/work/community/teams/[1-9][0-9]*")
                 || path.matches("/api/work/community/members/[0-9a-f-]{36}"));
             return publicRead && request.getHeader("Authorization") == null;

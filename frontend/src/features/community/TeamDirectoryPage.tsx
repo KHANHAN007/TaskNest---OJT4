@@ -1,3 +1,5 @@
+import { Pagination } from './CommunityPagination';
+import { MarketplacePage } from './MarketplacePage';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { BrandLogo } from '../../shared/ui/BrandLogo';
@@ -33,9 +35,12 @@ export function CommunityPage({ pathname }: { pathname: string }) {
           <a href="/teams">
             <BrandLogo />
           </a>
-          <div className="flex items-center gap-5 text-sm font-semibold">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
             <a href="/teams" className="text-accent">
               Khám phá đội dev
+            </a>
+            <a href="/requests" className="text-accent">
+              Tìm dự án
             </a>
             {session.status === 'authenticated' ? (
               <>
@@ -49,7 +54,9 @@ export function CommunityPage({ pathname }: { pathname: string }) {
         </nav>
       </header>
       <main className="mx-auto max-w-6xl space-y-6 px-5 py-8">
-        {teamId ? (
+        {pathname === '/requests' || pathname.startsWith('/requests/') ? (
+          <MarketplacePage pathname={pathname} />
+        ) : teamId ? (
           <TeamDetails id={teamId} />
         ) : memberId ? (
           <MemberDetails id={memberId} />
@@ -373,40 +380,6 @@ function TeamForm({
         Lưu hồ sơ
       </Button>
     </form>
-  );
-}
-export function Pagination({
-  page,
-  total,
-  size,
-  onChange,
-}: {
-  page: number;
-  total: number;
-  size: number;
-  onChange: (value: number) => void;
-}) {
-  if (total <= size) return null;
-  return (
-    <div className="flex items-center justify-end gap-3 py-3">
-      <Button
-        kind="secondary"
-        disabled={page === 0}
-        onClick={() => onChange(page - 1)}
-      >
-        Trước
-      </Button>
-      <span className="text-sm">
-        Trang {page + 1} / {Math.ceil(total / size)}
-      </span>
-      <Button
-        kind="secondary"
-        disabled={(page + 1) * size >= total}
-        onClick={() => onChange(page + 1)}
-      >
-        Sau
-      </Button>
-    </div>
   );
 }
 function LikeButton({
