@@ -28,7 +28,7 @@ export function MarketplacePage({ pathname }: { pathname: string }) {
   return id ? <RequestDetails id={id} /> : <RequestDirectory />;
 }
 function RequestDirectory() {
-  const [view, setView] = useState(
+  const [view] = useState(
     new URLSearchParams(window.location.search).get('view') === 'mine'
       ? 'mine'
       : 'all',
@@ -73,7 +73,7 @@ function RequestDirectory() {
           <Button
             kind={view === 'all' ? 'primary' : 'secondary'}
             onClick={() => {
-              setView('all');
+              navigateTo('/requests');
               setPage(0);
             }}
           >
@@ -82,7 +82,7 @@ function RequestDirectory() {
           <Button
             kind={view === 'mine' ? 'primary' : 'secondary'}
             onClick={() => {
-              setView('mine');
+              navigateTo('/requests?view=mine');
               setPage(0);
             }}
           >

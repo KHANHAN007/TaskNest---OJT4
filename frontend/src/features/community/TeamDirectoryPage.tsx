@@ -3,7 +3,6 @@ import { MarketplacePage } from './MarketplacePage';
 import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
-import { BrandLogo } from '../../shared/ui/BrandLogo';
 import { useSession } from '../auth';
 import { navigateTo } from '../../app/router/location';
 import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
@@ -23,55 +22,23 @@ import {
 } from './community.api';
 
 export function CommunityPage({ pathname }: { pathname: string }) {
-  const session = useSession();
   const teamId = pathname.match(/^\/teams\/([1-9]\d*)$/)?.[1];
   const memberId = pathname.match(/^\/members\/([0-9a-f-]{36})$/)?.[1];
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      <header className="border-b border-line bg-surface px-5 py-4">
-        <nav
-          className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4"
-          aria-label="Điều hướng cộng đồng"
-        >
-          <a href="/teams">
-            <BrandLogo />
-          </a>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
-            <a href="/teams" className="text-accent">
-              Khám phá đội dev
-            </a>
-            <a href="/requests" className="text-accent">
-              Tìm dự án
-            </a>
-            <a href="/teams?view=recruiting" className="text-accent">
-              Tìm đội để tham gia
-            </a>
-            {session.status === 'authenticated' ? (
-              <>
-                <a href="/teams?view=mine">Đội của tôi</a>
-                <a href="/teams?view=applications">Đơn ứng tuyển</a>
-                <a href="/dashboard">Không gian làm việc</a>
-              </>
-            ) : (
-              <a href="/login?returnTo=/teams">Đăng nhập</a>
-            )}
-          </div>
-        </nav>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-6 px-5 py-8">
-        {pathname === '/requests' || pathname.startsWith('/requests/') ? (
-          <MarketplacePage pathname={pathname} />
-        ) : teamId ? (
-          <TeamDetails id={teamId} />
-        ) : memberId ? (
-          <MemberDetails id={memberId} />
-        ) : (
-          <TeamDirectory />
-        )}
-      </main>
+    <div className="space-y-6">
+      {pathname === '/requests' || pathname.startsWith('/requests/') ? (
+        <MarketplacePage pathname={pathname} />
+      ) : teamId ? (
+        <TeamDetails id={teamId} />
+      ) : memberId ? (
+        <MemberDetails id={memberId} />
+      ) : (
+        <TeamDirectory />
+      )}
     </div>
   );
 }
+
 function Status({
   error,
   loading,
@@ -103,7 +70,7 @@ function TeamDirectory() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [creating, setCreating] = useState(false);
-  const [view, setView] = useState(
+  const [view] = useState(
     ['mine', 'recruiting', 'applications'].includes(
       new URLSearchParams(window.location.search).get('view') ?? '',
     )
@@ -176,13 +143,13 @@ function TeamDirectory() {
         <div className="flex gap-2" role="group" aria-label="Lọc đội">
           <Button
             kind={view === 'all' ? 'primary' : 'secondary'}
-            onClick={() => setView('all')}
+            onClick={() => navigateTo('/teams')}
           >
             Khám phá
           </Button>
           <Button
             kind={view === 'mine' ? 'primary' : 'secondary'}
-            onClick={() => setView('mine')}
+            onClick={() => navigateTo('/teams?view=mine')}
           >
             Đội của tôi
           </Button>

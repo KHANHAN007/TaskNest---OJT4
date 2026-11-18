@@ -6,6 +6,7 @@ import type { ShellData } from './layout.types';
 
 type AppLayoutProps = {
   title?: string;
+  guest?: boolean;
   data: ShellData;
   timer?: ReactNode;
   actions?: ReactNode;
@@ -14,6 +15,7 @@ type AppLayoutProps = {
 
 export function AppLayout({
   title,
+  guest = false,
   data,
   timer,
   actions,
@@ -25,6 +27,7 @@ export function AppLayout({
   return (
     <div className="app-shell flex min-h-screen bg-canvas text-ink">
       <SideBar
+        guest={guest}
         open={sidebarOpen}
         onClose={closeSidebar}
         myTaskCount={data.myTaskCount}
@@ -33,6 +36,7 @@ export function AppLayout({
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <Navbar
+          guest={guest}
           title={title}
           user={data.user}
           unreadCount={data.unreadCount}
@@ -45,7 +49,7 @@ export function AppLayout({
           <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </main>
       </div>
-      <AiAssistant />
+      {!guest && <AiAssistant />}
     </div>
   );
 }

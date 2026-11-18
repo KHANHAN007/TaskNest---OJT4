@@ -46,7 +46,11 @@ import { AppLayout } from './layouts/AppLayout';
 import { RouteNoticePage } from './pages/RouteNoticePage';
 import ServiceStatusPage from './pages/ServiceStatusPage';
 import { navigateTo, replaceTo } from './router/location';
-import { resolveRoute, safeReturnTo } from './router/routes';
+import {
+  resolveRoute,
+  safeReturnTo,
+  isPrivateCommunityView,
+} from './router/routes';
 import { useClientNavigation } from './router/useClientNavigation';
 import { usePathname } from './router/usePathname';
 
@@ -61,7 +65,11 @@ export default function App() {
   }, [guestPage, route.kind]);
   useEffect(() => {
     if (guestPage && session.status === 'authenticated')
-      replaceTo(safeReturnTo(new URLSearchParams(window.location.search).get('returnTo')));
+      replaceTo(
+        safeReturnTo(
+          new URLSearchParams(window.location.search).get('returnTo'),
+        ),
+      );
   }, [guestPage, session.status]);
   const finishVerification = useCallback(
     () => replaceTo('/login', { emailVerified: true }),
@@ -75,11 +83,32 @@ export default function App() {
             <p>{session.message}</p>
             <button onClick={() => void checkSession()}>Thử lại</button>
           </>
-        ) : 'Đang kiểm tra phiên đăng nhập…'}
+        ) : (
+          'Đang kiểm tra phiên đăng nhập…'
+        )}
       </main>
     );
   }
-  if (route.kind === 'community') return <CommunityPage key={pathname + window.location.search} pathname={pathname} />;
+  if (
+    route.kind === 'community' &&
+    session.status !== 'authenticated' &&
+    !isPrivateCommunityView(pathname, window.location.search)
+  )
+    return (
+      <AppLayout
+        guest
+        data={{
+          user: { name: '', initials: '', specialty: '' },
+          hasPendingInvitations: false,
+          recentProjects: [],
+        }}
+      >
+        <CommunityPage
+          key={pathname + window.location.search}
+          pathname={pathname}
+        />
+      </AppLayout>
+    );
   if (route.kind === 'welcome') return <WelcomePage />;
   if (route.kind === 'register')
     return (
@@ -220,10 +249,16 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     pathname === '/my-projects' ||
     pathname === '/projects';
   const content =
-    !projectMatch &&
-    (projectRoute ||
-      (route.kind !== 'profile' && pathname !== '/notifications')) &&
-    collection.status !== 'ready' && !pathname.startsWith('/join/') ? (
+    route.kind === 'community' ? (
+      <CommunityPage
+        key={pathname + window.location.search}
+        pathname={pathname}
+      />
+    ) : !projectMatch &&
+      (projectRoute ||
+        (route.kind !== 'profile' && pathname !== '/notifications')) &&
+      collection.status !== 'ready' &&
+      !pathname.startsWith('/join/') ? (
       <div
         role="status"
         className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"
@@ -325,7 +360,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
           {timerError}
         </p>
       )}
-      {workspace.error && workspace.data && (
+      {route.kind !== 'community' && workspace.error && workspace.data && (
         <p
           role="alert"
           className="mb-5 rounded-xl border border-warning p-3 text-sm text-warning"
@@ -342,7 +377,9 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
           </button>
         </p>
       )}
-      <RealtimeBridge userId={sessionUser?.id} />
+      {route.kind !== 'community' && (
+        <RealtimeBridge userId={sessionUser?.id} />
+      )}
       {content}
     </AppLayout>
   );
