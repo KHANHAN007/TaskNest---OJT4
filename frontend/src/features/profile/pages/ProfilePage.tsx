@@ -4,6 +4,7 @@ import { PageHeader } from '../../../shared/ui/PageHeader';
 import { AppearanceCard } from '../components/AppearanceCard';
 import { useState } from 'react';
 import { Tabs } from '../../../shared/ui/Tabs';
+import { purposeLabels } from '../../../shared/account-purpose';
 import { ProfessionalProfileSection } from '../components/ProfessionalProfileForm';
 
 export function ProfilePage() {
@@ -22,6 +23,27 @@ export function ProfilePage() {
         description="Giới thiệu năng lực, tìm cơ hội hợp tác và quản lý tài khoản."
         actions={<LogoutButton />}
       />
+      <section className="my-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
+        <div>
+          <h2 className="text-sm font-semibold">
+            Mục đích sử dụng ·{' '}
+            {purposeLabels[session.user.accountPurpose ?? 'UNDECIDED']}
+          </h2>
+          <p className="mt-1 text-xs text-muted">
+            {session.user.onboardingStatus === 'COMPLETED'
+              ? 'Bạn có thể thay đổi lựa chọn và thông tin hợp tác bất cứ lúc nào.'
+              : 'Thiết lập đang để sau. Tiếp tục từ phần đã lưu khi bạn sẵn sàng.'}
+          </p>
+        </div>
+        <a
+          className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+          href="/setup?returnTo=%2Fprofile"
+        >
+          {session.user.onboardingStatus === 'COMPLETED'
+            ? 'Cập nhật mục đích sử dụng'
+            : 'Tiếp tục thiết lập'}
+        </a>
+      </section>
       <Tabs
         value={tab}
         onChange={setTab}

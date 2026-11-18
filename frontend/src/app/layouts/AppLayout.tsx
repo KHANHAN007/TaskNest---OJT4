@@ -7,6 +7,7 @@ import type { ShellData } from './layout.types';
 type AppLayoutProps = {
   title?: string;
   guest?: boolean;
+  assistant?: boolean;
   data: ShellData;
   timer?: ReactNode;
   actions?: ReactNode;
@@ -16,6 +17,7 @@ type AppLayoutProps = {
 export function AppLayout({
   title,
   guest = false,
+  assistant = true,
   data,
   timer,
   actions,
@@ -49,7 +51,7 @@ export function AppLayout({
           <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </main>
       </div>
-      {!guest && <AiAssistant />}
+      {!guest && assistant && <AiAssistant />}
     </div>
   );
 }

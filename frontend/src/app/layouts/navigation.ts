@@ -57,6 +57,7 @@ export function navigationTitle(pathname: string, search: string) {
   if (/^\/requests\//.test(pathname)) return 'Chi tiết yêu cầu';
   if (/^\/teams\//.test(pathname)) return 'Hồ sơ đội';
   if (/^\/members\//.test(pathname)) return 'Hồ sơ thành viên';
+  if (pathname === '/setup') return 'Thiết lập tài khoản';
   if (pathname === '/profile') return 'Hồ sơ cá nhân';
   if (pathname === '/notifications') return 'Thông báo';
   if (pathname === '/tasks/new') return 'Tạo nhiệm vụ';

@@ -24,4 +24,11 @@ public class RegisterRequest {
 
     @NotBlank(message = "Xác nhận mật khẩu không được để trống")
     private String confirmPassword;
+
+    @jakarta.validation.constraints.Pattern(regexp="UNDECIDED|CLIENT|DEVELOPER|BOTH", message="Mục đích sử dụng không hợp lệ")
+    private String accountPurpose;
+
+    public RegisterRequest(String fullName, String email, String password, String confirmPassword) {
+        this(fullName,email,password,confirmPassword,null);
+    }
 }

@@ -99,6 +99,22 @@ class AccountServiceImplTest {
     }
 
     @Test
+    void registrationRetainsPurposeAndHonorsExplicitDeferral() {
+        when(userRepository.findByEmail("new@example.test")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("password123")).thenReturn("hash");
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
+            User user=invocation.getArgument(0);user.setId("00000000-0000-4000-8000-000000000011");return user;
+        });
+        for(String purpose:java.util.List.of("CLIENT","DEVELOPER","BOTH","UNDECIDED")) {
+            var request=new RegisterRequest("New User","new@example.test","password123","password123",purpose);
+            var response=accountService.register(request);
+            assertEquals(purpose,response.getAccountPurpose());
+            assertEquals(purpose.equals("UNDECIDED")?"DEFERRED":"NOT_STARTED",response.getOnboardingStatus());
+            assertEquals(purpose.equals("UNDECIDED")?0:1,response.getOnboardingStep());
+        }
+    }
+
+    @Test
     void register_InvalidFullName_ThrowsValidationException() {
         RegisterRequest req = new RegisterRequest();
         req.setFullName("  ");

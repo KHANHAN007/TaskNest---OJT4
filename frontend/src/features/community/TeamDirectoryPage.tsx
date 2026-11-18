@@ -1,3 +1,4 @@
+import { UserAvatar } from '../profile/components/UserAvatar';
 import { Pagination } from './CommunityPagination';
 import { MarketplacePage } from './MarketplacePage';
 import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
@@ -553,7 +554,7 @@ function TeamDetails({ id }: { id: string }) {
                   href={'/members/' + member.user_id}
                   className={panelClass + ' hover:border-accent'}
                 >
-                  <h3 className="font-semibold">{member.display_name}</h3>
+                  <div className="flex items-center gap-3"><UserAvatar userId={member.user_id} name={member.display_name} publicProfile /><h3 className="font-semibold">{member.display_name}</h3></div>
                   {member.specialty && (
                     <p className="mt-1 break-words text-sm text-accent">
                       {member.specialty}
@@ -642,7 +643,7 @@ function MemberDetails({ id }: { id: string }) {
             }
           >
             <div>
-              <h1 className="text-3xl font-bold">{member.display_name}</h1>
+              <div className="flex items-center gap-4"><UserAvatar userId={id} name={member.display_name} publicProfile className="!size-16 text-xl" /><h1 className="text-3xl font-bold">{member.display_name}</h1></div>
               {member.professional?.headline && (
                 <p className="mt-2 break-words text-accent">
                   {member.professional.headline}

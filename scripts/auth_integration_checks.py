@@ -53,7 +53,7 @@ class AuthChecks:
     def first_start(self):
         self.expect_status(self.request('/api/identity/status'), 200)
         self.expect_status(self.request('/api/identity/auth/register', {
-            'fullName': 'Auth Regression', 'email': self.email,
+            'fullName': 'Auth Regression', 'email': self.email, 'accountPurpose': 'BOTH',
             'password': self.password, 'confirmPassword': self.password,
         }), 201)
         self.expect_status(self.login(), 403)
@@ -65,6 +65,7 @@ class AuthChecks:
         assert isinstance(account_id, str) and uuid.UUID(account_id).version == 4
         self.checks += 1
         assert 'refreshToken' not in login[1]['data']
+        self.check_onboarding(login[1]['data']['accessToken'], account_id)
         original = self.cookies['tasknest_refresh']
         self.expect_status(self.request('/api/identity/auth/refresh-token', {}, origin='https://foreign.example.test'), 403)
         self.expect_status(self.request('/api/identity/auth/refresh-token', {}, csrf=False), 403)
@@ -134,11 +135,53 @@ class AuthChecks:
         self.buckets_before_restart = self.query('SELECT SUM(request_count) FROM auth_rate_limit_buckets;', 'identity')
         print(f'PASS: {self.checks} live auth checks (origin, CSRF, limiter, replay, concurrency, resend, validation)', flush=True)
 
+    def check_onboarding(self, token, account_id):
+        import base64
+        import struct
+        import zlib
+        def image(rgb):
+            def chunk(kind, data):
+                return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+            png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(b'\0' + bytes(rgb))) + chunk(b'IEND', b'')
+            return base64.b64encode(png).decode()
+        path = '/api/identity/onboarding'
+        self.expect_status(self.request(path), 401)
+        state = self.expect_status(self.request(path, access_token=token), 200)[1]['data']
+        assert state['user']['accountPurpose'] == 'BOTH' and state['user']['onboardingStatus'] == 'NOT_STARTED' and state['user']['onboardingStep'] == 1
+        draft = {'company': 'Đội sản phẩm Việt', 'location': 'Hà Nội', 'goals': '', 'headline': 'React Developer', 'about': '', 'skills': ['React'], 'publishProfile': False, 'shareAvatar': False}
+        body = {'purpose': 'BOTH', 'status': 'DEFERRED', 'step': 2, 'version': state['user']['version'], 'draft': draft, 'userId': 'forged-account'}
+        saved = self.expect_status(self.request(path, body, method='PUT', access_token=token), 200)[1]['data']
+        assert saved['user']['id'] == account_id and saved['user']['onboardingStatus'] == 'DEFERRED'
+        assert self.request(path, access_token=token)[1]['data']['draft'] == draft
+        self.expect_status(self.request(path, body, method='PUT', access_token=token), 409)
+        profile = {'fullName': 'Auth Regression', 'jobTitle': 'Developer', 'bio': 'Profile test', 'version': saved['user']['version'], 'avatarBase64': image((255, 0, 0)), 'avatarPublic': False}
+        user = self.expect_status(self.request('/api/identity/profile', profile, method='PUT', access_token=token), 200)[1]['data']
+        public = '/api/identity/public/avatars/' + account_id
+        self.expect_status(self.request(public), 404)
+        self.expect_status(self.request('/api/identity/profile/avatar', access_token=token), 200)
+        complete = {**body, 'status': 'COMPLETED', 'step': 3, 'version': user['version']}
+        self.expect_status(self.request(path, complete, method='PUT', access_token=token), 400)
+        draft.update(goals='Cần đội phát triển website quản lý lịch hẹn.', about='Phát triển ứng dụng React và phối hợp cùng đội triển khai sản phẩm.', shareAvatar=True)
+        completed = self.expect_status(self.request(path, complete, method='PUT', access_token=token), 200)[1]['data']
+        assert completed['user']['onboardingStatus'] == 'COMPLETED'
+        first_image = self.expect_status(self.request(public), 200)[1]
+        assert isinstance(first_image, bytes)
+        updated = self.expect_status(self.request('/api/identity/profile', {**profile, 'version': completed['user']['version'], 'avatarBase64': image((0, 0, 255)), 'avatarPublic': True}, method='PUT', access_token=token), 200)[1]['data']
+        assert self.expect_status(self.request(public), 200)[1] != first_image
+        self.expect_status(self.request('/api/identity/profile', {**profile, 'version': updated['version'], 'avatarBase64': None, 'avatarPublic': False}, method='PUT', access_token=token), 200)
+        self.expect_status(self.request(public), 404)
+        self.expect_status(self.request('/api/identity/profile/avatar', access_token=token), 200)
+        self.onboarding_before_restart = self.request(path, access_token=token)[1]['data']
+        deferred = self.expect_status(self.request('/api/identity/auth/register', {'fullName': 'Deferred Setup', 'email': 'deferred-setup@example.test', 'password': self.password, 'confirmPassword': self.password, 'accountPurpose': 'UNDECIDED'}), 201)[1]['data']
+        assert deferred['onboardingStatus'] == 'DEFERRED' and deferred['accountPurpose'] == 'UNDECIDED'
+        print('PASS: onboarding intent, persisted deferral/drafts, stale versions, completion and canonical opt-in avatar updates', flush=True)
+
     def after_restart(self, port):
         self.port = port
         assert self.request('/api/identity/.well-known/jwks.json')[1] == self.jwks
         assert self.query('SELECT SUM(request_count) FROM auth_rate_limit_buckets;', 'identity') == self.buckets_before_restart
-        self.expect_status(self.request('/api/identity/auth/refresh-token', {}), 200)
+        refreshed = self.expect_status(self.request('/api/identity/auth/refresh-token', {}), 200)
+        assert self.request('/api/identity/onboarding', access_token=refreshed[1]['data']['accessToken'])[1]['data'] == self.onboarding_before_restart
         self.checks += 2
         print('PASS: stable JWKS, existing refresh session and durable rate budgets after restart', flush=True)
 

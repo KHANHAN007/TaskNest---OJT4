@@ -1,0 +1,93 @@
+import type { SessionUser } from '../../auth';
+import type { ProfessionalProfile } from './professional-profile';
+export type OnboardingDraft = {
+  company: string;
+  location: string;
+  goals: string;
+  headline: string;
+  about: string;
+  skills: string[];
+  publishProfile: boolean;
+  shareAvatar: boolean;
+};
+export type OnboardingState = {
+  user: SessionUser;
+  draft: Partial<OnboardingDraft>;
+};
+export const needsOnboarding = (user?: SessionUser) =>
+  !!user &&
+  ['NOT_STARTED', 'IN_PROGRESS'].includes(user.onboardingStatus ?? '');
+export const isDeveloper = (purpose: string) =>
+  purpose === 'DEVELOPER' || purpose === 'BOTH';
+export const isClient = (purpose: string) =>
+  purpose === 'CLIENT' || purpose === 'BOTH';
+export function setupDestination(value: string | null) {
+  return value?.split(/[?#]/, 1)[0] === '/setup' ? '/dashboard' : value;
+}
+export function draftFrom(
+  state: OnboardingState,
+  profile?: ProfessionalProfile,
+): OnboardingDraft {
+  const draft = {
+    company: '',
+    location: profile?.location ?? '',
+    goals: '',
+    headline: profile?.headline ?? '',
+    about: profile?.about ?? '',
+    skills: profile?.skills ?? [],
+    publishProfile: profile?.is_public ?? false,
+    shareAvatar: state.user.avatarPublic ?? false,
+    ...state.draft,
+  };
+  if (state.user.onboardingStatus === 'COMPLETED') {
+    draft.shareAvatar = state.user.avatarPublic ?? false;
+    if (profile?.configured) {
+      draft.headline = profile.headline ?? '';
+      draft.about = profile.about ?? '';
+      draft.location = profile.location ?? '';
+      draft.skills = profile.skills ?? [];
+      draft.publishProfile = profile.is_public ?? false;
+    }
+  }
+  return draft;
+}
+export function setupError(purpose: string, draft: OnboardingDraft) {
+  if (!['CLIENT', 'DEVELOPER', 'BOTH'].includes(purpose))
+    return 'Chọn mục đích sử dụng trước khi hoàn tất.';
+  if (isClient(purpose) && draft.goals.trim().length < 20)
+    return 'Mô tả nhu cầu hợp tác ít nhất 20 ký tự.';
+  if (
+    isDeveloper(purpose) &&
+    (!draft.headline.trim() ||
+      draft.about.trim().length < 20 ||
+      !draft.skills.length)
+  )
+    return 'Bổ sung chuyên môn, giới thiệu ít nhất 20 ký tự và ít nhất một kỹ năng.';
+  if (
+    draft.skills.length > 20 ||
+    draft.skills.some((skill) => skill.length > 40)
+  )
+    return 'Tối đa 20 kỹ năng, mỗi kỹ năng không quá 40 ký tự.';
+}
+export function professionalSetupInput(
+  profile: ProfessionalProfile,
+  draft: OnboardingDraft,
+) {
+  return {
+    headline: draft.headline.trim(),
+    about: draft.about.trim(),
+    location: draft.location.trim(),
+    skills: draft.skills,
+    experienceYears: profile.experience_years ?? null,
+    desiredRoles: profile.desired_roles ?? [],
+    collaborationModes: profile.collaboration_modes ?? [],
+    availability: profile.availability ?? 'BUSY',
+    weeklyHours: profile.weekly_hours ?? null,
+    githubUrl: profile.github_url ?? null,
+    linkedinUrl: profile.linkedin_url ?? null,
+    websiteUrl: profile.website_url ?? null,
+    portfolioItems: profile.portfolio_items ?? [],
+    isPublic: draft.publishProfile,
+    version: profile.version,
+  };
+}

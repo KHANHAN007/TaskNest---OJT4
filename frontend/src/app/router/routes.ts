@@ -9,6 +9,7 @@ const workspacePages: Record<string, string> = {
   '/invitations': 'Lời mời và yêu cầu',
   '/notifications': 'Thông báo',
   '/tasks/new': 'Tạo nhiệm vụ',
+  '/setup': 'Thiết lập tài khoản',
 };
 
 type Route =

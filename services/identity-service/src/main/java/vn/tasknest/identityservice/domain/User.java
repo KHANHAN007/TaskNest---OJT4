@@ -41,6 +41,17 @@ public class User {
     @Column(name = "bio", nullable = false, length = 500)
     private String bio = "";
 
+    @Column(name = "account_purpose", nullable = false, length = 12)
+    private String accountPurpose = "UNDECIDED";
+    @Column(name = "onboarding_status", nullable = false, length = 12)
+    private String onboardingStatus = "DEFERRED";
+    @Column(name = "onboarding_step", nullable = false)
+    private int onboardingStep;
+    @Column(name = "onboarding_draft", nullable = false, columnDefinition = "TEXT")
+    private String onboardingDraft = "{}";
+    @Column(name = "avatar_public", nullable = false)
+    private boolean avatarPublic;
+
     @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
 
