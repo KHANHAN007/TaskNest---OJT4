@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify team reputation through Gateway, Work, Flyway and disposable MySQL."""
 import concurrent.futures
+from datetime import datetime, timedelta, timezone
 import http.server
 import importlib.util
 import json
@@ -173,7 +174,10 @@ def main():
             request(public + "/likes/MEMBER/" + base.MEMBER, token="valid-other", body={"value": True}, method="PUT")
             assert request(public + "/members/" + base.MEMBER, token=None)["likes"] == 1
 
-            project = request("/api/work/projects", body={"name": "Dự án khách hàng riêng tư", "description": "Bàn giao website quản lý lịch hẹn cho khách hàng.", "startsOn": "2026-11-01", "endsOn": "2027-01-01"}, expected=201)["id"]
+            today = datetime.now(timezone(timedelta(hours=7))).date()
+            # Tomorrow also remains valid if the run crosses Vietnamese midnight.
+            fixture_day = today + timedelta(days=1)
+            project = request("/api/work/projects", body={"name": "Dự án khách hàng riêng tư", "description": "Bàn giao website quản lý lịch hẹn cho khách hàng.", "startsOn": str(fixture_day), "endsOn": str(fixture_day + timedelta(days=60))}, expected=201)["id"]
             sql(f"INSERT INTO project_memberships(project_id,user_id,status,joined_at,added_by) VALUES({project},'{base.OTHER}','ACTIVE',UTC_TIMESTAMP(6),'{base.OWNER}'),({project},'{base.MEMBER}','ACTIVE',UTC_TIMESTAMP(6),'{base.OWNER}');")
             reputation = f"/api/work/projects/{project}/reputation"
             request(reputation, body={"teamId": team, "customerId": base.MEMBER}, method="PUT", expected=409)
@@ -187,11 +191,11 @@ def main():
             request(reputation + "/accept", token="valid-other", body={}, method="PUT")
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT", expected=409)
             tasks = f"/api/work/projects/{project}/tasks"
-            task = request(tasks, body={"title": "Bàn giao website lịch hẹn", "description": "Hoàn thiện và kiểm thử sản phẩm.", "assigneeId": base.MEMBER, "priority": "HIGH", "startsOn": "2026-11-18", "deadlineOn": "2026-12-01", "estimatedSeconds": 3600}, expected=201)
+            task = request(tasks, body={"title": "Bàn giao website lịch hẹn", "description": "Hoàn thiện và kiểm thử sản phẩm.", "assigneeId": base.MEMBER, "priority": "HIGH", "startsOn": str(fixture_day), "deadlineOn": str(fixture_day + timedelta(days=14)), "estimatedSeconds": 3600}, expected=201)
             # Milestone plans, deliveries and customer acceptance use the same project permissions.
             milestones = f"/api/work/projects/{project}/milestones"
             plan = {"title": "Bàn giao website lịch hẹn", "criteria": ["Đặt lịch và tra cứu lịch hẹn hoạt động", "Có hướng dẫn sử dụng và bàn giao mã nguồn"],
-                    "dueOn": "2026-12-01", "taskIds": [task], "requestId": str(uuid.uuid4())}
+                    "dueOn": str(fixture_day + timedelta(days=14)), "taskIds": [task], "requestId": str(uuid.uuid4())}
             request(milestones, token=None, expected=401)
             request(milestones, token="valid-outsider", expected=404)
             request(milestones, token="valid-other", body=plan, expected=403)
@@ -261,8 +265,6 @@ def main():
             assert len(request(reputation + "/history")) == 3
             request(reputation + "/history", token="valid-outsider", expected=404)
             # Customer requests and team proposals become a real project atomically.
-            from datetime import datetime, timedelta, timezone
-            today = datetime.now(timezone(timedelta(hours=7))).date()
             market = public + "/requests"
             request_body = {
                 "title": "Xây dựng website đặt lịch theo yêu cầu",
