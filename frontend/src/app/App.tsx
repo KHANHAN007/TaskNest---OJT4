@@ -1,4 +1,5 @@
 import { TasksNeedingReviewPage } from '../features/tasks/pages/TasksNeedingReviewPage';
+import { CommunityPage } from '../features/community/TeamDirectoryPage';
 import { countActionableInvitations } from '../features/projects';
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
 import { useCallback, useEffect } from 'react';
@@ -56,8 +57,8 @@ export default function App() {
   const session = useSession();
   const guestPage = ['welcome', 'login', 'register'].includes(route.kind);
   useEffect(() => {
-    if (guestPage) void checkSession();
-  }, [guestPage]);
+    if (guestPage || route.kind === 'community') void checkSession();
+  }, [guestPage, route.kind]);
   useEffect(() => {
     if (guestPage && session.status === 'authenticated')
       replaceTo(safeReturnTo(new URLSearchParams(window.location.search).get('returnTo')));
@@ -78,6 +79,7 @@ export default function App() {
       </main>
     );
   }
+  if (route.kind === 'community') return <CommunityPage key={pathname + window.location.search} pathname={pathname} />;
   if (route.kind === 'welcome') return <WelcomePage />;
   if (route.kind === 'register')
     return (

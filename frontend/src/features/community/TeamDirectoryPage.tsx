@@ -1,0 +1,747 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Button } from '../../shared/ui/Button';
+import { BrandLogo } from '../../shared/ui/BrandLogo';
+import { useSession } from '../auth';
+import { navigateTo } from '../../app/router/location';
+import {
+  communityRequest,
+  dateLabel,
+  errorMessage,
+  inputClass,
+  panelClass,
+  strengths,
+  useCommunityResource,
+  type Team,
+  type TeamProfile,
+  type MemberProfile,
+  type MyTeams,
+  type Review,
+} from './community.api';
+
+export function CommunityPage({ pathname }: { pathname: string }) {
+  const session = useSession();
+  const teamId = pathname.match(/^\/teams\/([1-9]\d*)$/)?.[1];
+  const memberId = pathname.match(/^\/members\/([0-9a-f-]{36})$/)?.[1];
+  return (
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="border-b border-line bg-surface px-5 py-4">
+        <nav
+          className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4"
+          aria-label="Điều hướng cộng đồng"
+        >
+          <a href="/teams">
+            <BrandLogo />
+          </a>
+          <div className="flex items-center gap-5 text-sm font-semibold">
+            <a href="/teams" className="text-accent">
+              Khám phá đội dev
+            </a>
+            {session.status === 'authenticated' ? (
+              <>
+                <a href="/teams?view=mine">Đội của tôi</a>
+                <a href="/dashboard">Không gian làm việc</a>
+              </>
+            ) : (
+              <a href="/login?returnTo=/teams">Đăng nhập</a>
+            )}
+          </div>
+        </nav>
+      </header>
+      <main className="mx-auto max-w-6xl space-y-6 px-5 py-8">
+        {teamId ? (
+          <TeamDetails id={teamId} />
+        ) : memberId ? (
+          <MemberDetails id={memberId} />
+        ) : (
+          <TeamDirectory />
+        )}
+      </main>
+    </div>
+  );
+}
+function Status({
+  error,
+  loading,
+  retry,
+  children,
+}: {
+  error?: string;
+  loading: boolean;
+  retry: () => unknown;
+  children: ReactNode;
+}) {
+  if (error)
+    return (
+      <div role="alert" className={panelClass}>
+        <p className="mb-3 text-danger">{error}</p>
+        <Button onClick={() => void retry()}>Thử lại</Button>
+      </div>
+    );
+  if (loading)
+    return (
+      <p role="status" className="py-6 text-muted">
+        Đang tải…
+      </p>
+    );
+  return children;
+}
+function TeamDirectory() {
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [view, setView] = useState(
+    new URLSearchParams(window.location.search).get('view') === 'mine'
+      ? 'mine'
+      : 'all',
+  );
+  const resource = useCommunityResource<{ items: Team[]; total: number }>(
+    `community/teams?search=${encodeURIComponent(query)}&page=${page}`,
+  );
+  const mine = useCommunityResource<MyTeams>(
+    resource.user ? 'community/me' : null,
+  );
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function respond(team: number, value: boolean) {
+    setBusy(true);
+    setMessage('');
+    try {
+      await communityRequest(
+        `community/teams/${team}/invitation`,
+        resource.user,
+        { value },
+        'PUT',
+      );
+      await mine.reload();
+      setMessage(
+        value
+          ? 'Bạn đã tham gia đội. Tên của bạn sẽ xuất hiện trên hồ sơ đội.'
+          : 'Đã từ chối lời mời.',
+      );
+    } catch (error) {
+      setMessage(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const list = view === 'mine' ? mine.data?.teams : resource.data?.items;
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">Tìm đội phát triển phù hợp</h1>
+          <p className="mt-2 text-muted">
+            Khám phá chuyên môn, thành viên và đánh giá từ khách hàng đã hợp
+            tác.
+          </p>
+        </div>
+        {resource.user && (
+          <Button onClick={() => setCreating((value) => !value)}>
+            {creating ? 'Đóng biểu mẫu' : 'Tạo hồ sơ đội'}
+          </Button>
+        )}
+      </div>
+      {creating && resource.user && (
+        <TeamForm
+          user={resource.user}
+          onSaved={(id) => navigateTo('/teams/' + id)}
+        />
+      )}
+      {resource.user && (
+        <div className="flex gap-2" role="group" aria-label="Lọc đội">
+          <Button
+            kind={view === 'all' ? 'primary' : 'secondary'}
+            onClick={() => setView('all')}
+          >
+            Khám phá
+          </Button>
+          <Button
+            kind={view === 'mine' ? 'primary' : 'secondary'}
+            onClick={() => setView('mine')}
+          >
+            Đội của tôi
+          </Button>
+        </div>
+      )}
+      {mine.error && (
+        <p role="alert" className="text-danger">
+          {mine.error}{' '}
+          <button onClick={() => void mine.reload()}>Thử lại</button>
+        </p>
+      )}
+      {mine.data?.invitations.map((invitation) => (
+        <div key={invitation.team_id} className={panelClass}>
+          <p className="mb-2">
+            Bạn được mời tham gia{' '}
+            <a
+              className="font-semibold text-accent"
+              href={'/teams/' + invitation.team_id}
+            >
+              {invitation.name}
+            </a>
+            .
+          </p>
+          <p className="mb-3 text-sm text-muted">
+            Chấp nhận sẽ công khai tên của bạn trong danh sách thành viên đội.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              disabled={busy}
+              onClick={() => void respond(invitation.team_id, true)}
+            >
+              Chấp nhận
+            </Button>
+            <Button
+              kind="secondary"
+              disabled={busy}
+              onClick={() => void respond(invitation.team_id, false)}
+            >
+              Từ chối
+            </Button>
+          </div>
+        </div>
+      ))}
+      {message && <p role="status">{message}</p>}
+      {view === 'all' && (
+        <form
+          className="flex gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(search);
+            setPage(0);
+          }}
+        >
+          <input
+            aria-label="Tên đội hoặc kỹ năng"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            maxLength={100}
+            className={inputClass}
+            placeholder="Tìm theo tên đội hoặc kỹ năng…"
+          />
+          <Button type="submit">Tìm kiếm</Button>
+        </form>
+      )}
+      <Status
+        error={view === 'mine' ? mine.error : resource.error}
+        loading={
+          !resource.data || (view === 'mine' && !!resource.user && !mine.data)
+        }
+        retry={view === 'mine' ? mine.reload : resource.reload}
+      >
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {list?.map((team) => (
+            <a
+              key={team.id}
+              href={'/teams/' + team.id}
+              className={panelClass + ' transition hover:border-accent'}
+            >
+              <h2 className="text-xl font-semibold">{team.name}</h2>
+              <p className="mt-2 line-clamp-3 text-sm text-muted">
+                {team.description}
+              </p>
+              <p className="mt-4 text-sm text-accent">
+                {team.skills || 'Chưa cập nhật chuyên môn'}
+              </p>
+              {view === 'all' && (
+                <p className="mt-3 text-sm">
+                  {team.rating == null
+                    ? 'Chưa có đánh giá'
+                    : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count} đánh giá`}{' '}
+                  · {team.likes} lượt thích
+                </p>
+              )}
+              <p className="mt-3 text-xs text-muted">
+                {team.accepting_work
+                  ? 'Đang nhận dự án'
+                  : 'Tạm ngừng nhận dự án'}
+              </p>
+            </a>
+          ))}
+        </div>
+        {list?.length === 0 && (
+          <p className={panelClass}>Chưa có đội phù hợp.</p>
+        )}
+        {view === 'all' && (
+          <Pagination
+            page={page}
+            total={resource.data?.total ?? 0}
+            size={12}
+            onChange={setPage}
+          />
+        )}
+      </Status>
+    </>
+  );
+}
+function TeamForm({
+  user,
+  team,
+  onSaved,
+}: {
+  user: string;
+  team?: Team;
+  onSaved: (id: number) => void;
+}) {
+  const [name, setName] = useState(team?.name ?? '');
+  const [description, setDescription] = useState(team?.description ?? '');
+  const [skills, setSkills] = useState(team?.skills ?? '');
+  const [accepting, setAccepting] = useState(team?.accepting_work ?? true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const id = await communityRequest<number>(
+        'community/teams' + (team ? '/' + team.id : ''),
+        user,
+        {
+          name,
+          description,
+          skills,
+          acceptingWork: accepting,
+          version: team?.version,
+        },
+        team ? 'PUT' : 'POST',
+      );
+      onSaved(team?.id ?? id);
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form
+      onSubmit={(event) => void submit(event)}
+      className={panelClass + ' space-y-4'}
+    >
+      <h2 className="text-lg font-semibold">
+        {team ? 'Chỉnh sửa hồ sơ đội' : 'Tạo hồ sơ đội công khai'}
+      </h2>
+      <label className="block text-sm font-medium">
+        Tên đội
+        <input
+          required
+          minLength={3}
+          maxLength={100}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <label className="block text-sm font-medium">
+        Giới thiệu
+        <textarea
+          required
+          minLength={10}
+          maxLength={1500}
+          rows={4}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <label className="block text-sm font-medium">
+        Chuyên môn
+        <input
+          maxLength={300}
+          value={skills}
+          onChange={(event) => setSkills(event.target.value)}
+          className={inputClass}
+          placeholder="React, Java, thiết kế giao diện…"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={accepting}
+          onChange={(event) => setAccepting(event.target.checked)}
+        />
+        Đang nhận dự án
+      </label>
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+      <Button type="submit" loading={busy}>
+        Lưu hồ sơ
+      </Button>
+    </form>
+  );
+}
+export function Pagination({
+  page,
+  total,
+  size,
+  onChange,
+}: {
+  page: number;
+  total: number;
+  size: number;
+  onChange: (value: number) => void;
+}) {
+  if (total <= size) return null;
+  return (
+    <div className="flex items-center justify-end gap-3 py-3">
+      <Button
+        kind="secondary"
+        disabled={page === 0}
+        onClick={() => onChange(page - 1)}
+      >
+        Trước
+      </Button>
+      <span className="text-sm">
+        Trang {page + 1} / {Math.ceil(total / size)}
+      </span>
+      <Button
+        kind="secondary"
+        disabled={(page + 1) * size >= total}
+        onClick={() => onChange(page + 1)}
+      >
+        Sau
+      </Button>
+    </div>
+  );
+}
+function LikeButton({
+  type,
+  id,
+  liked,
+  count,
+  onChanged,
+}: {
+  type: 'TEAM' | 'MEMBER';
+  id: string;
+  liked: boolean;
+  count: number;
+  onChanged: () => unknown;
+}) {
+  const session = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function change() {
+    if (session.status !== 'authenticated') {
+      navigateTo(
+        '/login?returnTo=' + encodeURIComponent(window.location.pathname),
+      );
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await communityRequest(
+        `community/likes/${type}/${id}`,
+        session.user.id,
+        { value: !liked },
+        'PUT',
+      );
+      await onChanged();
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div>
+      <Button
+        kind={liked ? 'primary' : 'secondary'}
+        aria-pressed={liked}
+        loading={busy}
+        onClick={() => void change()}
+      >
+        {liked ? '♥ Đã thích' : '♡ Thích'} · {count}
+      </Button>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+export function ReviewCard({ review }: { review: Review }) {
+  return (
+    <article className={panelClass + ' space-y-3'}>
+      <div className="flex flex-wrap justify-between gap-2">
+        <h3 className="font-semibold">{review.customer_name}</h3>
+        <span className="text-accent">
+          ★ {Number(review.rating).toFixed(1)}/5
+        </span>
+      </div>
+      <p className="text-xs text-muted">
+        Đã hợp tác ·{' '}
+        {review.project_public_name ?? 'Dự án được khách hàng giữ riêng tư'} ·{' '}
+        {dateLabel(review.created_at)}
+      </p>
+      <p className="whitespace-pre-wrap break-words text-sm">
+        {review.comment}
+      </p>
+      <p className="text-xs text-muted">
+        Chất lượng {review.quality}/5 · Tiến độ {review.schedule}/5 · Giao tiếp{' '}
+        {review.communication}/5 · Hỗ trợ {review.support}/5
+      </p>
+      {review.would_rehire && (
+        <p className="text-sm text-success">Sẵn sàng hợp tác lại</p>
+      )}
+      {review.reply && (
+        <div className="rounded-xl bg-panel p-3">
+          <p className="mb-1 text-xs font-semibold">Phản hồi từ đội</p>
+          <p className="whitespace-pre-wrap break-words text-sm">
+            {review.reply}
+          </p>
+        </div>
+      )}
+    </article>
+  );
+}
+function TeamDetails({ id }: { id: string }) {
+  const [page, setPage] = useState(0);
+  const resource = useCommunityResource<TeamProfile>(
+    `community/teams/${id}?page=${page}`,
+  );
+  const [editing, setEditing] = useState(false);
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function invite(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage('');
+    try {
+      await communityRequest(
+        `community/teams/${id}/invitations`,
+        resource.user,
+        { email },
+        'POST',
+      );
+      setEmail('');
+      setMessage('Đã gửi lời mời. Người nhận xem trong Đội của tôi.');
+    } catch (error) {
+      setMessage(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const team = resource.data;
+  return (
+    <Status error={resource.error} loading={!team} retry={resource.reload}>
+      {team && (
+        <>
+          <a href="/teams" className="text-sm text-accent">
+            ← Khám phá đội dev
+          </a>
+          <section className={panelClass + ' space-y-4'}>
+            <div className="flex flex-wrap justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-bold">{team.name}</h1>
+                <p className="mt-2 text-sm text-muted">
+                  {team.accepting_work
+                    ? 'Đang nhận dự án'
+                    : 'Tạm ngừng nhận dự án'}
+                </p>
+              </div>
+              <LikeButton
+                type="TEAM"
+                id={id}
+                liked={team.liked}
+                count={team.likes}
+                onChanged={resource.reload}
+              />
+            </div>
+            <p className="whitespace-pre-wrap break-words">
+              {team.description}
+            </p>
+            <p className="text-sm text-accent">{team.skills}</p>
+            <div className="flex flex-wrap gap-5 border-t border-line pt-4 text-sm">
+              <span>{team.member_count} thành viên</span>
+              <span>{team.completed_projects} dự án đã nghiệm thu</span>
+              <span>
+                {team.rating == null
+                  ? 'Chưa có đánh giá'
+                  : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count} đánh giá`}
+              </span>
+            </div>
+            {team.isOwner && (
+              <Button
+                kind="secondary"
+                onClick={() => setEditing((value) => !value)}
+              >
+                {editing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}
+              </Button>
+            )}
+          </section>
+          {editing && resource.user && (
+            <TeamForm
+              key={team.version}
+              user={resource.user}
+              team={team}
+              onSaved={() => {
+                setEditing(false);
+                void resource.reload();
+              }}
+            />
+          )}
+          <section>
+            <h2 className="mb-3 text-xl font-semibold">Thành viên</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {team.members.map((member) => (
+                <a
+                  key={member.user_id}
+                  href={'/members/' + member.user_id}
+                  className={panelClass + ' hover:border-accent'}
+                >
+                  <h3 className="font-semibold">{member.display_name}</h3>
+                  <p className="mt-2 text-xs text-muted">
+                    {member.likes} lượt thích · {member.recognitions} ghi nhận
+                    từ khách hàng
+                  </p>
+                </a>
+              ))}
+            </div>
+          </section>
+          {team.isOwner && (
+            <form
+              onSubmit={(event) => void invite(event)}
+              className={panelClass + ' space-y-3'}
+            >
+              <h2 className="font-semibold">Mời thành viên</h2>
+              <label className="block text-sm">
+                Email tài khoản đã xác minh
+                <input
+                  type="email"
+                  required
+                  maxLength={254}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <Button type="submit" loading={busy}>
+                Gửi lời mời
+              </Button>
+              {message && (
+                <p role="status" className="text-sm">
+                  {message}
+                </p>
+              )}
+            </form>
+          )}
+          <section className="space-y-3">
+            <h2 className="text-xl font-semibold">Khách hàng đánh giá</h2>
+            {team.reviews.length ? (
+              team.reviews.map((review) => (
+                <ReviewCard key={review.project_id} review={review} />
+              ))
+            ) : (
+              <p className={panelClass + ' text-sm text-muted'}>
+                Đánh giá sẽ xuất hiện sau khi khách hàng nghiệm thu và gửi nhận
+                xét.
+              </p>
+            )}
+            <Pagination
+              page={page}
+              total={team.review_count}
+              size={10}
+              onChange={setPage}
+            />
+          </section>
+        </>
+      )}
+    </Status>
+  );
+}
+function MemberDetails({ id }: { id: string }) {
+  const [page, setPage] = useState(0);
+  const resource = useCommunityResource<MemberProfile>(
+    `community/members/${id}?page=${page}`,
+  );
+  const member = resource.data;
+  return (
+    <Status error={resource.error} loading={!member} retry={resource.reload}>
+      {member && (
+        <>
+          <a href="/teams" className="text-sm text-accent">
+            ← Khám phá đội dev
+          </a>
+          <section
+            className={
+              panelClass + ' flex flex-wrap items-center justify-between gap-4'
+            }
+          >
+            <div>
+              <h1 className="text-3xl font-bold">{member.display_name}</h1>
+              <p className="mt-2 text-muted">
+                {member.recognitionCount} ghi nhận từ khách hàng
+              </p>
+            </div>
+            <LikeButton
+              type="MEMBER"
+              id={id}
+              count={member.likes}
+              liked={member.liked}
+              onChanged={resource.reload}
+            />
+          </section>
+          <div className="flex flex-wrap gap-3">
+            {member.teams.map((team) => (
+              <a
+                key={team.id}
+                className="rounded-xl border border-line px-4 py-2 text-sm text-accent"
+                href={'/teams/' + team.id}
+              >
+                {team.name}
+              </a>
+            ))}
+          </div>
+          <h2 className="text-xl font-semibold">Ghi nhận đóng góp</h2>
+          {member.recognitions.map((item, index) => (
+            <article key={index} className={panelClass + ' space-y-3'}>
+              <p className="font-semibold">
+                {item.customer_name}{' '}
+                <span className="text-xs font-normal text-muted">
+                  · Đã hợp tác · {dateLabel(item.updated_at)}
+                </span>
+              </p>
+              <p className="whitespace-pre-wrap break-words text-sm">
+                {item.comment}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {item.strengths.split(',').map((strength) => (
+                  <span
+                    key={strength}
+                    className="rounded-lg bg-panel px-3 py-1 text-xs"
+                  >
+                    {strengths[strength as keyof typeof strengths]}
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs text-muted">
+                {item.project_public_name ?? 'Dự án riêng tư'} ·{' '}
+                <a href={'/teams/' + item.team_id} className="text-accent">
+                  {item.team_name}
+                </a>
+              </p>
+            </article>
+          ))}
+          {!member.recognitions.length && (
+            <p className={panelClass + ' text-muted'}>
+              Chưa có ghi nhận từ khách hàng.
+            </p>
+          )}
+          <Pagination
+            page={page}
+            total={member.recognitionCount}
+            size={10}
+            onChange={setPage}
+          />
+        </>
+      )}
+    </Status>
+  );
+}

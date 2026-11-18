@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { resolveRoute, requiresSession, safeReturnTo } from './routes';
 
 describe('route resolution', () => {
+  it('allows public team and member profiles and returns there after login', () => {
+    for (const path of ['/teams', '/teams/17', '/members/00000000-0000-4000-8000-000000000001']) {
+      expect(resolveRoute(path).kind).toBe('community');
+      expect(requiresSession(path)).toBe(false);
+      expect(safeReturnTo(path)).toBe(path);
+    }
+    expect(resolveRoute('/teams/17/invitations').kind).toBe('not-found');
+    expect(requiresSession('/teams/17/invitations')).toBe(true);
+  });
   it('keeps welcome separate from unknown URLs', () => {
     expect(resolveRoute('/').kind).toBe('welcome');
     for (const path of [
