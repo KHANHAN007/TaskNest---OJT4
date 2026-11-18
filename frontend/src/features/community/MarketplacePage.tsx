@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { ProposalDiscussion } from './ProposalDiscussion';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import { navigateTo } from '../../app/router/location';
@@ -505,6 +506,13 @@ function RequestProposals({
   const proposals = useCommunityResource<MarketplacePageResult<Proposal>>(
     `community/requests/${request.id}/proposals?page=${page}`,
   );
+  const reloadProposals = proposals.reload;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void reloadProposals();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [reloadProposals]);
   const mine = useCommunityResource<MyTeams>(
     !request.isOwner && request.status === 'OPEN' ? 'community/me' : null,
   );
@@ -648,6 +656,13 @@ function RequestProposals({
                     )
                   )}
                 </div>
+              )}
+              {user && (
+                <ProposalDiscussion
+                  proposal={proposal}
+                  user={user}
+                  onChanged={proposals.reload}
+                />
               )}
             </article>
           ))}

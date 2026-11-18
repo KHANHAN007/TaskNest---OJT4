@@ -143,8 +143,13 @@ public class MarketplaceService {
         }
         long total=db.queryForObject("SELECT COUNT(*) FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=?"+condition,Long.class,parameters.toArray());
         parameters.add(page*20);
+        parameters.add(0,actor.userId());
+        parameters.add(0,actor.userId());
         var items=rows("""
             SELECT p.*,t.name AS team_name,t.owner_user_id AS team_owner,
+              (SELECT COUNT(*) FROM proposal_messages m WHERE m.proposal_id=p.id) AS message_count,
+              (SELECT COUNT(*) FROM proposal_messages m WHERE m.proposal_id=p.id AND m.sender_user_id<>?
+                AND m.id>COALESCE((SELECT r.last_message_id FROM proposal_message_reads r WHERE r.proposal_id=p.id AND r.user_id=?),0)) AS unread_messages,
               (SELECT COUNT(*) FROM dev_team_members m WHERE m.team_id=t.id) AS member_count
             FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id
             WHERE p.request_id=?
