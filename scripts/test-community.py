@@ -339,10 +339,77 @@ def main():
             assert request(retry_offers)["items"][0]["status"] == "SUBMITTED"
             sql("DROP TRIGGER reject_market_storage;")
             request(retry_offers + "/" + str(retry_offer) + "/accept", token="valid-other", body={"version": 0}, method="PUT")
+            # Recruitment is private, capacity-limited and joins the team without project access.
+            hiring_team = request(public + "/teams", body={"name": "Đội sản phẩm tuyển dụng", "description": "Xây dựng sản phẩm web và tuyển thành viên hợp tác dài hạn.", "skills": "React, Java", "acceptingWork": True}, expected=201)
+            openings = public + "/teams/" + str(hiring_team) + "/openings"
+            opening_body = {"title": "Lập trình viên React", "description": "Phát triển giao diện sản phẩm và phối hợp kiểm thử cùng đội.", "skills": "React, TypeScript", "workMode": "REMOTE", "weeklyHours": 20, "slots": 1,
+                            "closesOn": str(today + timedelta(days=30)), "requestId": str(uuid.uuid4())}
+            request(openings, body=opening_body, token=None, expected=401)
+            request(openings, body=opening_body, token="valid-outsider", expected=403)
+            request(openings, body={**opening_body, "slots": 0}, expected=400)
+            request(openings, body={**opening_body, "closesOn": "2020-01-01"}, expected=400)
+            opening = request(openings, body=opening_body, expected=201)
+            assert request(openings, body=opening_body, expected=201) == opening
+            opening_path = openings + "/" + str(opening)
+            public_opening = next(row for row in request(public + "/openings", token=None)["items"] if row["id"] == opening)
+            assert "request_hash" not in public_opening and "applications" not in public_opening
+            application_body = {"introduction": "Tôi có kinh nghiệm React và có thể tham gia xây dựng sản phẩm cùng đội.", "skills": "React, Java", "weeklyHours": 20, "consent": True}
+            request(opening_path + "/applications", body=application_body, expected=409)
+            request(opening_path + "/applications", body={**application_body, "consent": False}, token="valid-member", expected=400)
+            candidate = request(opening_path + "/applications", body=application_body, token="valid-member", expected=201)
+            assert request(opening_path + "/applications", body=application_body, token="valid-member", expected=201) == candidate
+            other_candidate = request(opening_path + "/applications", body=application_body, token="valid-outsider", expected=201)
+            request(opening_path + "/applications", token=None, expected=401)
+            request(opening_path + "/applications", token="valid-member", expected=403)
+            assert request(opening_path + "/applications")["total"] == 2
+            assert request(public + "/applications/mine", token="valid-other")["total"] == 0
+            assert request(public + "/applications/mine", token="valid-member")["items"][0]["id"] == candidate
+            candidate_path = opening_path + "/applications/" + str(candidate)
+            request(candidate_path + "/withdraw", body={"version": 0}, token="valid-outsider", method="PUT", expected=404)
+            request(candidate_path + "/review", body={"accepted": True, "version": 0}, token="valid-member", method="PUT", expected=403)
+            request(opening_path + "/status", body={"status": "PAUSED", "version": 9}, method="PUT", expected=409)
+            request(opening_path + "/status", body={"status": "PAUSED", "version": 0}, method="PUT")
+            assert request(openings, token=None)["total"] == 0
+            request(candidate_path + "/review", body={"accepted": True, "version": 0}, method="PUT", expected=409)
+            request(opening_path + "/status", body={"status": "OPEN", "version": 1}, method="PUT")
+            sql(f"INSERT INTO dev_team_invitations(team_id,user_id) VALUES({hiring_team},'{base.MEMBER}'),({hiring_team},'{base.OUTSIDER}');")
+            memberships_before = sql("SELECT COUNT(*) FROM project_memberships;")
+            # Both candidates compete for one seat; exactly one transaction may add a member.
+            def hire(application):
+                request(opening_path + "/applications/" + str(application) + "/review", body={"accepted": True, "feedback": "Chào mừng bạn tham gia đội.", "version": 0}, method="PUT", expected=(200, 409))
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(hire, [candidate, other_candidate]))
+            decisions = request(opening_path + "/applications")["items"]
+            assert len([row for row in decisions if row["status"] == "ACCEPTED"]) == 1
+            assert sql(f"SELECT COUNT(*) FROM dev_team_members WHERE team_id={hiring_team};") == "2"
+            assert request(openings, token=None)["total"] == 0
+            winner = next(row for row in decisions if row["status"] == "ACCEPTED")
+            loser = next(row for row in decisions if row["status"] == "PENDING")
+            hire(winner["id"])
+            assert sql(f"SELECT status FROM dev_team_invitations WHERE team_id={hiring_team} AND user_id='{winner['user_id']}';") == "ACCEPTED"
+            request(opening_path + "/applications/" + str(winner["id"]) + "/withdraw", body={"version": 1}, token="valid-member" if winner["id"] == candidate else "valid-outsider", method="PUT", expected=409)
+            loser_path = opening_path + "/applications/" + str(loser["id"])
+            request(loser_path + "/review", body={"accepted": False, "feedback": "", "version": 0}, method="PUT", expected=400)
+            request(loser_path + "/review", body={"accepted": False, "feedback": "Đội đã tuyển đủ vị trí ở đợt này.", "version": 0}, method="PUT")
+            assert sql("SELECT COUNT(*) FROM project_memberships;") == memberships_before
+            # Withdrawal is final and cannot later be accepted by the owner.
+            extra = request(openings, body={**opening_body, "requestId": str(uuid.uuid4()), "title": "Kiểm thử phần mềm"}, expected=201)
+            extra_path = openings + "/" + str(extra)
+            extra_application = request(extra_path + "/applications", body=application_body, token="valid-other", expected=201)
+            withdrawn = extra_path + "/applications/" + str(extra_application)
+            request(withdrawn + "/withdraw", body={"version": 0}, token="valid-other", method="PUT")
+            request(withdrawn + "/withdraw", body={"version": 0}, token="valid-other", method="PUT")
+            request(withdrawn + "/review", body={"accepted": True, "version": 1}, method="PUT", expected=409)
+            request(extra_path + "/status", body={"status": "CLOSED", "version": 0}, method="PUT")
+            request(extra_path + "/status", body={"status": "OPEN", "version": 1}, method="PUT", expected=409)
+            # Existing customer accounts may not become members of their delivery team.
+            existing_team_openings = public + "/teams/" + str(team) + "/openings"
+            blocked = request(existing_team_openings, body={**opening_body, "requestId": str(uuid.uuid4())}, expected=201)
+            request(existing_team_openings + "/" + str(blocked) + "/applications", body=application_body, token="valid-other", expected=409)
             # A customer's removed project membership must revoke review access immediately.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
-            print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history and final-project acceptance guards.")
+            print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity and application withdrawal.")
         except Exception:
             for log in logs:
                 log.flush()
