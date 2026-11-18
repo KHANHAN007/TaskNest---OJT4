@@ -66,7 +66,7 @@ def main():
                 code, result = response.status, json.load(response)
         except urllib.error.HTTPError as error:
             code, result = error.code, json.loads(error.read() or b"{}")
-        assert code == expected, (path, expected, code, result)
+        assert code in (expected if isinstance(expected, tuple) else (expected,)), (path, expected, code, result)
         return result.get("data")
 
     with tempfile.TemporaryDirectory(prefix="tasknest-community-") as temporary:
@@ -117,6 +117,43 @@ def main():
             public = "/api/work/community"
             request(public + "/teams", token=None)
             request(public + "/me", token=None, expected=401)
+            professional = public + "/profile"
+            outsider_profile = public + "/members/" + base.OUTSIDER
+            request(professional, token=None, expected=401)
+            assert request(professional, token="valid-outsider")["configured"] is False
+            request(outsider_profile, token=None, expected=404)
+            profile_body = {
+                "headline": "Full-stack Developer · React & Java",
+                "about": "Phát triển ứng dụng web và hỗ trợ đội triển khai sản phẩm.",
+                "location": "Hà Nội · Từ xa", "experienceYears": 2,
+                "skills": ["React", "Java", "MySQL"], "desiredRoles": ["Full-stack Developer"],
+                "collaborationModes": ["PROJECT", "PART_TIME"], "availability": "LOOKING_FOR_TEAM",
+                "weeklyHours": 20, "githubUrl": "https://github.com/example", "linkedinUrl": None,
+                "websiteUrl": None, "portfolioItems": [{"title": "Website quản lý lịch hẹn", "role": "Phát triển API",
+                    "description": "Thiết kế cơ sở dữ liệu và API cho sản phẩm.", "url": "https://example.test/product"}],
+                "isPublic": False,
+            }
+            private = request(professional, token="valid-outsider", body=profile_body, method="PUT")
+            assert private["version"] == 0 and private["configured"] is True
+            request(outsider_profile, token=None, expected=404)
+            public_body = {**profile_body, "isPublic": True, "version": 0, "userId": base.OWNER}
+            request(professional, token="valid-outsider", body=public_body, method="PUT")
+            shared = request(outsider_profile, token=None)
+            assert shared["professional"]["headline"] == profile_body["headline"]
+            assert shared["teams"] == [] and "email" not in json.dumps(shared)
+            request(public + "/likes/MEMBER/" + base.OUTSIDER, token="valid-other", body={"value": True}, method="PUT")
+            assert request(outsider_profile, token=None)["likes"] == 1
+            request(professional, token="valid-outsider", body={**profile_body, "githubUrl": "javascript:alert(1)", "version": 1}, method="PUT", expected=400)
+            request(professional, token="valid-outsider", body={**profile_body, "headline": " ", "isPublic": True, "version": 1}, method="PUT", expected=400)
+            request(professional, token="valid-outsider", body={**profile_body, "version": 0}, method="PUT", expected=409)
+            request(professional, token="valid-outsider", body={**profile_body, "version": 1}, method="PUT")
+            request(outsider_profile, token=None, expected=404)
+            def save_profile(_):
+                return request(professional, token="valid-outsider", body={**profile_body, "isPublic": True, "version": 2}, method="PUT", expected=(200,409))
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                saves = list(pool.map(save_profile, range(2)))
+            assert sum(result is not None for result in saves) == 1
+            assert request(professional, token="valid-outsider")["version"] == 3
             team = request(public + "/teams", body={"name": "Đội phát triển TaskNest", "description": "Xây dựng ứng dụng theo yêu cầu khách hàng.", "skills": "Java, React", "acceptingWork": True}, expected=201)
             profile = public + "/teams/" + str(team)
             assert request(profile, token=None)["members"][0]["display_name"] == "Trưởng đội"
@@ -177,7 +214,7 @@ def main():
             # A customer's removed project membership must revoke review access immediately.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
-            print("PASS real MySQL migrations, public profiles, live permissions, invitations, concurrent likes, customer acceptance, verified reviews, revisions, replies, contribution snapshots and privacy.")
+            print("PASS real MySQL migrations, professional profile editing, public/private visibility, standalone member likes, safe portfolio links, concurrent profile edits, team invitations, verified reviews, contribution snapshots and project privacy.")
         except Exception:
             for log in logs:
                 log.flush()
