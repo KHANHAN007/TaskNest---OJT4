@@ -1,5 +1,6 @@
 import { Pagination } from './CommunityPagination';
 import { MarketplacePage } from './MarketplacePage';
+import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { BrandLogo } from '../../shared/ui/BrandLogo';
@@ -42,9 +43,13 @@ export function CommunityPage({ pathname }: { pathname: string }) {
             <a href="/requests" className="text-accent">
               Tìm dự án
             </a>
+            <a href="/teams?view=recruiting" className="text-accent">
+              Tìm đội để tham gia
+            </a>
             {session.status === 'authenticated' ? (
               <>
                 <a href="/teams?view=mine">Đội của tôi</a>
+                <a href="/teams?view=applications">Đơn ứng tuyển</a>
                 <a href="/dashboard">Không gian làm việc</a>
               </>
             ) : (
@@ -99,8 +104,10 @@ function TeamDirectory() {
   const [page, setPage] = useState(0);
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState(
-    new URLSearchParams(window.location.search).get('view') === 'mine'
-      ? 'mine'
+    ['mine', 'recruiting', 'applications'].includes(
+      new URLSearchParams(window.location.search).get('view') ?? '',
+    )
+      ? new URLSearchParams(window.location.search).get('view')!
       : 'all',
   );
   const resource = useCommunityResource<{ items: Team[]; total: number }>(
@@ -134,6 +141,15 @@ function TeamDirectory() {
     }
   }
   const list = view === 'mine' ? mine.data?.teams : resource.data?.items;
+  if (view === 'recruiting' || view === 'applications')
+    return (
+      <>
+        <a className="text-sm text-accent" href="/teams">
+          ← Khám phá đội dev
+        </a>
+        {view === 'recruiting' ? <RecruitmentBoard /> : <MyApplications />}
+      </>
+    );
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -571,6 +587,11 @@ function TeamDetails({ id }: { id: string }) {
                   className={panelClass + ' hover:border-accent'}
                 >
                   <h3 className="font-semibold">{member.display_name}</h3>
+                  {member.specialty && (
+                    <p className="mt-1 break-words text-sm text-accent">
+                      {member.specialty}
+                    </p>
+                  )}
                   <p className="mt-2 text-xs text-muted">
                     {member.likes} lượt thích · {member.recognitions} ghi nhận
                     từ khách hàng
@@ -606,6 +627,11 @@ function TeamDetails({ id }: { id: string }) {
               )}
             </form>
           )}
+          <RecruitmentBoard
+            team={id}
+            owner={team.isOwner}
+            onJoined={resource.reload}
+          />
           <section className="space-y-3">
             <h2 className="text-xl font-semibold">Khách hàng đánh giá</h2>
             {team.reviews.length ? (
