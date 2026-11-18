@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react';
 
-export function Tabs<T extends string>({ items, value, onChange }: { items: Array<{ value: T; label: ReactNode; count?: number }>; value: T; onChange: (value: T) => void }) {
-  return <div role="tablist" aria-label="Nội dung" className="project-tabs !mt-0 overflow-x-auto">{items.map((item, index) => <button key={item.value} type="button" role="tab" tabIndex={value === item.value ? 0 : -1} aria-selected={value === item.value} onClick={() => onChange(item.value)} onKeyDown={(event) => {
+export function Tabs<T extends string>({ items, value, onChange, idPrefix, label = 'Nội dung' }: {
+  items: Array<{ value: T; label: ReactNode; count?: number }>;
+  value: T;
+  onChange: (value: T) => void;
+  idPrefix?: string;
+  label?: string;
+}) {
+  return <div role="tablist" aria-label={label} className="project-tabs !mt-0 overflow-x-auto">{items.map((item, index) => <button key={item.value} id={idPrefix && `${idPrefix}-tab-${item.value}`} aria-controls={idPrefix && `${idPrefix}-panel-${item.value}`} type="button" role="tab" tabIndex={value === item.value ? 0 : -1} aria-selected={value === item.value} onClick={() => onChange(item.value)} onKeyDown={(event) => {
     const next = event.key === 'ArrowRight' ? (index + 1) % items.length : event.key === 'ArrowLeft' ? (index - 1 + items.length) % items.length : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : undefined;
     if (next === undefined) return;
     event.preventDefault();

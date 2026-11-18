@@ -1,4 +1,5 @@
 import { TaskSubmissionHistory } from '../components/TaskSubmissionHistory';
+import { TaskUpdateHistory } from '../components/TaskUpdateHistory';
 import { InlineAiHint, useTaskAiBrief } from '../../ai';
 import { AccountName } from '../../profile/components/AccountName';
 import { TaskDeadlineAlert } from '../components/TaskDeadlineAlert';
@@ -13,7 +14,7 @@ import { TaskManagement } from '../components/TaskManagement';
 import { startTask } from '../api/task.api';
 import { startTimer, useServerTimer, formatDuration } from '../../time-tracking';
 import { Button } from '../../../shared/ui/Button';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useProjects } from '../../projects';
 import { useWorkspace } from '../../workspace';
 import type { Task } from '../model/task.types';
@@ -36,12 +37,20 @@ export function TaskDetailPage({ task }: { task: Task }) {
   const archived = project?.status === 'ARCHIVED';
   const ai = useTaskAiBrief(task, project?.role ?? 'Member', active && !workspace.error);
   const insights = ai.brief?.insights;
-  const [tab,setTab]=useState<'comments'|'results'|'history'>('comments');
+  const tabId = useId();
+  const historyTabId = useId();
+  const [tab, setTab] = useState<'comments' | 'history'>('comments');
+  const [historyTab, setHistoryTab] = useState<'submissions' | 'updates'>('submissions');
   const [target,setTarget]=useState<TaskStatus>();
   const [historyRevision, setHistoryRevision] = useState(0);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  function showHistory(section: 'submissions' | 'updates') {
+    setHistoryTab(section);
+    setTab('history');
+    setHistoryRevision(value => value + 1);
+  }
   const action = async (kind: 'start' | 'timer') => {
     if (!workspace.userId || busy.current) return;
     if (!active) {
@@ -92,7 +101,31 @@ export function TaskDetailPage({ task }: { task: Task }) {
         {!['DONE','CANCELLED'].includes(task.status) && <TaskTimeBudget estimated={task.estimatedHours} logged={task.spentHours} />}
 
         </Panel>
-        <Panel className="discussion"><Tabs value={tab} onChange={setTab} items={[{value:'comments',label:'Bình luận'},{value:'results',label:'Kết quả'},{value:'history',label:'Lịch sử hoạt động'}]}/><div className="pt-5" hidden={tab!=='comments'}><TaskComments project={task.projectId} task={task.id}/></div><div className="pt-5" hidden={tab!=='results'}><TaskSubmissionHistory key={`${workspace.userId}/${task.projectId}/${task.id}`} userId={workspace.userId} project={task.projectId} task={task.id} active={tab==='results'} taskVersion={task.version} revision={historyRevision}/></div><div className="pt-5" hidden={tab!=='history'}><TaskManagement task={task} mode="history"/></div></Panel>
+        <Panel className="discussion">
+          <Tabs idPrefix={tabId} label="Nội dung nhiệm vụ" value={tab} onChange={setTab} items={[
+            { value: 'comments', label: 'Bình luận' },
+            { value: 'history', label: 'Lịch sử' },
+          ]} />
+          <div id={`${tabId}-panel-comments`} role="tabpanel" aria-labelledby={`${tabId}-tab-comments`} className="pt-5" hidden={tab !== 'comments'}>
+            <TaskComments project={task.projectId} task={task.id} />
+          </div>
+          <div id={`${tabId}-panel-history`} role="tabpanel" aria-labelledby={`${tabId}-tab-history`} className="pt-3" hidden={tab !== 'history'}>
+            <Tabs idPrefix={historyTabId} label="Loại lịch sử nhiệm vụ" value={historyTab} onChange={setHistoryTab} items={[
+              { value: 'submissions', label: 'Các lần nộp' },
+              { value: 'updates', label: 'Cập nhật nhiệm vụ' },
+            ]} />
+            <div id={`${historyTabId}-panel-submissions`} role="tabpanel" aria-labelledby={`${historyTabId}-tab-submissions`} className="pt-4" hidden={historyTab !== 'submissions'}>
+              <TaskSubmissionHistory userId={workspace.userId} project={task.projectId} task={task.id}
+                active={tab === 'history' && historyTab === 'submissions'} taskVersion={task.version} revision={historyRevision} />
+            </div>
+            <div id={`${historyTabId}-panel-updates`} role="tabpanel" aria-labelledby={`${historyTabId}-tab-updates`} className="pt-4" hidden={historyTab !== 'updates'}>
+              {tab === 'history' && historyTab === 'updates' && workspace.userId && (
+                <TaskUpdateHistory key={`${workspace.userId}/${task.projectId}/${task.id}/${task.version}/${historyRevision}`}
+                  userId={workspace.userId} projectId={task.projectId} taskId={task.id} />
+              )}
+            </div>
+          </div>
+        </Panel>
       </div>
       <aside className="detail-side">
         <Panel className="action-panel"><h2 className="text-xs font-bold uppercase tracking-wider text-accent">Thao tác của bạn</h2><p className="rounded-lg bg-field p-3 text-xs leading-5 text-muted">{!active?'Dự án đang lưu trữ, chỉ cho phép xem.':task.assignee.isCurrentUser?'Bạn là người phụ trách nhiệm vụ này.':project?.role==='Member'?'Bạn đang xem nhiệm vụ của thành viên khác.':'Bạn có quyền quản lý nhiệm vụ.'}</p>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}
@@ -104,12 +137,14 @@ export function TaskDetailPage({ task }: { task: Task }) {
             {task.isBlocked && <p className="text-xs text-danger">Nhiệm vụ đang bị chặn. Gỡ cờ để tiếp tục ghi giờ.</p>}{timer && <p className="text-xs leading-5 text-muted">Bạn đang ghi giờ cho <a className="font-semibold text-accent" href={`/tasks/${timer.taskId}`}>{timer.taskTitle}</a>. Hãy dừng phiên đó trước khi bắt đầu phiên mới.</p>}
           </> : <p className="text-xs leading-5 text-muted">{!active ? 'Dự án chỉ xem nên không thể bắt đầu ghi giờ.' : !isAssignee ? 'Chỉ người được giao nhiệm vụ mới có thể ghi giờ. Quyền quản lý không cho phép ghi giờ thay thành viên.' : task.status === 'TODO' ? 'Chọn Bắt đầu thực hiện để chuyển nhiệm vụ sang Đang thực hiện, sau đó có thể ghi giờ.' : 'Chỉ có thể bắt đầu ghi giờ khi nhiệm vụ đang thực hiện.'}</p>}
         {transitions.map(status=><button key={status} onClick={()=>setTarget(status)} className="w-full rounded-xl border border-line px-4 py-3 text-sm font-medium hover:bg-field">{status==='IN_PROGRESS'&&task.status==='TODO'?'Bắt đầu thực hiện':status==='REVIEW'?'Gửi chờ duyệt':status==='DONE'?'Duyệt hoàn thành':status==='IN_PROGRESS'&&task.status!=='TODO'?'Yêu cầu thực hiện lại':status==='CANCELLED'?'Hủy nhiệm vụ':statusLabels[status]}</button>)}
-        <TaskManagement task={task} mode="actions"/>
+        <TaskManagement task={task} onSaved={() => showHistory('updates')} />
         {task.status==='IN_PROGRESS'&&task.assignee.isCurrentUser&&<p className="text-[11px] leading-5 text-muted">Gửi chờ duyệt cần ghi chú kết quả và sẽ kết thúc phiên ghi giờ đang chạy.</p>}
         </Panel>
         <Panel className="properties"><h2 className="mb-4 font-medium">Thông tin nhiệm vụ</h2><dl className="divide-y divide-line text-xs">{[['Người phụ trách',task.assignee.name],['Ngày bắt đầu',task.startDate??'Chưa có'],['Deadline',task.deadline??'Chưa có'],['Ước tính',`${task.estimatedHours} giờ`],['Đã ghi',task.spentHours===undefined?'Không có quyền xem':`${task.spentHours.toFixed(2)} giờ`]].map(([label,value])=><div key={label} className="grid grid-cols-2 gap-3 py-4"><dt className="text-muted">{label}</dt><dd className="flex items-center gap-2 break-words font-medium">{label==='Người phụ trách'&&<Avatar userId={task.assignee.id} projectId={task.projectId} name={value} className="size-6"/>}{label==='Người phụ trách'?<AccountName userId={task.assignee.id} name={task.assignee.name}/>:value}</dd></div>)}<div className="flex items-center justify-between py-4"><dt className="text-muted">Ưu tiên</dt><dd><TaskPriorityBadge priority={task.priority}/></dd></div></dl></Panel>
         {isAssignee && <TaskTimeSummary entries={workspace.data?.timeEntries ?? []} taskId={task.id} projectId={task.projectId} now={now} loading={!workspace.data} />}
       </aside>
-    </div>{target&&<TaskTransitionModal task={task} target={target} onSaved={()=>{setHistoryRevision(value=>value+1);setTab('results');}} onClose={()=>setTarget(undefined)}/>}
+    </div>{target && <TaskTransitionModal task={task} target={target}
+      onSaved={() => showHistory(target === 'REVIEW' || task.status === 'REVIEW' ? 'submissions' : 'updates')}
+      onClose={() => setTarget(undefined)} />}
   </main>;
 }
