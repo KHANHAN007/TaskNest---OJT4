@@ -3,6 +3,7 @@ import { Button } from '../../shared/ui/Button';
 import { BrandLogo } from '../../shared/ui/BrandLogo';
 import { useSession } from '../auth';
 import { navigateTo } from '../../app/router/location';
+import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
 import {
   communityRequest,
   dateLabel,
@@ -676,7 +677,13 @@ function MemberDetails({ id }: { id: string }) {
           >
             <div>
               <h1 className="text-3xl font-bold">{member.display_name}</h1>
+              {member.professional?.headline && (
+                <p className="mt-2 break-words text-accent">
+                  {member.professional.headline}
+                </p>
+              )}
               <p className="mt-2 text-muted">
+                {member.completedProjects ?? 0} dự án đã đóng góp ·{' '}
                 {member.recognitionCount} ghi nhận từ khách hàng
               </p>
             </div>
@@ -688,6 +695,18 @@ function MemberDetails({ id }: { id: string }) {
               onChanged={resource.reload}
             />
           </section>
+          {resource.user === id && (
+            <a
+              href="/profile"
+              className="inline-block text-sm font-semibold text-accent"
+            >
+              Chỉnh sửa hồ sơ nghề nghiệp →
+            </a>
+          )}
+          {member.professional && (
+            <PublicProfessionalProfile profile={member.professional} />
+          )}
+          <h2 className="text-xl font-semibold">Đội đang tham gia</h2>
           <div className="flex flex-wrap gap-3">
             {member.teams.map((team) => (
               <a
@@ -699,6 +718,9 @@ function MemberDetails({ id }: { id: string }) {
               </a>
             ))}
           </div>
+          {!member.teams.length && (
+            <p className="text-sm text-muted">Chưa tham gia đội công khai.</p>
+          )}
           <h2 className="text-xl font-semibold">Ghi nhận đóng góp</h2>
           {member.recognitions.map((item, index) => (
             <article key={index} className={panelClass + ' space-y-3'}>

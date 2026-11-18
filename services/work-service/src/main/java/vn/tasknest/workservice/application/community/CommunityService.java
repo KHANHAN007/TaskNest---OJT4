@@ -18,6 +18,7 @@ public class CommunityService {
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final IdentityDirectoryClient directory;
+    private final ProfessionalProfileService profiles;
     private final JsonMapper json = new JsonMapper();
     private static final Set<String> STRENGTHS = Set.of("COMMUNICATION", "PROBLEM_SOLVING", "DESIGN", "SUPPORT", "RELIABILITY");
     private static final String TEAM_SUMMARY = """
@@ -31,10 +32,11 @@ public class CommunityService {
         FROM dev_teams t
         """;
 
-    public CommunityService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory) {
+    public CommunityService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory, ProfessionalProfileService profiles) {
         this.db = db;
         this.permissions = permissions;
         this.directory = directory;
+        this.profiles = profiles;
     }
     public record TeamInput(String name, String description, String skills, boolean acceptingWork, Long version) {}
     public record ReviewInput(int quality, int schedule, int communication, int support, String comment,
@@ -71,7 +73,12 @@ public class CommunityService {
     public Map<String, Object> member(String user, WorkActor actor, int page) {
         UUID.fromString(user);
         checkPage(page);
-        var profile = one("SELECT user_id,display_name FROM dev_team_members WHERE user_id=? ORDER BY joined_at LIMIT 1", user);
+        var professional = profiles.publicProfile(user);
+        var profile = professional == null
+            ? one("SELECT user_id,display_name FROM dev_team_members WHERE user_id=? ORDER BY joined_at LIMIT 1", user)
+            : new LinkedHashMap<String,Object>(Map.of("user_id",user,"display_name",professional.get("display_name")));
+        profile.put("professional", professional);
+        profile.put("completedProjects", count("SELECT COUNT(*) FROM team_engagement_contributors WHERE user_id=?", user));
         profile.put("likes", db.queryForObject("SELECT COUNT(*) FROM profile_likes WHERE target_type='MEMBER' AND target_id=?", Long.class, user));
         profile.put("liked", actor != null && liked("MEMBER", user, actor.userId()));
         profile.put("teams", rows("SELECT t.id,t.name FROM dev_teams t JOIN dev_team_members m ON m.team_id=t.id WHERE m.user_id=? ORDER BY t.name", user));
@@ -161,7 +168,9 @@ public class CommunityService {
         }
         else if ("MEMBER".equals(type)) {
             if (!UUID.fromString(target).toString().equals(target)) throw conflict("Mã thành viên không hợp lệ.");
-            one("SELECT user_id FROM dev_team_members WHERE user_id=? ORDER BY team_id LIMIT 1 FOR UPDATE", target);
+            if (!profiles.lockVisibleProfile(target)) {
+                one("SELECT user_id FROM dev_team_members WHERE user_id=? ORDER BY team_id LIMIT 1 FOR UPDATE", target);
+            }
         } else throw conflict("Hồ sơ không hợp lệ.");
         if (value) {
             db.update("INSERT INTO profile_likes(target_type,target_id,user_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE user_id=user_id", type, target, actor.userId());

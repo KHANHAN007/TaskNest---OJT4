@@ -32,6 +32,14 @@
 - Nội dung nhiệm vụ, tệp, lời mời và email không xuất hiện trong API hồ sơ công khai.
 - Bản đầu tiên liên kết đội với dự án hiện có. Chủ dự án đồng thời là chủ đội được liên kết. Khách hàng được mời vào dự án bằng chức năng thành viên hiện tại.
 
+## Hồ sơ cá nhân
+
+Mở `/profile` để bổ sung hồ sơ nghề nghiệp với chuyên môn, kinh nghiệm, khu vực làm việc, kỹ năng, vị trí mong muốn, hình thức hợp tác, thời gian có thể tham gia, GitHub, LinkedIn, website và tối đa 6 sản phẩm portfolio.
+
+Hồ sơ nghề nghiệp có thể lưu riêng tư hoặc công khai ở `/members/{userId}`. Người dùng chưa tham gia đội vẫn có thể công khai hồ sơ và nhận lượt thích. Khi tắt công khai, thông tin nghề nghiệp và portfolio được ẩn. Tên, đội tham gia và ghi nhận đã công khai qua quan hệ hợp tác vẫn giữ khả năng xem của các hồ sơ cộng đồng hiện có.
+
+Dữ liệu nghề nghiệp được lưu tại Work service qua migration `V10__professional_member_profiles.sql`. Thông tin đăng nhập, tên tài khoản, ảnh đại diện và bảo mật tiếp tục được quản lý trong tab **Tài khoản & bảo mật**.
+
 ## Kỹ thuật và kiểm tra
 
 Migration `V9__teams_and_verified_reviews.sql` bổ sung các bảng trong Work database. Flyway chạy migration khi Work service được triển khai.

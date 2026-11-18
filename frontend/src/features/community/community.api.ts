@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authenticatedAccessToken, useSession } from '../auth';
 import { requestJson } from '../../shared/api/client';
+import type { ProfessionalProfile } from '../profile/model/professional-profile';
 
 export type Team = {
   id: number;
@@ -62,6 +63,8 @@ export type MemberProfile = {
   recognitionCount: number;
   recognitions: Recognition[];
   teams: { id: number; name: string }[];
+  professional?: ProfessionalProfile | null;
+  completedProjects?: number;
 };
 export type MyTeams = {
   teams: Team[];
