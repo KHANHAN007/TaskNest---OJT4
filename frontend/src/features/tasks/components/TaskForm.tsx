@@ -191,32 +191,78 @@ export function TaskForm({
           </div>
         </div>
 
-        {/* 4. Grid 2 cols: Deadline + Ước tính */}
+        {/* 4. Grid 2 cols: Ngày bắt đầu + Deadline */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* Ngày bắt đầu */}
+          <div>
+            <label
+              htmlFor="task-start-date"
+              className="block text-xs font-semibold text-ink"
+            >
+              Ngày bắt đầu
+            </label>
+            <input
+              id="task-start-date"
+              type="date"
+              value={startDate}
+              onChange={(event) => {
+                setStartDate(event.target.value);
+                if (errors.startDate) {
+                  setErrors((prev) => ({ ...prev, startDate: undefined }));
+                }
+              }}
+              aria-invalid={Boolean(errors.startDate)}
+              className={`mt-1.5 block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden ${
+                errors.startDate
+                  ? 'border-danger focus:ring-1 focus:ring-danger'
+                  : 'border-line focus:border-accent'
+              }`}
+            />
+            {errors.startDate && (
+              <p role="alert" className="mt-1 text-xs text-danger">
+                {errors.startDate}
+              </p>
+            )}
+          </div>
+
           {/* Deadline */}
           <div>
             <label
               htmlFor="task-deadline-input"
               className="block text-xs font-semibold text-ink"
             >
-              Deadline
+              Deadline{' '}
+              <span className="text-danger" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               id="task-deadline-input"
               type="date"
               value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
+              onChange={(e) => {
+                setDeadline(e.target.value);
+                if (errors.deadline) {
+                  setErrors((prev) => ({ ...prev, deadline: undefined }));
+                }
+              }}
               aria-invalid={Boolean(errors.deadline)}
-              className="mt-1.5 block w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-sm text-ink transition focus:border-accent focus:outline-hidden"
+              className={`mt-1.5 block w-full rounded-xl border bg-field px-3.5 py-2.5 text-sm text-ink transition focus:outline-hidden ${
+                errors.deadline
+                  ? 'border-danger focus:ring-1 focus:ring-danger'
+                  : 'border-line focus:border-accent'
+              }`}
             />
+            {errors.deadline && (
+              <p role="alert" className="mt-1 text-xs text-danger">
+                {errors.deadline}
+              </p>
+            )}
           </div>
+        </div>
 
-          {errors.deadline && (
-            <p role="alert" className="text-xs text-danger">
-              {errors.deadline}
-            </p>
-          )}
-          {/* Ước tính (Giờ) */}
+        {/* 5. Ước tính (Giờ) */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="task-estimate-input"
@@ -263,27 +309,6 @@ export function TaskForm({
               </p>
             )}
           </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="task-start-date"
-            className="block text-xs font-semibold"
-          >
-            Ngày bắt đầu
-          </label>
-          <input
-            id="task-start-date"
-            type="date"
-            value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-line bg-field p-2.5 text-sm"
-          />
-          {errors.startDate && (
-            <p role="alert" className="text-danger">
-              {errors.startDate}
-            </p>
-          )}
         </div>
         {deadline && projectRange && ((projectRange.startDate && deadline < projectRange.startDate) || (projectRange.endDate && deadline > projectRange.endDate)) && <p role="status" className="rounded-xl bg-tint p-3 text-sm text-accent">Deadline nằm ngoài lịch dự kiến dự án. Bạn vẫn có thể lưu; cần xem xét lại kế hoạch.</p>}
         {/* 5. Footer Buttons */}
