@@ -24,6 +24,13 @@ container = None
 checks = 0
 
 
+def migration_files(service):
+    directory = ROOT / f'services/{service}-service/src/main/resources/db/migration'
+    return sorted(directory.glob('V*.sql'), key=lambda migration: tuple(
+        int(part) for part in re.split(r'[._]', migration.name.split('__', 1)[0][1:])
+    ))
+
+
 def sql(statement, db=None, *, rejects=None):
     global checks
     args = ['docker', 'exec', '-i', '-e', 'MYSQL_PWD', container, 'mysql', '-uroot', '--batch', '--skip-column-names']
@@ -212,7 +219,7 @@ def verify_service_startup(service, port, password):
                     time.sleep(0.5)
                 else:
                     raise RuntimeError('Service startup timed out: ' + output.replace(password, '[redacted]'))
-                expect('SELECT GROUP_CONCAT(version ORDER BY installed_rank) FROM flyway_schema_history WHERE success=1;', ','.join(m.name.split('__')[0][1:] for m in sorted((ROOT / f'services/{service}-service/src/main/resources/db/migration').glob('V*.sql'))), service)
+                expect('SELECT GROUP_CONCAT(version ORDER BY installed_rank) FROM flyway_schema_history WHERE success=1;', ','.join(m.name.split('__')[0][1:] for m in migration_files(service)), service)
                 if service == 'identity':
                     app_port = int(re.search(r'Tomcat started on port (\d+)', output).group(1))
                     if run == 0:
@@ -292,7 +299,7 @@ def main():
                 port = mapping.stdout.strip().rsplit(':',1)[1]
                 verify_service_startup(service, port, password)
                 continue
-            for migration in sorted((ROOT / f'services/{service}-service/src/main/resources/db/migration').glob('V*.sql')):
+            for migration in migration_files(service):
                 sql(migration.read_text(),db)
                 print(f'Applied {service}/{migration.name}',flush=True)
         test_identity(); test_work(); test_notification(); test_common(); test_concurrent_timer()
