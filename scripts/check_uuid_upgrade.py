@@ -1,10 +1,15 @@
 """UUID upgrade regression. Called only with test-schema.py's disposable database connection."""
 import hashlib
+import re
 import uuid
 
 
 def legacy_uuid(value):
     return str(uuid.UUID(bytes=hashlib.md5(f'tasknest:user:{value}'.encode()).digest(), version=3))
+
+
+def migration_version(path):
+    return tuple(int(part) for part in re.split(r'[._]', path.name.split('__', 1)[0][1:]))
 
 
 def check_uuid_upgrade(root, query):
@@ -13,8 +18,8 @@ def check_uuid_upgrade(root, query):
         query(f'CREATE DATABASE {db};')
         folder = root / f'services/{service}-service/src/main/resources/db/migration'
         uuid_migration, = folder.glob('*__use_uuid_account_ids.sql')
-        for migration in sorted(folder.glob('V*.sql')):
-            if migration.name < uuid_migration.name:
+        for migration in sorted(folder.glob('V*.sql'), key=migration_version):
+            if migration_version(migration) < migration_version(uuid_migration):
                 query(migration.read_text(), db)
     query('''
         INSERT INTO users(id,full_name,email,password_hash) VALUES (6,'Legacy User','legacy@example.test','fixture');
@@ -48,8 +53,8 @@ def check_uuid_upgrade(root, query):
         folder = root / f'services/{service}-service/src/main/resources/db/migration'
         migration, = folder.glob('*__use_uuid_account_ids.sql')
         query(migration.read_text(), db)
-        for later in sorted(folder.glob('V*.sql')):
-            if later.name > migration.name:
+        for later in sorted(folder.glob('V*.sql'), key=migration_version):
+            if migration_version(later) > migration_version(migration):
                 query(later.read_text(), db)
     expected = legacy_uuid(6)
     assert query("SELECT body FROM task_comments WHERE id=1;", databases['work']) == 'Legacy comment'

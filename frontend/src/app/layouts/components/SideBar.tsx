@@ -13,6 +13,11 @@ type NavItem = {
 
 const personalNav: NavItem[] = [
   {
+    href: '/requests',
+    label: 'Tìm dự án',
+    icon: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 5V3h8v2M3 11h18M10 11v3h4v-3" /></>,
+  },
+  {
     href: '/teams',
     label: 'Đội dev & Cộng đồng',
     icon: <><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-3-5" /></>,

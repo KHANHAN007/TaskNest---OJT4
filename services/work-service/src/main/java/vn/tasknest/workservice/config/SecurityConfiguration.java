@@ -15,7 +15,8 @@ public class SecurityConfiguration {
     SecurityFilterChain security(HttpSecurity http, IdentitySessionVerifier verifier, ObjectMapper mapper) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(org.springframework.http.HttpMethod.GET,
-                    "/api/work/community/teams", "/api/work/community/teams/{id}", "/api/work/community/members/{id}").permitAll()
+                    "/api/work/community/teams", "/api/work/community/teams/{id}", "/api/work/community/members/{id}",
+                    "/api/work/community/requests", "/api/work/community/requests/{id}").permitAll()
                 .requestMatchers("/ws/work", "/api/work/status", "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/work/projects", "/api/work/projects/**", "/api/work/community/**").authenticated()
                 .anyRequest().denyAll())

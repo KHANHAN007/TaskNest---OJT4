@@ -3,7 +3,7 @@ import { resolveRoute, requiresSession, safeReturnTo } from './routes';
 
 describe('route resolution', () => {
   it('allows public team and member profiles and returns there after login', () => {
-    for (const path of ['/teams', '/teams/17', '/members/00000000-0000-4000-8000-000000000001']) {
+    for (const path of ['/teams', '/teams/17', '/requests', '/requests/42', '/members/00000000-0000-4000-8000-000000000001']) {
       expect(resolveRoute(path).kind).toBe('community');
       expect(requiresSession(path)).toBe(false);
       expect(safeReturnTo(path)).toBe(path);
