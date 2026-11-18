@@ -1,5 +1,15 @@
 import { ProposalDiscussion } from './ProposalDiscussion';
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import { Modal } from '../../shared/ui/Modal';
+import { useSession } from '../auth';
+import { UserAvatar } from '../profile/components/UserAvatar';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import { navigateTo } from '../../app/router/location';
@@ -50,8 +60,8 @@ function RequestDirectory() {
           </p>
         </div>
         {resource.user ? (
-          <Button onClick={() => setCreating((value) => !value)}>
-            {creating ? 'Đóng biểu mẫu' : 'Đăng yêu cầu dự án'}
+          <Button aria-haspopup="dialog" onClick={() => setCreating(true)}>
+            Đăng yêu cầu dự án
           </Button>
         ) : (
           <a
@@ -63,8 +73,9 @@ function RequestDirectory() {
         )}
       </div>
       {creating && resource.user && (
-        <RequestForm
+        <RequestComposer
           user={resource.user}
+          onClose={() => setCreating(false)}
           onSaved={(id) => navigateTo('/requests/' + id)}
         />
       )}
@@ -167,11 +178,131 @@ function RequestDirectory() {
     </div>
   );
 }
+type ComposerState = { busy: boolean; publish: boolean; dirty: boolean };
+function RequestComposer({
+  user,
+  onClose,
+  onSaved,
+}: {
+  user: string;
+  onClose: () => void;
+  onSaved: (id: number) => void;
+}) {
+  const session = useSession();
+  const formId = useId();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<ComposerState>({
+    busy: false,
+    publish: false,
+    dirty: false,
+  });
+  const [confirmClose, setConfirmClose] = useState(false);
+  const name =
+    session.status === 'authenticated' ? session.user.fullName : 'Bạn';
+  useEffect(() => {
+    if (!state.dirty && !state.busy) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [state.dirty, state.busy]);
+  useEffect(() => {
+    if (confirmClose) confirmRef.current?.querySelector('button')?.focus();
+  }, [confirmClose]);
+  function close() {
+    if (state.busy) return;
+    if (state.dirty) setConfirmClose(true);
+    else onClose();
+  }
+  return (
+    <Modal
+      open
+      onClose={close}
+      title="Đăng yêu cầu dự án"
+      maxWidth="xl"
+      scrollBody
+      footer={
+        !confirmClose && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted">
+              {state.publish
+                ? 'Công khai để các đội gửi đề xuất.'
+                : 'Bản nháp chỉ bạn xem được.'}
+            </p>
+            <Button type="submit" form={formId} loading={state.busy}>
+              {state.publish ? 'Đăng yêu cầu' : 'Lưu bản nháp'}
+            </Button>
+          </div>
+        )
+      }
+    >
+      {confirmClose && (
+        <div
+          className="space-y-4"
+          ref={confirmRef}
+          role="group"
+          aria-label="Xác nhận bỏ nội dung"
+        >
+          <h3 className="text-lg font-semibold">Bỏ nội dung đang soạn?</h3>
+          <p className="text-sm text-muted">
+            Yêu cầu chưa được lưu. Nội dung đang nhập sẽ bị mất nếu bạn đóng cửa
+            sổ.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              kind="secondary"
+              onClick={() => {
+                setConfirmClose(false);
+                requestAnimationFrame(() =>
+                  contentRef.current
+                    ?.querySelector<HTMLElement>('input, textarea, select')
+                    ?.focus(),
+                );
+              }}
+            >
+              Tiếp tục soạn
+            </Button>
+            <Button kind="danger" onClick={onClose}>
+              Bỏ nội dung
+            </Button>
+          </div>
+        </div>
+      )}
+      <div ref={contentRef} hidden={confirmClose}>
+        <div className="mb-5 flex items-center gap-3">
+          <UserAvatar userId={user} name={name} />
+          <div>
+            <p className="font-semibold">{name}</p>
+            <p className="text-xs text-muted">
+              Chia sẻ nhu cầu và tìm đội phát triển phù hợp
+            </p>
+          </div>
+        </div>
+        <RequestForm
+          user={user}
+          onSaved={onSaved}
+          composer
+          formId={formId}
+          onComposerState={setState}
+        />
+      </div>
+    </Modal>
+  );
+}
 function RequestForm({
   user,
   request,
   onSaved,
+  composer = false,
+  formId,
+  onComposerState,
 }: {
+  composer?: boolean;
+  formId?: string;
+  onComposerState?: (state: ComposerState) => void;
   user: string;
   request?: CustomerRequest;
   onSaved: (id: number) => void;
@@ -191,6 +322,19 @@ function RequestForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const dirty = Boolean(
+    title ||
+      description ||
+      skills ||
+      minimum ||
+      maximum ||
+      delivery ||
+      reference ||
+      publish,
+  );
+  useLayoutEffect(() => {
+    onComposerState?.({ busy, publish, dirty });
+  }, [busy, publish, dirty, onComposerState]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -223,14 +367,30 @@ function RequestForm({
   }
   return (
     <form
-      className={panelClass + ' space-y-4'}
+      id={formId}
+      className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => void submit(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
         <legend className="sr-only">Thông tin yêu cầu dự án</legend>
-        <h2 className="text-lg font-semibold">
-          {request ? 'Chỉnh sửa yêu cầu' : 'Mô tả sản phẩm bạn muốn xây dựng'}
-        </h2>
+        {composer && (
+          <label className="block text-sm font-medium">
+            Quyền hiển thị yêu cầu
+            <select
+              className={inputClass}
+              value={String(publish)}
+              onChange={(event) => setPublish(event.target.value === 'true')}
+            >
+              <option value="false">Bản nháp · Chỉ mình tôi</option>
+              <option value="true">Công khai · Nhận đề xuất từ các đội</option>
+            </select>
+          </label>
+        )}
+        {!composer && (
+          <h2 className="text-lg font-semibold">
+            {request ? 'Chỉnh sửa yêu cầu' : 'Mô tả sản phẩm bạn muốn xây dựng'}
+          </h2>
+        )}
         <TextField
           label="Tên yêu cầu"
           required
@@ -298,7 +458,7 @@ function RequestForm({
           onChange={(event) => setReference(event.target.value)}
           placeholder="https://..."
         />
-        {(!request || request.status === 'DRAFT') && (
+        {!composer && (!request || request.status === 'DRAFT') && (
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -318,9 +478,15 @@ function RequestForm({
             {error}
           </p>
         )}
-        <Button type="submit" loading={busy}>
-          {request ? 'Lưu thay đổi' : publish ? 'Đăng yêu cầu' : 'Lưu bản nháp'}
-        </Button>
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            {request
+              ? 'Lưu thay đổi'
+              : publish
+                ? 'Đăng yêu cầu'
+                : 'Lưu bản nháp'}
+          </Button>
+        )}
       </fieldset>
     </form>
   );
