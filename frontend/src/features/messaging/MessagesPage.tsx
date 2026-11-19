@@ -489,7 +489,7 @@ function Thread({
   }, [searchQuery]);
   useEffect(() => {
     if (!highlightMessageId || !data?.items.some((message) => message.id === highlightMessageId)) return;
-    document.getElementById('chat-message-' + highlightMessageId)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    scroll.current?.querySelector('#chat-message-' + highlightMessageId)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [data, highlightMessageId]);
   useEffect(() => {
     const latest = data?.items.at(-1)?.id;

@@ -87,6 +87,15 @@ class MessagingControllerTest {
         verify(chat).search(actor, 3L, "hi");
     }
 
+    @Test void loadsHistoryAroundASelectedSearchResult() throws Exception {
+        when(chat.history(actor, 3L, null, 8L)).thenReturn(java.util.Map.of(
+            "id", 3, "items", java.util.List.of(java.util.Map.of("id", 8))));
+        mvc.perform(get("/api/work/community/chat/3").param("around", "8")
+                .header("Authorization", "Bearer valid"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(8));
+        verify(chat).history(actor, 3L, null, 8L);
+    }
+
     private byte[] png() throws Exception {
         var buffer = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "PNG", buffer);
