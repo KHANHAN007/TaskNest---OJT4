@@ -22,6 +22,11 @@ import {
   useCommunityResource,
   type MyTeams,
 } from './community.api';
+import {
+  readRequestDraft,
+  saveRequestDraft,
+  clearRequestDraft,
+} from './requestDraft';
 import { Pagination } from './CommunityPagination';
 import {
   budgetLabel,
@@ -47,6 +52,7 @@ function RequestDirectory() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [draftNotice, setDraftNotice] = useState('');
   const resource = useCommunityResource<MarketplacePageResult<CustomerRequest>>(
     `community/${view === 'mine' ? 'my-requests' : 'requests'}?search=${encodeURIComponent(query)}&page=${page}`,
   );
@@ -60,7 +66,13 @@ function RequestDirectory() {
           </p>
         </div>
         {resource.user ? (
-          <Button aria-haspopup="dialog" onClick={() => setCreating(true)}>
+          <Button
+            aria-haspopup="dialog"
+            onClick={() => {
+              setDraftNotice('');
+              setCreating(true);
+            }}
+          >
             Đăng yêu cầu dự án
           </Button>
         ) : (
@@ -76,8 +88,19 @@ function RequestDirectory() {
         <RequestComposer
           user={resource.user}
           onClose={() => setCreating(false)}
+          onDraftSaved={() => {
+            setCreating(false);
+            setDraftNotice(
+              'Đã lưu bản nháp trên thiết bị này. Bấm Đăng yêu cầu dự án để tiếp tục soạn.',
+            );
+          }}
           onSaved={(id) => navigateTo('/requests/' + id)}
         />
+      )}
+      {draftNotice && (
+        <p role="status" className="text-sm text-muted">
+          {draftNotice}
+        </p>
       )}
       {resource.user && (
         <div className="flex flex-wrap gap-2">
@@ -178,13 +201,15 @@ function RequestDirectory() {
     </div>
   );
 }
-type ComposerState = { busy: boolean; publish: boolean; dirty: boolean };
+type ComposerState = { busy: boolean; dirty: boolean; error: string };
 function RequestComposer({
   user,
   onClose,
   onSaved,
+  onDraftSaved,
 }: {
   user: string;
+  onDraftSaved: () => void;
   onClose: () => void;
   onSaved: (id: number) => void;
 }) {
@@ -194,10 +219,11 @@ function RequestComposer({
   const confirmRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<ComposerState>({
     busy: false,
-    publish: false,
     dirty: false,
+    error: '',
   });
   const [confirmClose, setConfirmClose] = useState(false);
+  const [discardError, setDiscardError] = useState('');
   const name =
     session.status === 'authenticated' ? session.user.fullName : 'Bạn';
   useEffect(() => {
@@ -228,12 +254,10 @@ function RequestComposer({
         !confirmClose && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted">
-              {state.publish
-                ? 'Công khai để các đội gửi đề xuất.'
-                : 'Bản nháp chỉ bạn xem được.'}
+              Các đội có thể xem và gửi đề xuất sau khi bạn đăng.
             </p>
             <Button type="submit" form={formId} loading={state.busy}>
-              {state.publish ? 'Đăng yêu cầu' : 'Lưu bản nháp'}
+              Đăng yêu cầu
             </Button>
           </div>
         )
@@ -244,18 +268,26 @@ function RequestComposer({
           className="space-y-4"
           ref={confirmRef}
           role="group"
-          aria-label="Xác nhận bỏ nội dung"
+          aria-label="Lưu bản nháp hoặc hủy bỏ"
         >
-          <h3 className="text-lg font-semibold">Bỏ nội dung đang soạn?</h3>
+          <h3 className="text-lg font-semibold">
+            Lưu bản nháp trước khi thoát?
+          </h3>
           <p className="text-sm text-muted">
-            Yêu cầu chưa được lưu. Nội dung đang nhập sẽ bị mất nếu bạn đóng cửa
-            sổ.
+            Bạn có thể lưu để tiếp tục sau trên thiết bị này hoặc hủy bỏ nội
+            dung đang soạn.
           </p>
+          {(state.error || discardError) && (
+            <p role="alert" className="text-sm text-danger">
+              {discardError || state.error}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               kind="secondary"
               onClick={() => {
                 setConfirmClose(false);
+                setDiscardError('');
                 requestAnimationFrame(() =>
                   contentRef.current
                     ?.querySelector<HTMLElement>('input, textarea, select')
@@ -263,10 +295,30 @@ function RequestComposer({
                 );
               }}
             >
-              Tiếp tục soạn
+              Tiếp tục chỉnh sửa
             </Button>
-            <Button kind="danger" onClick={onClose}>
-              Bỏ nội dung
+            <Button
+              kind="danger"
+              onClick={() => {
+                try {
+                  clearRequestDraft(user);
+                  onClose();
+                } catch {
+                  setDiscardError('Chưa thể xóa bản nháp. Vui lòng thử lại.');
+                }
+              }}
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              name="intent"
+              value="draft"
+              formNoValidate
+              loading={state.busy}
+            >
+              Lưu bản nháp
             </Button>
           </div>
         </div>
@@ -284,6 +336,7 @@ function RequestComposer({
         <RequestForm
           user={user}
           onSaved={onSaved}
+          onDraftSaved={onDraftSaved}
           composer
           formId={formId}
           onComposerState={setState}
@@ -299,7 +352,9 @@ function RequestForm({
   composer = false,
   formId,
   onComposerState,
+  onDraftSaved,
 }: {
+  onDraftSaved?: () => void;
   composer?: boolean;
   formId?: string;
   onComposerState?: (state: ComposerState) => void;
@@ -307,17 +362,28 @@ function RequestForm({
   request?: CustomerRequest;
   onSaved: (id: number) => void;
 }) {
-  const [title, setTitle] = useState(request?.title ?? '');
-  const [description, setDescription] = useState(request?.description ?? '');
-  const [skills, setSkills] = useState(request?.skills ?? '');
+  const [draft] = useState(() => (composer ? readRequestDraft(user) : null));
+  const [title, setTitle] = useState(request?.title ?? draft?.title ?? '');
+  const [description, setDescription] = useState(
+    request?.description ?? draft?.description ?? '',
+  );
+  const [skills, setSkills] = useState(request?.skills ?? draft?.skills ?? '');
   const [minimum, setMinimum] = useState(
-    request?.budget_min == null ? '' : String(request.budget_min),
+    request?.budget_min == null
+      ? (draft?.minimum ?? '')
+      : String(request.budget_min),
   );
   const [maximum, setMaximum] = useState(
-    request?.budget_max == null ? '' : String(request.budget_max),
+    request?.budget_max == null
+      ? (draft?.maximum ?? '')
+      : String(request.budget_max),
   );
-  const [delivery, setDelivery] = useState(request?.desired_delivery ?? '');
-  const [reference, setReference] = useState(request?.reference_url ?? '');
+  const [delivery, setDelivery] = useState(
+    request?.desired_delivery ?? draft?.delivery ?? '',
+  );
+  const [reference, setReference] = useState(
+    request?.reference_url ?? draft?.reference ?? '',
+  );
   const [publish, setPublish] = useState(request?.status === 'OPEN');
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -329,15 +395,38 @@ function RequestForm({
       minimum ||
       maximum ||
       delivery ||
-      reference ||
-      publish,
+      reference,
   );
   useLayoutEffect(() => {
-    onComposerState?.({ busy, publish, dirty });
-  }, [busy, publish, dirty, onComposerState]);
+    onComposerState?.({ busy, dirty, error });
+  }, [busy, dirty, error, onComposerState]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    if (
+      composer &&
+      submitter instanceof HTMLButtonElement &&
+      submitter.value === 'draft'
+    ) {
+      try {
+        saveRequestDraft(user, {
+          title,
+          description,
+          skills,
+          minimum,
+          maximum,
+          delivery,
+          reference,
+        });
+        onDraftSaved?.();
+      } catch {
+        setError(
+          'Không thể lưu bản nháp trên thiết bị này. Hãy tiếp tục chỉnh sửa hoặc thử lại.',
+        );
+      }
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -352,12 +441,19 @@ function RequestForm({
           budgetMax: maximum === '' ? null : Number(maximum),
           desiredDelivery: delivery,
           referenceUrl: reference.trim() || null,
-          publish,
+          publish: composer || publish,
           requestId,
           version: request?.version,
         },
         request ? 'PUT' : 'POST',
       );
+      if (composer) {
+        try {
+          clearRequestDraft(user);
+        } catch {
+          /* Publishing succeeded even if local storage is unavailable. */
+        }
+      }
       onSaved(request?.id ?? id);
     } catch (error) {
       setError(errorMessage(error));
@@ -373,19 +469,6 @@ function RequestForm({
     >
       <fieldset disabled={busy} className="space-y-4">
         <legend className="sr-only">Thông tin yêu cầu dự án</legend>
-        {composer && (
-          <label className="block text-sm font-medium">
-            Quyền hiển thị yêu cầu
-            <select
-              className={inputClass}
-              value={String(publish)}
-              onChange={(event) => setPublish(event.target.value === 'true')}
-            >
-              <option value="false">Bản nháp · Chỉ mình tôi</option>
-              <option value="true">Công khai · Nhận đề xuất từ các đội</option>
-            </select>
-          </label>
-        )}
         {!composer && (
           <h2 className="text-lg font-semibold">
             {request ? 'Chỉnh sửa yêu cầu' : 'Mô tả sản phẩm bạn muốn xây dựng'}
