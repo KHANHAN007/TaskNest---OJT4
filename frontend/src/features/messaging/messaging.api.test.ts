@@ -1,11 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { chatLaunch, chatQuery } from './messaging.api';
+import {
+  chatLaunch,
+  chatMessageInput,
+  chatMessagePreview,
+  chatSearchPath,
+  chatQuery,
+  filterConversations,
+  type Conversation,
+} from './messaging.api';
 import {
   requiresSession,
   resolveRoute,
   safeReturnTo,
 } from '../../app/router/routes';
 describe('messaging destinations', () => {
+  it('includes the reply target in message submissions when selected', () => {
+    const draft = {
+      body: 'Đã rõ',
+      clientId: 'message-key',
+      replyTo: {
+        id: 42,
+        sender_user_id: 'peer',
+        sender_name: 'Minh',
+        body: 'Bạn xem giúp file này nhé',
+      },
+    };
+    expect(chatMessageInput(draft)).toEqual({
+      body: 'Đã rõ',
+      clientId: 'message-key',
+      replyToMessageId: 42,
+    });
+    expect(chatMessageInput({ body: 'Chào', clientId: 'plain-message' })).toEqual({
+      body: 'Chào',
+      clientId: 'plain-message',
+      replyToMessageId: undefined,
+    });
+  });
+  it('encodes message search terms without changing conversation scope', () => {
+    expect(chatSearchPath(12, '  bản vẽ & kế hoạch  ')).toBe(
+      '/12/messages/search?q=b%E1%BA%A3n%20v%E1%BA%BD%20%26%20k%E1%BA%BF%20ho%E1%BA%A1ch',
+    );
+  });
   it('keeps conversations private and allows returning to the selected thread', () => {
     expect(requiresSession('/messages')).toBe(true);
     expect(resolveRoute('/messages').kind).toBe('workspace');
@@ -30,5 +65,62 @@ describe('messaging destinations', () => {
       '?project=NaN',
     ])
       expect(chatLaunch(search)).toBeNull();
+  });
+  it('filters the loaded inbox by title, room type, sender, and latest message', () => {
+    const conversations: Conversation[] = [
+      {
+        id: 1,
+        kind: 'DIRECT',
+        title: 'Linh Nguyen',
+        teamId: null,
+        projectId: null,
+        unread: 1,
+        lastMessage: {
+          id: 10,
+          sender_user_id: 'user-2',
+          sender_name: 'Minh',
+          body: 'Đã cập nhật bản thiết kế',
+          created_at: '2026-11-19T08:00:00Z',
+        },
+      },
+      {
+        id: 2,
+        kind: 'PROJECT',
+        title: 'Website khách hàng',
+        teamId: null,
+        projectId: 4,
+        unread: 0,
+        lastMessage: null,
+      },
+    ];
+
+    expect(filterConversations(conversations, '  LINH ')).toEqual([
+      conversations[0],
+    ]);
+    expect(filterConversations(conversations, 'thiết kế')).toEqual([
+      conversations[0],
+    ]);
+    expect(filterConversations(conversations, 'minh')).toEqual([
+      conversations[0],
+    ]);
+    expect(filterConversations(conversations, 'không có')).toEqual([]);
+    expect(filterConversations(conversations, '  ')).toBe(conversations);
+  });
+  it('labels image-only messages in previews without losing accompanying text', () => {
+    const message = {
+      id: 1,
+      sender_user_id: 'user',
+      sender_name: 'An',
+      body: '',
+      created_at: '2026-11-19T09:00:00Z',
+      has_image: true,
+    };
+    expect(chatMessagePreview(message)).toBe('Đã gửi ảnh');
+    expect(chatMessagePreview({ ...message, body: 'Đã xong', has_image: 1 })).toBe(
+      '📷 Đã xong',
+    );
+    expect(
+      chatMessagePreview({ ...message, body: 'Tin nhắn', has_image: false }),
+    ).toBe('Tin nhắn');
   });
 });

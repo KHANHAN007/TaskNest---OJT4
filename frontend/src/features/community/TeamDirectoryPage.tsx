@@ -11,8 +11,9 @@ import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { useSession } from '../auth';
-import { areaHref, navigateTo } from '../../app/router/location';
+import { navigateTo } from '../../app/router/location';
 import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
+import { ChatLink } from '../messaging/ChatLink';
 import {
   communityRequest,
   dateLabel,
@@ -555,22 +556,16 @@ function TeamDetails({ id }: { id: string }) {
             {resource.user && (
               <div className="flex flex-wrap gap-3">
                 {resource.user !== team.owner_user_id && (
-                  <a
-                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-                    href={areaHref('/messages?user=' + team.owner_user_id)}
-                  >
+                  <ChatLink destination={{ kind: 'user', id: team.owner_user_id }}>
                     Nhắn cho trưởng đội
-                  </a>
+                  </ChatLink>
                 )}
                 {team.members.some(
                   (member) => member.user_id === resource.user,
                 ) && (
-                  <a
-                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-                    href={areaHref('/messages?team=' + id)}
-                  >
+                  <ChatLink destination={{ kind: 'team', id }}>
                     Trò chuyện nội bộ đội
-                  </a>
+                  </ChatLink>
                 )}
               </div>
             )}
@@ -640,12 +635,9 @@ function TeamDetails({ id }: { id: string }) {
                     </p>
                   </a>
                   {resource.user && resource.user !== member.user_id && (
-                    <a
-                      href={areaHref('/messages?user=' + member.user_id)}
-                      className="mt-3 inline-flex rounded-xl border border-line px-3 py-2 text-xs font-semibold text-accent hover:bg-tint"
-                    >
+                    <ChatLink destination={{ kind: 'user', id: member.user_id }} className="mt-3 !min-h-9 !px-3 !py-1.5">
                       Nhắn tin
-                    </a>
+                    </ChatLink>
                   )}
                 </div>
               ))}
@@ -725,22 +717,19 @@ function MemberDetails({ id }: { id: string }) {
                 {member.recognitionCount} ghi nhận từ khách hàng
               </p>
             </div>
-            <LikeButton
-              type="MEMBER"
-              id={id}
-              count={member.likes}
-              liked={member.liked}
-              onChanged={resource.reload}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {resource.user && resource.user !== id && (
+                <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>
+              )}
+              <LikeButton
+                type="MEMBER"
+                id={id}
+                count={member.likes}
+                liked={member.liked}
+                onChanged={resource.reload}
+              />
+            </div>
           </section>
-          {resource.user && resource.user !== id && (
-            <a
-              className="inline-block rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-              href={areaHref('/messages?user=' + id)}
-            >
-              Nhắn tin trực tiếp
-            </a>
-          )}
           {resource.user === id && (
             <a
               href="/profile"

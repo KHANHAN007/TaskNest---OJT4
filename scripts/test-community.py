@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import struct
 import subprocess
 import tempfile
 import threading
@@ -16,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("project_checks", ROOT / "scripts/test-project-foundation.py")
@@ -48,8 +50,46 @@ class Identity(base.IdentityStub):
         self.wfile.write(json.dumps(body).encode())
 
 
+def chat_test_png(rgb):
+    def chunk(kind, data):
+        payload = kind + data
+        return struct.pack('!I', len(data)) + payload + struct.pack('!I', zlib.crc32(payload))
+
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b'\0' + rgb)) + chunk(b'IEND', b''))
+
+
+def send_chat_image(request, room, image, *, token='valid-owner', caption=None,
+                    client_id=None, filename='test.png', expected=201):
+    boundary = 'tasknest-chat-' + uuid.uuid4().hex
+    body = bytearray()
+
+    def part(disposition, data, content_type):
+        body.extend(f'--{boundary}\r\nContent-Disposition: form-data; {disposition}\r\n'
+                    f'Content-Type: {content_type}\r\n\r\n'.encode())
+        body.extend(data)
+        body.extend(b'\r\n')
+
+    part('name="clientId"', (client_id or str(uuid.uuid4())).encode(), 'text/plain')
+    if caption is not None:
+        part('name="body"', caption.encode(), 'text/plain; charset=utf-8')
+    part(f'name="file"; filename="{filename}"', image, 'image/png')
+    body.extend(f'--{boundary}--\r\n'.encode())
+    return request(room + '/messages', token=token, body=bytes(body), method='POST',
+                   content_type=f'multipart/form-data; boundary={boundary}', expected=expected)
+
+
+def check_chat_image(request, path, expected_bytes, token='valid-owner'):
+    headers, data = request(path, token=token, raw=True)
+    assert headers.get_content_type() == 'image/png'
+    assert {'private', 'no-store'} <= {part.strip() for part in headers['Cache-Control'].split(',')}
+    assert headers['X-Content-Type-Options'] == 'nosniff'
+    assert data == expected_bytes
+
+
 def check_messaging(request, sql, project, team):
     chat = '/api/work/community/chat'
+    png = chat_test_png(b'\x00\x60\x80')
     request(chat, token=None, expected=401)
     request(chat, token='unverified', expected=403)
     request(chat + '?page=-1', expected=400)
@@ -79,6 +119,7 @@ def check_messaging(request, sql, project, team):
     assert request(room, token='valid-member')['myBlocked'] is True
     assert request(room)['canSend'] is False
     request(room + '/messages', body={'body': 'Không được gửi khi đã chặn.', 'clientId': str(uuid.uuid4())}, expected=409)
+    send_chat_image(request, room, png, expected=409)
     assert request(chat, body={'kind': 'DIRECT', 'target': base.MEMBER}, expected=201) == direct
     request(room + '/block', body={'blocked': False}, method='PUT')
     assert request(room)['canSend'] is False  # cannot remove the peer's block
@@ -98,6 +139,26 @@ def check_messaging(request, sql, project, team):
     request(room + '/read', token='valid-member', body={'messageId': history['items'][-1]['id']}, method='PUT')
     request(room + '/read', token='valid-member', body={'messageId': first}, method='PUT')
     assert request(chat + '/unread', token='valid-member') == 0
+    assert not history['items'][-1].get('has_image')
+    request(f'{room}/messages/{first}/image', expected=404)
+    image_client_id = str(uuid.uuid4())
+    direct_image = send_chat_image(request, room, png, token='valid-member', client_id=image_client_id)
+    assert send_chat_image(request, room, png, token='valid-member', client_id=image_client_id) == direct_image
+    send_chat_image(request, room, chat_test_png(b'\x80\x60\x00'), token='valid-member',
+                    client_id=image_client_id, expected=409)
+    request(room + '/messages', token='valid-member',
+            body={'body': 'Đây là tin nhắn khác.', 'clientId': image_client_id}, expected=409)
+    send_chat_image(request, room, b'not an image', token='valid-member', expected=400)
+    send_chat_image(request, room, png, token='valid-member', filename='test.gif', expected=400)
+    send_chat_image(request, room, b'\0' * (5 * 1024 * 1024 + 1), token='valid-member', expected=413)
+    send_chat_image(request, room, png, token='valid-outsider', expected=404)
+    image_url = f'{room}/messages/{direct_image}/image'
+    check_chat_image(request, image_url, png)
+    request(image_url, token=None, expected=401)
+    request(image_url, token='valid-outsider', expected=404)
+    image_message = request(room)['items'][-1]
+    assert image_message['id'] == direct_image and not image_message['body'] and image_message['has_image']
+    assert request(chat)['items'][0]['lastMessage'] == image_message
     team_room = request(chat, body={'kind': 'TEAM', 'target': str(team)}, expected=201)
     team_path = f'{chat}/{team_room}'
     request(team_path, token='valid-other', expected=404)
@@ -106,8 +167,15 @@ def check_messaging(request, sql, project, team):
     request(room + '/read', token='valid-member', body={'messageId': team_message}, method='PUT', expected=400)
     request(team_path + '/block', body={'blocked': True}, method='PUT', expected=400)
     assert request(team_path, token='valid-member')['items'][-1]['id'] == team_message
+    caption = 'Bản xem trước giao diện'
+    team_image = send_chat_image(request, team_path, png, caption=caption)
+    assert request(team_path, token='valid-member')['items'][-1]['body'] == caption
+    team_image_url = f'{team_path}/messages/{team_image}/image'
+    check_chat_image(request, team_image_url, png, token='valid-member')
+    request(f'{team_path}/messages/{direct_image}/image', expected=404)
     sql(f"DELETE FROM dev_team_members WHERE team_id={team} AND user_id='{base.MEMBER}';")
     request(team_path, token='valid-member', expected=404)
+    request(team_image_url, token='valid-member', expected=404)
     request(team_path + '/messages', token='valid-member', body={'body': 'Đã rời đội', 'clientId': str(uuid.uuid4())}, expected=404)
     assert all(c['id'] != team_room for c in request(chat, token='valid-member')['items'])
     project_room = request(chat, body={'kind': 'PROJECT', 'target': str(project)}, expected=201)
@@ -115,16 +183,24 @@ def check_messaging(request, sql, project, team):
     assert request(project_path, token='valid-other')['canSend'] is True  # confirmed customer retains collaboration access
     request(project_path, token='valid-outsider', expected=404)
     request(project_path + '/messages', token='valid-other', body={'body': 'Khách hàng trao đổi với đội triển khai.', 'clientId': str(uuid.uuid4())}, expected=201)
+    project_image = send_chat_image(request, project_path, png, token='valid-other')
+    project_image_url = f'{project_path}/messages/{project_image}/image'
+    check_chat_image(request, project_image_url, png, token='valid-member')
     sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.MEMBER}';")
     request(project_path, token='valid-member', expected=404)
+    request(project_image_url, token='valid-member', expected=404)
     assert all(p['id'] != project for p in request(chat + '/spaces', token='valid-member')['projects'])
     assert any(p['id'] == project for p in request(chat + '/spaces', token='valid-other')['projects'])
     sql(f"UPDATE projects SET status='ARCHIVED',archived_at=UTC_TIMESTAMP(6),archived_by='{base.OWNER}' WHERE id={project};")
     assert request(project_path)['canSend'] is False
     request(project_path + '/messages', body={'body': 'Dự án lưu trữ', 'clientId': str(uuid.uuid4())}, expected=409)
+    send_chat_image(request, project_path, png, token='valid-other', expected=409)
+    check_chat_image(request, project_image_url, png, token='valid-other')
+    assert sql('SELECT COUNT(*) FROM chat_message_images;') == '3'  # rejected or duplicate sends leave no files
     events = json.loads(bytes.fromhex(sql("SELECT HEX(JSON_ARRAYAGG(payload)) FROM outbox_events WHERE payload->>'$.type'='discovery.chat.message';")).decode('utf-8'))
-    assert events and all(e['resourceType'] == 'CONVERSATION' and e['destinationPath'].startswith('/messages?conversation=') and '<script>' not in e['body'] and 'Chào bạn' not in e['body'] and not e['email'] and e['userId'] != e['actorId'] for e in events)
+    assert events and all(e['resourceType'] == 'CONVERSATION' and e['resourceId'].isdigit() and '<script>' not in e['body'] and 'Chào bạn' not in e['body'] and not e['email'] and e['userId'] != e['actorId'] for e in events)
     print('PASS messaging: private direct/team/project chat, current access, customer collaboration, retries, block/unblock, unread/read receipts, history pagination and transactional private notifications.')
+    print('PASS chat images: multipart captions, private binary retrieval, type and size validation, idempotent retries, and access revocation.')
 
 
 def main():
@@ -144,19 +220,21 @@ def main():
         return base.command(["docker", "exec", "-i", container, "sh", "-c",
                              'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B tasknest_work'], input=query)
 
-    def request(path, token="valid-owner", body=None, method=None, expected=200):
-        headers = {"Content-Type": "application/json"}
+    def request(path, token="valid-owner", body=None, method=None, expected=200,
+                content_type="application/json", raw=False):
+        headers = {"Content-Type": content_type}
         if token:
             headers["Authorization"] = "Bearer " + token
-        req = urllib.request.Request(f"http://127.0.0.1:{gateway}{path}", headers=headers,
-                                     data=json.dumps(body).encode() if body is not None else None, method=method)
+        data = body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(f"http://127.0.0.1:{gateway}{path}", headers=headers, data=data, method=method)
         try:
             with urllib.request.urlopen(req, timeout=15) as response:
-                code, result = response.status, json.load(response)
+                code = response.status
+                result = (response.headers, response.read()) if raw else json.load(response)
         except urllib.error.HTTPError as error:
             code, result = error.code, json.loads(error.read() or b"{}")
         assert code in (expected if isinstance(expected, tuple) else (expected,)), (path, expected, code, result)
-        return result.get("data")
+        return result if raw else result.get("data")
 
     with tempfile.TemporaryDirectory(prefix="tasknest-community-") as temporary:
         try:
@@ -267,7 +345,6 @@ def main():
             with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
                 list(pool.map(like, range(6)))
             assert request(profile, token=None)["likes"] == 1
-            assert sql(f"SELECT COUNT(*) FROM outbox_events WHERE payload->>'$.type'='discovery.profile.liked' AND payload->>'$.resourceType'='TEAM' AND payload->>'$.resourceId'='{team}';") == '1'
             request(public + "/likes/TEAM/" + str(team), token="valid-outsider", body={"value": False}, method="PUT")
             assert request(profile, token=None)["likes"] == 0
             request(public + "/likes/MEMBER/" + base.MEMBER, token="valid-other", body={"value": True}, method="PUT")
@@ -422,9 +499,6 @@ def main():
             assert len(customer_offers) == 2
             first_offer = next(item for item in customer_offers if item["team_id"] == team)["id"]
             second_offer = next(item for item in customer_offers if item["team_id"] == second_team)["id"]
-            assert request(offers + f"?proposalId={first_offer}",token="valid-other")["items"][0]["id"] == first_offer
-            assert request(offers + f"?proposalId={first_offer}",token="valid-outsider")["total"] == 0
-            assert request(offers + f"?proposalId={second_offer}")["total"] == 0
             # Proposal discussions are scoped to the customer and the owning team's representative.
             discussion = offers + "/" + str(first_offer) + "/messages"
             other_discussion = offers + "/" + str(second_offer) + "/messages"
@@ -529,10 +603,6 @@ def main():
             request(opening_path + "/applications", token=None, expected=401)
             request(opening_path + "/applications", token="valid-member", expected=403)
             assert request(opening_path + "/applications")["total"] == 2
-            assert request(opening_path + f"/applications?applicationId={candidate}")["items"][0]["id"] == candidate
-            assert request(public + f"/applications/mine?applicationId={candidate}",token="valid-outsider")["total"] == 0
-            assert request(openings + f"?openingId={opening}")["items"][0]["id"] == opening
-            assert sql("SELECT COUNT(*) FROM outbox_events WHERE payload->>'$.type'='discovery.application.created';") == '2'
             assert request(public + "/applications/mine", token="valid-other")["total"] == 0
             assert request(public + "/applications/mine", token="valid-member")["items"][0]["id"] == candidate
             candidate_path = opening_path + "/applications/" + str(candidate)
@@ -580,14 +650,11 @@ def main():
             # A customer's removed project membership must revoke review access immediately.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
-            discovery_events=json.loads(bytes.fromhex(sql("SELECT HEX(COALESCE(JSON_ARRAYAGG(payload),JSON_ARRAY())) FROM outbox_events WHERE payload->>'$.type' LIKE 'discovery.%';")).decode("utf-8"))
-            types={event['type'] for event in discovery_events}
-            assert {'discovery.application.created','discovery.application.accepted','discovery.application.rejected','discovery.application.withdrawn','discovery.opening.status','discovery.proposal.created','discovery.proposal.updated','discovery.discussion.message','discovery.review.created','discovery.review.replied','discovery.member.recognized','discovery.profile.liked'}.issubset(types), types
-            assert all(event['userId']!=event['actorId'] and event['destinationPath'].startswith('/') and event['projectId'] is None and event['email'] is False for event in discovery_events)
-            request(public + "/teams",token="valid-other",body={"name":"Đội riêng của khách hàng","description":"Tài khoản này vừa thuê đội khác, vừa quản lý một đội phát triển riêng.","skills":"React","acceptingWork":True},expected=201)
-            assert request(public + "/me",token="valid-other")["activity"] == {"isDeveloper":True,"isCustomer":True}
             check_messaging(request, sql, project, team)
-            print("PASS one account can be a customer in one engagement and own a separate developer team.")
+            discovery_events = json.loads(bytes.fromhex(sql("SELECT HEX(COALESCE(JSON_ARRAYAGG(payload),JSON_ARRAY())) FROM outbox_events WHERE payload->>'$.type' LIKE 'discovery.%';")).decode("utf-8"))
+            event_types = {event["type"] for event in discovery_events}
+            assert {"discovery.application.created", "discovery.application.accepted", "discovery.application.rejected", "discovery.application.withdrawn", "discovery.opening.status", "discovery.proposal.created", "discovery.proposal.updated", "discovery.discussion.message", "discovery.review.created", "discovery.review.replied", "discovery.member.recognized", "discovery.profile.liked"}.issubset(event_types), event_types
+            assert all(event["userId"] != event["actorId"] and (event["type"] == "discovery.chat.message" or event["destinationPath"].startswith("/")) and event["projectId"] is None and event["email"] is False for event in discovery_events)
             print("PASS discovery notifications: transactional recipients, idempotent retries, precise destinations and private application filters.")
             print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:

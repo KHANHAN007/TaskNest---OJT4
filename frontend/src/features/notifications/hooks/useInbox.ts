@@ -1,36 +1,65 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { getInbox, markNotificationRead, type Inbox } from '../api/inbox.api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getInbox, markNotificationRead, type Inbox, type NotificationItem } from '../api/inbox.api';
+import { createInboxRefresh } from '../model/inbox-refresh';
+import { createNotificationPopupTracker } from '../model/notification-popups';
+
+const popupLimit = 3;
+
 export function useInbox(userId?: string) {
   const [state, setState] = useState<{
     userId?: string;
     data?: Inbox;
     error?: string;
+    popups?: NotificationItem[];
   }>({});
-  const [category, setCategory] = useState('all');
-  const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [size,setSize] = useState(20);
+  const [category, setCategory] = useState('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const selection = useMemo(() => ({ userId, page, size, category, unreadOnly }), [userId, page, size, category, unreadOnly]);
+  const activeSelection = useRef<typeof selection | undefined>(selection);
   const generation = useRef(0);
   const activeUser = useRef(userId);
   const busy = useRef(false);
-  const refresh = useCallback(async () => {
-    if (!userId || activeUser.current !== userId) return;
-    const request = ++generation.current;
-    try {
-      const data = await getInbox(userId, page, size, category, unreadOnly);
-      if (generation.current === request && activeUser.current === userId)
-        setState({ userId, data });
-    } catch (error) {
-      if (generation.current === request && activeUser.current === userId)
-        setState({
-          userId,
-          error:
-            error instanceof Error ? error.message : 'Không thể tải thông báo.',
-        });
-    }
-  }, [userId, page, size, category, unreadOnly]);
+  const popupHistory = useRef<{
+    userId: string;
+    tracker: ReturnType<typeof createNotificationPopupTracker>;
+  } | null>(null);
+  const refresh = useMemo(() => createInboxRefresh(async () => {
+    if (!userId || activeUser.current !== userId || activeSelection.current !== selection) return;
+    const request = generation.current;
+    const latest = getInbox(userId, 0, page === 0 ? size : 20);
+    const selected = page === 0 && category === 'all' && !unreadOnly
+      ? latest
+      : getInbox(userId, page, size, category, unreadOnly);
+    const [head, selectedPage] = await Promise.allSettled([latest, selected]);
+    if (generation.current !== request || activeUser.current !== userId) return;
+
+    const latestItems = head.status === 'fulfilled' ? head.value.items : [];
+    const incoming = head.status === 'fulfilled' && popupHistory.current?.userId === userId
+      ? popupHistory.current.tracker.take(latestItems)
+      : [];
+    const data = selectedPage.status === 'fulfilled' ? selectedPage.value : undefined;
+    const error = selectedPage.status === 'rejected' ? selectedPage.reason : undefined;
+    const readIds = new Set([...latestItems, ...(data?.items ?? [])].filter(item => item.readAt).map(item => item.id));
+    setState(previous => ({
+      userId,
+      data,
+      error: selectedPage.status === 'rejected'
+        ? error instanceof Error ? error.message : 'Không thể tải thông báo.'
+        : undefined,
+      popups: [
+        ...incoming,
+        ...(previous.userId === userId ? previous.popups ?? [] : []).filter(item => !readIds.has(item.id)),
+      ].slice(0, popupLimit),
+    }));
+  }), [userId, page, size, category, unreadOnly, selection]);
   useEffect(() => {
+    activeSelection.current = selection;
     activeUser.current = userId;
+    if (popupHistory.current?.userId !== userId) {
+      popupHistory.current = userId ? { userId, tracker: createNotificationPopupTracker() } : null;
+    }
     void refresh();
     const focus = () => {
       void refresh();
@@ -43,6 +72,7 @@ export function useInbox(userId?: string) {
     const cancelPending = () => {
       generation.current++;
       activeUser.current = undefined;
+      activeSelection.current = undefined;
     };
     return () => {
       cancelPending();
@@ -50,7 +80,12 @@ export function useInbox(userId?: string) {
       window.removeEventListener('focus', focus);
       window.removeEventListener('tasknest:sync', focus);
     };
-  }, [refresh, userId]);
+  }, [refresh, userId, selection]);
+  const dismissPopup = useCallback((id: number) => {
+    setState(previous => previous.userId === userId && previous.popups
+      ? { ...previous, popups: previous.popups.filter(item => item.id !== id) }
+      : previous);
+  }, [userId]);
   const read = async (id: number) => {
     if (!userId || busy.current || activeUser.current !== userId) return false;
     busy.current = true;
@@ -65,6 +100,7 @@ export function useInbox(userId?: string) {
           items: previous.data.items.map(item => item.id === id && !item.readAt ? { ...item, readAt: new Date().toISOString() } : item),
         } };
       });
+      dismissPopup(id);
       await refresh();
       return true;
     } catch (error) {
@@ -103,6 +139,7 @@ export function useInbox(userId?: string) {
   };
   return {
     ...(state.userId === userId ? state : {}),
+    dismissPopup,
     page,
     setPage,
     category,

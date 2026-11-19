@@ -27,6 +27,13 @@ spring:
                 - Method=POST
               metadata:
                 response-timeout: 120000
+            - id: work-chat-image-upload
+              uri: lb://work-service
+              predicates:
+                - Path=/api/work/community/chat/*/messages
+                - Method=POST
+              metadata:
+                response-timeout: 120000
             - id: work-api
               uri: lb://work-service
               predicates:

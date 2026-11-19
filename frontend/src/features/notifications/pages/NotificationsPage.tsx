@@ -1,13 +1,22 @@
-import { notificationCategory as category, notificationDestination as destination } from '../model/notification-navigation';
-import type { NotificationItem } from '../api/inbox.api';
 import { useState } from 'react';
 import { navigateTo } from '../../../app/router/location';
 import { Button } from '../../../shared/ui/Button';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Pagination } from '../../../shared/ui/Pagination';
+import type { NotificationItem } from '../api/inbox.api';
 import type { useInbox } from '../hooks/useInbox';
+import { notificationDestination } from '../model/notification-destination';
 
+function iconCategory(item: NotificationItem) {
+  const type = item.eventType ?? '';
+  if (type.startsWith('discovery.')) return 'discovery';
+  if (type === 'discovery.chat.message') return 'comment';
+  if (/comment/.test(type)) return 'comment';
+  if (/invitation|join|member/.test(type)) return 'invite';
+  if (/warning|deadline|estimate|overdue|alert|due_soon/.test(type)) return 'warning';
+  return 'task';
+}
 const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check', discovery: 'users' };
 
 export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
@@ -20,7 +29,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
     setPending(true);
     try {
       if (!item.readAt && !(await inbox.read(item.id))) return;
-      const href = destination(item);
+      const href = notificationDestination(item);
       if (href) navigateTo(href);
     } finally { setPending(false); }
   }
@@ -28,7 +37,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
   return (
     <main className="notifications-page space-y-6">
       <PageHeader eyebrow="KHÔNG GIAN CÁ NHÂN" title="Thông báo"
-        description="Theo dõi nhiệm vụ, tuyển dụng, đề xuất và hoạt động hợp tác."
+        description="Cập nhật từ nhiệm vụ, dự án và yêu cầu tham gia."
         actions={<Button kind="secondary" loading={pending} disabled={!inbox.data?.unreadCount}
           onClick={async () => {
             setPending(true);
@@ -42,7 +51,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
         <label className="button secondary">
           <Icon name="filter" />
           <select aria-label="Loại thông báo" className="bg-surface text-ink outline-none" value={filter} onChange={event => setFilter(event.target.value)}>
-            <option value="all">Loại thông báo</option><option value="discovery">Khám phá & hợp tác</option><option value="task">Nhiệm vụ</option>
+            <option value="all">Loại thông báo</option><option value="task">Nhiệm vụ</option><option value="discovery">Khám phá</option>
             <option value="comment">Bình luận</option><option value="invite">Lời mời & thành viên</option><option value="warning">Cảnh báo</option>
           </select>
         </label>
@@ -52,7 +61,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
         {!inbox.data && !inbox.error && <p role="status" className="p-10 text-center text-muted">Đang tải thông báo…</p>}
         {items.map(item => (
           <button type="button" key={item.id} disabled={pending} onClick={() => void open(item)} className={`notification-row ${!item.readAt ? 'unread' : ''}`}>
-            <span className={`notification-symbol ${category(item)}`}><Icon name={icons[category(item)]} /></span>
+            <span className={`notification-symbol ${iconCategory(item)}`}><Icon name={icons[iconCategory(item)]} /></span>
             <span className="notification-copy">
               <strong>{item.title} {!item.readAt && <i aria-label="Chưa đọc" />}</strong>
               <p>{item.body}</p>

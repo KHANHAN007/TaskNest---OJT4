@@ -1,3 +1,4 @@
+import { ChatLink } from '../../../messaging/ChatLink';
 import { ConfirmDialog, type Confirmation } from '../../../../shared/ui/ConfirmDialog';
 import { Pagination } from '../../../../shared/ui/Pagination';
 import { Icon } from '../../../../shared/ui/Icon';
@@ -186,6 +187,15 @@ function Members({
                   )}
                   {tab === 'members' ? (
                     <>
+                      {item.userId !== userId && (
+                        <ChatLink
+                          destination={{ kind: 'user', id: item.userId }}
+                          aria-label={`Nhắn tin cho ${item.name}`}
+                          className="!min-h-9 !px-3 !py-1.5"
+                        >
+                          Nhắn tin
+                        </ChatLink>
+                      )}
                       {owner && item.role !== 'Owner' ? (
                         <label className="text-xs text-muted">
                           Vai trò

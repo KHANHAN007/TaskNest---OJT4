@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
+import { Avatar } from '../../shared/ui/Avatar';
+import { Icon } from '../../shared/ui/Icon';
 import {
   communityRequest,
   communityQueryId,
@@ -24,6 +26,15 @@ type Discussion = {
   otherReadId: number;
 };
 
+const messageTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function ProposalDiscussion({
   proposal,
   user,
@@ -39,17 +50,22 @@ export function ProposalDiscussion({
       new URLSearchParams(window.location.search).get('discussion') === '1',
   );
   return (
-    <div className="border-t border-line pt-3">
+    <div className="border-t border-line pt-4">
       <Button
         kind="secondary"
         size="sm"
         aria-expanded={open}
+        aria-controls={open ? 'proposal-discussion-' + proposal.id : undefined}
         onClick={() => setOpen((value) => !value)}
+        className="rounded-full"
       >
-        {open ? 'Ẩn trao đổi' : 'Trao đổi riêng'} ·{' '}
-        {proposal.message_count ?? 0} tin
+        <Icon name="message" size={15} />
+        {open ? 'Thu gọn trao đổi' : 'Trao đổi riêng'}
+        <span className="rounded-full bg-panel px-2 py-0.5 text-[11px] tabular-nums text-muted">
+          {proposal.message_count ?? 0}
+        </span>
         {!!proposal.unread_messages && (
-          <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs text-white">
+          <span aria-label={proposal.unread_messages + ' tin chưa đọc'} className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">
             {proposal.unread_messages} chưa đọc
           </span>
         )}
@@ -163,32 +179,43 @@ function DiscussionThread({
     <section
       ref={panel}
       aria-label={'Trao đổi với ' + proposal.team_name}
-      className="mt-4 space-y-3 rounded-xl bg-panel p-4"
+      id={'proposal-discussion-' + proposal.id}
+      className="mt-4 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">
-          Khách hàng ↔ {proposal.team_name}
-        </h4>
-        <Button kind="ghost" size="sm" onClick={() => void resource.reload()}>
-          Cập nhật trao đổi
-        </Button>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel/55 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint text-accent">
+            <Icon name="message" size={18} />
+          </span>
+          <div className="min-w-0">
+            <h4 className="truncate text-sm font-semibold tracking-tight">Trao đổi về đề xuất</h4>
+            <p className="mt-0.5 truncate text-xs text-muted">Khách hàng <span aria-hidden="true">↔</span> {proposal.team_name}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium text-muted sm:inline-flex">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />Riêng tư
+          </span>
+          <Button kind="ghost" size="sm" icon="history" aria-label="Cập nhật trao đổi" title="Cập nhật trao đổi" onClick={() => void resource.reload()} className="size-9 !min-h-9 !p-0" />
+        </div>
+      </header>
+      <div className="border-b border-line/70 px-4 py-2.5 sm:px-5">
+        <p className="max-w-3xl text-[11px] leading-5 text-muted">Chỉ khách hàng đăng yêu cầu và chủ đội xem được. Trao đổi giúp làm rõ yêu cầu; chi phí và kế hoạch chính thức được cập nhật trong đề xuất.</p>
       </div>
-      <p className="text-xs text-muted">
-        Chỉ khách hàng đăng yêu cầu và chủ đội xem được. Trao đổi giúp làm rõ
-        yêu cầu; chi phí và kế hoạch chính thức được cập nhật trong đề xuất.
-      </p>
       {resource.error ? (
-        <div role="alert" className="text-sm text-danger">
+        <div role="alert" className="m-4 rounded-xl border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
           {resource.error}
           <Button kind="ghost" size="sm" onClick={() => void resource.reload()}>
             Thử lại
           </Button>
         </div>
       ) : !data ? (
-        <p role="status">Đang tải trao đổi…</p>
+        <p role="status" className="m-4 rounded-xl bg-panel px-4 py-6 text-center text-sm text-muted">Đang tải trao đổi…</p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">{data.items.length ? 'Lịch sử trao đổi' : 'Cuộc trò chuyện'}</p>
+            <div className="flex flex-wrap gap-1">
             {data.nextBefore && (
               <Button
                 kind="ghost"
@@ -198,7 +225,7 @@ function DiscussionThread({
                   setAtBottom(true);
                 }}
               >
-                Tin nhắn cũ hơn
+                Tin cũ hơn
               </Button>
             )}
             {before != null && (
@@ -210,13 +237,14 @@ function DiscussionThread({
                   setAtBottom(true);
                 }}
               >
-                Về tin nhắn mới nhất
+                Tin mới nhất
               </Button>
             )}
+            </div>
           </div>
           <div
             ref={scroll}
-            className="max-h-80 space-y-3 overflow-y-auto pr-1"
+            className="max-h-[min(24rem,55dvh)] space-y-3 overflow-y-auto bg-gradient-to-b from-panel/35 to-surface px-4 py-4 sm:px-5"
             onScroll={(event) => {
               const box = event.currentTarget;
               setAtBottom(
@@ -225,43 +253,24 @@ function DiscussionThread({
             }}
           >
             {!data.items.length && (
-              <p className="rounded-xl bg-surface p-3 text-sm text-muted">
-                Chưa có trao đổi. Hỏi về phạm vi, thời gian hoặc cách bàn giao
-                trước khi chọn đội.
-              </p>
+              <div className="mx-auto grid max-w-sm justify-items-center gap-2 rounded-2xl border border-dashed border-line bg-surface/80 px-5 py-7 text-center">
+                <span className="grid size-11 place-items-center rounded-full bg-tint text-accent"><Icon name="message" size={19} /></span>
+                <p className="text-sm font-semibold text-ink">Bắt đầu trao đổi</p>
+                <p className="text-xs leading-5 text-muted">Hỏi về phạm vi, thời gian hoặc cách bàn giao trước khi chọn đội.</p>
+              </div>
             )}
             {data.items.map((message) => (
-              <article
-                key={message.id}
-                className={
-                  'max-w-[95%] rounded-xl border border-line bg-surface p-3 ' +
-                  (message.sender_user_id === user ? 'ml-auto' : 'mr-auto')
-                }
-              >
-                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted">
-                  <strong>
-                    {message.sender_user_id === user
-                      ? 'Bạn'
-                      : message.sender_name}
-                  </strong>
-                  <time dateTime={message.created_at}>
-                    {new Date(message.created_at).toLocaleString('vi-VN', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </time>
-                </div>
-                <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">
-                  {message.body}
-                </p>
-                {message.sender_user_id === user && (
-                  <p className="mt-1 text-right text-xs text-muted">
-                    {message.id <= data.otherReadId ? 'Đã đọc' : 'Đã gửi'}
-                  </p>
-                )}
-              </article>
+              <div key={message.id} className={'flex items-end gap-2 ' + (message.sender_user_id === user ? 'justify-end' : 'justify-start')}>
+                {message.sender_user_id !== user && <Avatar name={message.sender_name} className="size-7 text-[9px]" />}
+                <article className={'max-w-[88%] space-y-1 rounded-2xl px-3.5 py-2.5 shadow-sm sm:max-w-[78%] ' + (message.sender_user_id === user ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
+                  <div className={'flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] ' + (message.sender_user_id === user ? 'text-on-accent/75' : 'text-muted')}>
+                    <strong>{message.sender_user_id === user ? 'Bạn' : message.sender_name}</strong>
+                    <time dateTime={message.created_at}>{messageTime.format(new Date(message.created_at))}</time>
+                  </div>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+                  {message.sender_user_id === user && <p className="flex items-center justify-end gap-1 text-[10px] font-medium text-on-accent/75"><Icon name="check" size={12} />{message.id <= data.otherReadId ? 'Đã đọc' : 'Đã gửi'}</p>}
+                </article>
+              </div>
             ))}
           </div>
           {before == null && !atBottom && (
@@ -270,42 +279,53 @@ function DiscussionThread({
             </Button>
           )}
           {readError && (
-            <p role="status" className="text-xs text-warning">
+            <p role="status" className="mx-4 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning sm:mx-5">
               Chưa cập nhật trạng thái đã đọc: {readError}
             </p>
           )}
           {data.canSend ? (
             <form
-              className="space-y-2 border-t border-line pt-3"
+              className="border-t border-line bg-surface p-3 sm:p-4"
               onSubmit={(event) => void send(event)}
+              aria-busy={busy || undefined}
             >
-              <label className="block text-sm font-medium">
+              <label className="sr-only" htmlFor={'proposal-message-' + proposal.id}>
                 Nội dung trao đổi
+              </label>
+              <div className="flex items-end gap-2 rounded-2xl border border-line bg-field p-1.5 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
                 <textarea
-                  className={inputClass}
+                  id={'proposal-message-' + proposal.id}
+                  className={inputClass + ' min-h-11 flex-1 resize-none border-0 bg-transparent shadow-none focus:border-transparent focus:ring-0'}
                   required
                   maxLength={2000}
-                  rows={3}
+                  rows={2}
                   disabled={busy}
                   value={body}
                   onChange={(event) => {
                     setBody(event.target.value);
                     setClientId(crypto.randomUUID());
                   }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   placeholder="Bạn muốn làm rõ điều gì về đề xuất này?"
                 />
-              </label>
+                <Button type="submit" loading={busy} disabled={!body.trim()} aria-label="Gửi trao đổi" title="Gửi trao đổi" className="size-10 !min-h-10 !p-0">
+                  {!busy && <Icon name="arrow" size={17} />}
+                </Button>
+              </div>
+              <p className="mt-1.5 px-1 text-[10px] text-muted">Enter để gửi · Shift + Enter xuống dòng</p>
               {error && (
-                <p role="alert" className="text-sm text-danger">
+                <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
                   {error}
                 </p>
               )}
-              <Button type="submit" loading={busy} disabled={!body.trim()}>
-                Gửi trao đổi
-              </Button>
             </form>
           ) : (
-            <p className="border-t border-line pt-3 text-sm text-muted">
+            <p className="border-t border-line bg-panel/55 px-4 py-3 text-xs leading-5 text-muted sm:px-5">
               Cuộc trao đổi được lưu để đối chiếu. Yêu cầu hoặc đề xuất đã dừng
               trao đổi; sau khi chọn đội, tiếp tục công việc trong dự án.
             </p>

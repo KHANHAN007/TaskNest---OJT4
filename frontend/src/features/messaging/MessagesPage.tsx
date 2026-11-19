@@ -16,6 +16,8 @@ import { Button } from '../../shared/ui/Button';
 import { Modal } from '../../shared/ui/Modal';
 import { TextField } from '../../shared/ui/TextField';
 import { PageHeader } from '../../shared/ui/PageHeader';
+import { Avatar } from '../../shared/ui/Avatar';
+import { Icon } from '../../shared/ui/Icon';
 import {
   communityRequest,
   errorMessage,
@@ -23,44 +25,24 @@ import {
 } from '../community/community.api';
 import {
   chatLaunch,
+  chatMessagePreview,
+  chatSearchPath,
   chatQuery,
+  filterConversations,
   kindLabel,
   useChatResource,
   type ChatHistory,
   type ChatList,
+  type ChatMessage,
   type ChatSpaces,
   type ChatKind,
 } from './messaging.api';
+import { ChatComposer } from './ChatComposer';
+import { ChatMessageImage } from './ChatMessageImage';
+import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
+import { chatReceipt } from './chat-receipts';
+import { setChatReplyTarget, useChatComposerState } from './chat-drafts';
 const path = (id: number) => areaHref('/messages?conversation=' + id);
-const time = (value: string) =>
-  new Date(value).toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-const initials = (value: string) =>
-  value
-    .trim()
-    .split(/\s+/)
-    .slice(-2)
-    .map((part) => Array.from(part)[0] ?? '')
-    .join('')
-    .toLocaleUpperCase('vi-VN');
-const dayLabel = (value: string) => {
-  const date = new Date(value);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return 'Hôm nay';
-  if (date.toDateString() === yesterday.toDateString()) return 'Hôm qua';
-  return date.toLocaleDateString('vi-VN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
-  });
-};
 
 export function MessagesPage({ user }: { user: SessionUser }) {
   const search = useSyncExternalStore(
@@ -72,9 +54,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
   const inbox = useChatResource<ChatList>('?page=' + page, user.id);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
-  const [drafts, setDrafts] = useState<
-    Record<number, { body: string; clientId: string }>
-  >({});
+  const [conversationFilter, setConversationFilter] = useState('');
   const reloadInbox = inbox.reload;
   useEffect(() => {
     const launch = chatLaunch(search);
@@ -94,60 +74,85 @@ export function MessagesPage({ user }: { user: SessionUser }) {
       active = false;
     };
   }, [search, user.id, reloadInbox]);
+  const conversations = filterConversations(
+    inbox.data?.items ?? [],
+    conversationFilter,
+  );
+  const now = new Date();
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-[1440px] space-y-5 pb-8">
       <PageHeader
+        eyebrow="KẾT NỐI & PHỐI HỢP"
         title="Tin nhắn"
-        description="Trao đổi với đồng đội và khách hàng trong cùng một nơi."
+        description="Trao đổi với đội ngũ, thành viên và khách hàng ngay trong không gian làm việc."
         actions={
-          <Button icon="plus" onClick={() => setCreating(true)}>
-            Cuộc trò chuyện mới
+          <Button icon="plus" className="shadow-md shadow-accent/15" onClick={() => setCreating(true)}>
+            Tạo cuộc trò chuyện
           </Button>
         }
       />
       {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
+        <div role="alert" className="flex items-start gap-2 rounded-2xl border border-danger/20 bg-danger-soft/60 px-4 py-3 text-sm text-danger">
+          <Icon name="alert" size={17} />
+          <p>{error}</p>
+        </div>
       )}
-      <div className="grid min-w-0 overflow-hidden rounded-3xl border border-line bg-surface shadow-sm md:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid min-h-[min(760px,calc(100dvh-14rem))] min-w-0 overflow-hidden rounded-[1.75rem] border border-line/80 bg-surface shadow-xl shadow-ink/5 md:grid-cols-[340px_minmax(0,1fr)]">
         <aside
           aria-label="Danh sách cuộc trò chuyện"
           className={
-            'min-w-0 border-line md:border-r ' +
-            (selected ? 'hidden md:block' : '')
+            'flex min-w-0 flex-col border-line bg-panel/40 md:border-r ' +
+            (selected ? 'hidden md:flex' : '')
           }
         >
-          <div className="border-b border-line bg-panel/50 p-5">
+          <div className="shrink-0 border-b border-line/80 bg-surface/90 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Tin nhắn của bạn</h2>
-                <p className="mt-1 text-xs text-muted">
-                  Trao đổi trong nhóm và dự án
-                </p>
-              </div>
-              {(inbox.data?.unreadCount ?? 0) > 0 && (
-                <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-white">
-                  {inbox.data?.unreadCount} mới
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent text-on-accent shadow-md shadow-accent/20">
+                  <Icon name="message" size={19} />
                 </span>
-              )}
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-bold tracking-tight">Hộp thư</h2>
+                  <p className="mt-0.5 text-xs text-muted">{inbox.data?.items.length ?? 0} cuộc trò chuyện</p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/15 bg-tint px-2.5 py-1.5 text-[11px] font-semibold text-accent">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                {inbox.data?.unreadCount ?? 0} chưa đọc
+              </span>
+            </div>
+            <label className="sr-only" htmlFor="conversation-filter">
+              Tìm trong danh sách cuộc trò chuyện
+            </label>
+            <div className="relative mt-4">
+              <input
+                id="conversation-filter"
+                type="search"
+                value={conversationFilter}
+                onChange={(event) => setConversationFilter(event.target.value)}
+                placeholder="Tìm người hoặc nội dung…"
+                className={inputClass + ' rounded-xl border-line bg-field/80 py-2.5 pl-10 shadow-inner shadow-ink/[0.02] focus:bg-surface'}
+              />
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+                <Icon name="search" size={16} />
+              </span>
             </div>
           </div>
           {inbox.error && (
-            <div role="alert" className="p-4 text-sm text-danger">
-              {inbox.error}
-              <Button kind="ghost" onClick={() => void inbox.reload()}>
-                Thử lại
+            <div role="alert" className="m-3 rounded-2xl border border-danger/20 bg-danger-soft/50 p-3 text-sm text-danger">
+              <p>{inbox.error}</p>
+              <Button kind="ghost" size="sm" className="mt-2 !text-danger" onClick={() => void inbox.reload()}>
+                Thử tải lại
               </Button>
             </div>
           )}
           {!inbox.data && !inbox.error && (
-            <p role="status" className="p-4 text-sm text-muted">
-              Đang tải cuộc trò chuyện…
-            </p>
+            <div role="status" className="space-y-3 p-4">
+              {[0, 1, 2].map((item) => <div key={item} className="flex animate-pulse items-center gap-3 rounded-2xl p-3 motion-reduce:animate-none"><span className="size-10 rounded-full bg-line/70" /><span className="flex-1 space-y-2"><span className="block h-3 w-2/3 rounded-full bg-line/70" /><span className="block h-2.5 w-full rounded-full bg-line/50" /></span></div>)}
+            </div>
           )}
-          <div className="max-h-[65dvh] overflow-y-auto p-2 md:max-h-[680px]">
-            {inbox.data?.items.map((room) => (
+          <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+            {conversations.map((room) => (
               <a
                 key={room.id}
                 href={path(room.id)}
@@ -164,55 +169,57 @@ export function MessagesPage({ user }: { user: SessionUser }) {
                 }}
                 aria-current={selected === room.id ? 'page' : undefined}
                 className={
-                  'mb-1 flex gap-3 rounded-2xl p-3 transition hover:bg-field ' +
-                  (selected === room.id ? 'bg-tint ring-1 ring-accent/15' : '')
+                  'group relative mb-1.5 flex items-center gap-3 rounded-2xl border border-transparent p-3 transition duration-150 hover:border-line/80 hover:bg-surface hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent ' +
+                  (selected === room.id ? 'border-accent/20 bg-surface shadow-sm shadow-accent/5 before:absolute before:bottom-3 before:left-0 before:top-3 before:w-1 before:rounded-full before:bg-accent' : '')
                 }
               >
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent/10 text-xs font-bold text-accent">
-                  {initials(room.title)}
+                <span className="relative shrink-0">
+                  <Avatar name={room.title} tone={room.kind === 'DIRECT' ? 'blue' : room.kind === 'PROJECT' ? 'purple' : 'neutral'} className="size-11 text-xs ring-2 ring-surface" />
+                  {room.unread > 0 && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-accent" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
-                    <strong className="truncate text-sm">{room.title}</strong>
-                    {room.lastMessage && (
-                      <time
-                        className="shrink-0 text-[10px] text-muted"
-                        dateTime={room.lastMessage.created_at}
-                      >
-                        {time(room.lastMessage.created_at)}
-                      </time>
-                    )}
-                  </span>
-                  <span className="mt-1 block text-[11px] text-accent">
-                    {kindLabel[room.kind]}
+                    <strong className={'truncate text-sm ' + (room.unread ? 'font-bold text-ink' : 'font-semibold text-ink/90')}>{room.title}</strong>
+                    <ChatInboxTime value={room.lastMessage?.created_at} now={now} />
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-muted">
-                      {room.lastMessage
-                        ? (room.lastMessage.sender_user_id === user.id
-                            ? 'Bạn: '
-                            : room.lastMessage.sender_name + ': ') +
-                          room.lastMessage.body
-                        : 'Bắt đầu cuộc trò chuyện'}
+                    <span className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                      {kindLabel[room.kind]}
                     </span>
                     {room.unread > 0 && (
                       <span
                         aria-label={room.unread + ' tin chưa đọc'}
-                        className="grid size-5 shrink-0 place-items-center rounded-full bg-accent text-[10px] font-semibold text-white"
+                        className="grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent shadow-sm shadow-accent/15"
                       >
                         {room.unread > 9 ? '9+' : room.unread}
                       </span>
                     )}
                   </span>
+                  <span className={'mt-1 block truncate text-xs ' + (room.unread ? 'font-medium text-ink/80' : 'text-muted')}>
+                    {room.lastMessage
+                      ? (room.lastMessage.sender_user_id === user.id
+                          ? 'Bạn: '
+                          : room.lastMessage.sender_name + ': ') +
+                        chatMessagePreview(room.lastMessage)
+                      : 'Bắt đầu cuộc trò chuyện'}
+                  </span>
                 </span>
               </a>
             ))}
             {inbox.data && !inbox.data.items.length && (
-              <div className="p-5 text-sm text-muted">
-                Chưa có cuộc trò chuyện. Tìm một thành viên hoặc mở phòng đội,
-                dự án để bắt đầu.
+              <div className="m-2 rounded-2xl border border-dashed border-line bg-surface/60 px-5 py-8 text-center">
+                <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-tint text-accent"><Icon name="message" size={20} /></span>
+                <p className="mt-3 text-sm font-semibold text-ink">Hộp thư đang trống</p>
+                <p className="mt-1 text-xs leading-5 text-muted">Tạo cuộc trò chuyện với thành viên, đội hoặc khách hàng.</p>
+                <Button size="sm" kind="secondary" className="mt-4" icon="plus" onClick={() => setCreating(true)}>Bắt đầu</Button>
               </div>
             )}
+            {inbox.data?.items.length && !conversations.length ? (
+              <div className="m-2 rounded-2xl border border-dashed border-line px-5 py-8 text-center text-sm text-muted">
+                <Icon name="search" size={20} />
+                <p className="mt-2">Không tìm thấy cuộc trò chuyện phù hợp.</p>
+              </div>
+            ) : null}
           </div>
           {(page > 0 || inbox.data?.hasMore) && (
             <div className="flex justify-between p-3">
@@ -240,28 +247,25 @@ export function MessagesPage({ user }: { user: SessionUser }) {
             key={user.id + '/' + selected}
             id={selected}
             user={user.id}
-            draft={drafts[selected]}
-            onDraft={(value) =>
-              setDrafts((previous) => {
-                const next = { ...previous };
-                if (value) next[selected] = value;
-                else delete next[selected];
-                return next;
-              })
-            }
             onChanged={inbox.reload}
           />
         ) : (
-          <div className="hidden min-h-[550px] items-center justify-center p-8 text-center md:flex">
-            <div>
-              <h2 className="text-xl font-semibold">
-                Kết nối để cùng làm việc
+          <div className="relative hidden min-h-[550px] items-center justify-center overflow-hidden bg-gradient-to-br from-surface via-surface to-tint/70 p-8 text-center md:flex">
+            <span aria-hidden="true" className="absolute -right-16 -top-20 size-72 rounded-full bg-accent/5 blur-3xl" />
+            <span aria-hidden="true" className="absolute -bottom-24 -left-12 size-64 rounded-full bg-review/10 blur-3xl" />
+            <div className="relative max-w-md">
+              <span className="mx-auto grid size-20 place-items-center rounded-[1.75rem] border border-accent/15 bg-surface text-accent shadow-lg shadow-accent/10">
+                <Icon name="message" size={34} />
+              </span>
+              <p className="mt-7 text-xs font-bold uppercase tracking-[0.18em] text-accent">TaskNest Chat</p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+                Công việc bắt đầu từ một cuộc trò chuyện
               </h2>
-              <p className="mt-2 max-w-sm text-sm text-muted">
-                Chọn một cuộc trò chuyện hoặc bắt đầu trao đổi với thành viên,
-                đội và khách hàng của dự án.
+              <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted">
+                Trao đổi với thành viên, phối hợp cùng đội ngũ và thống nhất
+                công việc với khách hàng ngay trong TaskNest.
               </p>
-              <Button className="mt-5" onClick={() => setCreating(true)}>
+              <Button className="mt-6" icon="plus" onClick={() => setCreating(true)}>
                 Bắt đầu trò chuyện
               </Button>
             </div>
@@ -349,7 +353,7 @@ function NewConversation({
     >
       <form
         onSubmit={(event) => void find(event)}
-        className="flex items-end gap-2"
+        className="flex items-end gap-2 rounded-2xl border border-line bg-panel/45 p-3"
       >
         <div className="min-w-0 flex-1">
           <TextField
@@ -387,10 +391,11 @@ function NewConversation({
                 disabled={busy}
                 key={person.id}
                 onClick={() => void open('DIRECT', person.id)}
-                className="block w-full rounded-xl border border-line p-3 text-left text-sm hover:bg-tint disabled:opacity-50"
+          className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left text-sm shadow-sm shadow-ink/[0.02] transition hover:border-accent/25 hover:bg-tint disabled:opacity-50"
               >
-                {person.fullName}
-                <span className="float-right text-xs text-accent">
+                <Avatar name={person.fullName} className="size-10 text-xs" />
+                <span className="min-w-0 flex-1 truncate font-semibold">{person.fullName}</span>
+                <span className="text-xs font-semibold text-accent transition group-hover:translate-x-0.5">
                   Nhắn tin →
                 </span>
               </button>
@@ -413,7 +418,7 @@ function NewConversation({
             <h3 className="mb-2 text-sm font-semibold">
               {kind === 'teams' ? 'Đội của bạn' : 'Dự án của bạn'}
             </h3>
-            <div className="max-h-60 space-y-2 overflow-y-auto">
+            <div className="max-h-60 space-y-2 overflow-y-auto rounded-2xl border border-line bg-panel/35 p-2">
               {spaces.data?.[kind].map((space) => (
                 <button
                   disabled={busy}
@@ -424,9 +429,11 @@ function NewConversation({
                       String(space.id),
                     )
                   }
-                  className="block w-full break-words rounded-xl border border-line p-3 text-left text-sm hover:bg-tint disabled:opacity-50"
+                  className="group flex w-full items-center gap-3 break-words rounded-xl border border-transparent bg-surface p-3 text-left text-sm shadow-sm shadow-ink/[0.02] transition hover:border-accent/20 hover:bg-tint disabled:opacity-50"
                 >
-                  {space.name}
+                  <Avatar name={space.name} tone={kind === 'projects' ? 'purple' : 'neutral'} className="size-9 shrink-0 text-[10px]" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{space.name}</span>
+                  <Icon name="arrow" size={15} />
                 </button>
               ))}
               {spaces.data && !spaces.data[kind].length && (
@@ -444,38 +451,42 @@ function NewConversation({
 function Thread({
   id,
   user,
-  draft,
-  onDraft,
   onChanged,
 }: {
   id: number;
   user: string;
-  draft?: { body: string; clientId: string };
-  onDraft: (value?: { body: string; clientId: string }) => void;
   onChanged: () => Promise<void>;
 }) {
   const [before, setBefore] = useState<number | null>(null);
+  const [around, setAround] = useState<number | null>(null);
   const resource = useChatResource<ChatHistory>(
-    '/' + id + (before ? '?before=' + before : ''),
+    '/' + id + (around ? '?around=' + around : before ? '?before=' + before : ''),
     user,
     8000,
   );
   const data = resource.data;
-  const [body, setBody] = useState(draft?.body ?? '');
-  const clientId = useRef(draft?.clientId ?? crypto.randomUUID());
+  const unreadAfterId = resource.initialData?.myReadId ?? data?.myReadId;
+  const { sending } = useChatComposerState(user, id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [readError, setReadError] = useState('');
   const [atBottom, setAtBottom] = useState(true);
   const [visible, setVisible] = useState(!document.hidden);
   const [participants, setParticipants] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [highlightMessageId, setHighlightMessageId] = useState<number>();
+  const search = useChatResource<ChatMessage[]>(
+    searchOpen && debouncedSearch.length >= 2
+      ? chatSearchPath(id, debouncedSearch)
+      : null,
+    user,
+    60000,
+  );
   const scroll = useRef<HTMLDivElement>(null);
   const reading = useRef(0);
   const lastRead = useRef(0);
-  const latestOwnMessage = data?.items
-    .slice()
-    .reverse()
-    .find((item) => item.sender_user_id === user);
   useEffect(() => {
     const change = () => setVisible(!document.hidden);
     document.addEventListener('visibilitychange', change);
@@ -486,12 +497,21 @@ function Thread({
       scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [data, atBottom]);
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(searchQuery.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+  useEffect(() => {
+    if (!highlightMessageId || !data?.items.some((message) => message.id === highlightMessageId)) return;
+    scroll.current?.querySelector('#chat-message-' + highlightMessageId)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [data, highlightMessageId]);
+  useEffect(() => {
     const latest = data?.items.at(-1)?.id;
     if (
       !latest ||
       !visible ||
       !atBottom ||
       before ||
+      around ||
       reading.current ||
       latest <= Math.max(data?.myReadId ?? 0, lastRead.current)
     )
@@ -513,34 +533,9 @@ function Thread({
       .finally(() => {
         reading.current = 0;
       });
-  }, [data, visible, atBottom, before, id, user, onChanged]);
-  async function send(event: FormEvent) {
-    event.preventDefault();
-    if (busy || !body.trim() || !data?.canSend) return;
-    setBusy(true);
-    setError('');
-    try {
-      await communityRequest(
-        'community/chat/' + id + '/messages',
-        user,
-        { body, clientId: clientId.current },
-        'POST',
-      );
-      setBody('');
-      clientId.current = crypto.randomUUID();
-      onDraft();
-      setBefore(null);
-      setAtBottom(true);
-      await resource.reload();
-      await onChanged();
-    } catch (error) {
-      setError(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, [data, visible, atBottom, before, around, id, user, onChanged]);
   async function block() {
-    if (!data || busy) return;
+    if (!data || busy || sending) return;
     setBusy(true);
     setError('');
     try {
@@ -560,65 +555,73 @@ function Thread({
   return (
     <section
       aria-label="Nội dung cuộc trò chuyện"
-      className="flex h-[72dvh] min-h-[480px] min-w-0 flex-col md:h-[680px]"
+      className="flex min-h-[520px] min-w-0 flex-col bg-surface md:h-full md:min-h-0"
     >
-      <header className="shrink-0 border-b border-line bg-surface p-4 md:px-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent/10 text-sm font-bold text-accent">
-              {initials(data?.title ?? 'TN')}
-            </span>
-            <div className="min-w-0">
+      <header className="z-[1] shrink-0 border-b border-line/80 bg-surface/95 px-3 py-3 shadow-sm shadow-ink/[0.02] backdrop-blur sm:px-5 sm:py-4">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <a
               href={areaHref("/messages")}
               onClick={(event) => {
                 event.preventDefault();
                 navigateTo('/messages');
               }}
-              className="mb-2 block text-xs text-accent md:hidden"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-panel text-accent transition hover:border-accent/25 hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent md:hidden"
+              aria-label="Về danh sách tin nhắn"
+              title="Về danh sách"
             >
-              ← Cuộc trò chuyện
+              <Icon name="arrow" size={17} />
             </a>
-            <h2 className="truncate font-semibold">
-              {data?.title ?? 'Cuộc trò chuyện'}
-            </h2>
-            <p className="mt-1 text-xs text-muted">
-              {data ? kindLabel[data.kind] : 'Đang tải…'}
-            </p>
+            <Avatar name={data?.title ?? 'Cuộc trò chuyện'} tone={data?.kind === 'PROJECT' ? 'purple' : 'blue'} className="size-10 shrink-0 text-xs sm:size-11" />
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-bold tracking-tight sm:text-base">
+                {data?.title ?? 'Cuộc trò chuyện'}
+              </h2>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted sm:text-xs">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                {data ? kindLabel[data.kind] : 'Đang tải cuộc trò chuyện…'}
+              </p>
             </div>
           </div>
-          <Button kind="ghost" size="sm" onClick={() => void resource.reload()}>
-            Cập nhật
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button kind={searchOpen ? 'secondary' : 'ghost'} size="sm" icon="search" aria-label="Tìm trong cuộc trò chuyện" title="Tìm tin nhắn" onClick={() => setSearchOpen((open) => !open)} className="!size-9 !min-h-9 !px-0 sm:!size-auto sm:!min-h-9 sm:!px-3" />
+            <Button kind="ghost" size="sm" icon="history" aria-label="Cập nhật cuộc trò chuyện" title="Cập nhật" onClick={() => void resource.reload()} className="!size-9 !min-h-9 !px-0 sm:!size-auto sm:!min-h-9 sm:!px-3">
+              <span className="hidden sm:inline">Cập nhật</span>
+            </Button>
+          </div>
         </div>
         {data && (
-          <div className="mt-3 flex flex-wrap gap-3 text-xs">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-3 text-[11px] sm:gap-2 sm:text-xs">
             <button
-              className="text-accent"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-muted transition hover:border-accent/30 hover:bg-tint hover:text-accent"
               onClick={() => setParticipants((v) => !v)}
             >
+              <Icon name="users" size={14} />
               {data.participants.length} người tham gia
             </button>
             {data.projectId && (
-              <a href={'/projects/' + data.projectId} className="text-accent">
+              <a href={'/projects/' + data.projectId} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-accent transition hover:border-accent/30 hover:bg-tint">
+                <Icon name="folder" size={13} />
                 Mở dự án ↗
               </a>
             )}
             {data.teamId && (
-              <a href={'/teams/' + data.teamId} className="text-accent">
+              <a href={'/teams/' + data.teamId} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-accent transition hover:border-accent/30 hover:bg-tint">
+                <Icon name="users" size={13} />
                 Hồ sơ đội ↗
               </a>
             )}
             {data.peerId && (
-              <a href={'/members/' + data.peerId} className="text-accent">
+              <a href={'/members/' + data.peerId} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-accent transition hover:border-accent/30 hover:bg-tint">
+                <Icon name="users" size={13} />
                 Hồ sơ thành viên ↗
               </a>
             )}
             {data.kind === 'DIRECT' && (
               <button
-                disabled={busy}
+                disabled={busy || sending}
                 onClick={() => void block()}
-                className="ml-auto text-muted"
+                className="ml-auto min-h-8 rounded-full px-3 py-1.5 font-semibold text-muted transition hover:bg-danger-soft hover:text-danger disabled:opacity-50"
               >
                 {data.myBlocked ? 'Bỏ chặn' : 'Chặn tin nhắn'}
               </button>
@@ -626,7 +629,7 @@ function Thread({
           </div>
         )}
         {participants && data && (
-          <ul className="mt-3 max-h-28 overflow-y-auto text-xs text-muted">
+          <ul className="mt-3 max-h-32 overflow-y-auto rounded-2xl border border-line bg-panel p-3 text-xs text-muted">
             {data.participants.map((p) => (
               <li key={p.userId} className="py-1">
                 {p.name}
@@ -636,7 +639,8 @@ function Thread({
           </ul>
         )}
         {data && (
-          <p className="mt-2 text-[11px] text-muted">
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-panel/60 px-3 py-2 text-[10px] leading-4 text-muted sm:text-[11px]">
+            <Icon name="alert" size={13} />
             {data.kind === 'TEAM'
               ? 'Chỉ thành viên hiện tại của đội được xem.'
               : data.kind === 'PROJECT'
@@ -645,6 +649,53 @@ function Thread({
           </p>
         )}
       </header>
+      {searchOpen && (
+        <section aria-label="Tìm tin nhắn trong cuộc trò chuyện" className="shrink-0 border-b border-line bg-panel/50 p-3 sm:px-5">
+          <label htmlFor="chat-message-search" className="sr-only">Tìm tin nhắn</label>
+          <input
+            id="chat-message-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Tìm nội dung tin nhắn…"
+            className={inputClass + ' w-full rounded-xl bg-surface'}
+            autoFocus
+          />
+          {searchQuery.trim().length < 2 ? (
+            <p className="mt-2 text-xs text-muted">Nhập ít nhất 2 ký tự để tìm trong cuộc trò chuyện này.</p>
+          ) : search.error ? (
+            <p role="alert" className="mt-2 text-xs text-danger">{search.error}</p>
+          ) : !search.data ? (
+            <p role="status" className="mt-2 text-xs text-muted">Đang tìm…</p>
+          ) : search.data.length === 0 ? (
+            <p role="status" className="mt-2 text-xs text-muted">Không tìm thấy tin nhắn phù hợp.</p>
+          ) : (
+            <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto" aria-label="Kết quả tìm kiếm">
+              {search.data.map((message) => (
+                <li key={message.id}>
+                  <button
+                    type="button"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-left transition hover:border-accent/30 hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent"
+                    onClick={() => {
+                      setHighlightMessageId(message.id);
+                      setAround(message.id);
+                      setBefore(null);
+                      setAtBottom(false);
+                      setSearchOpen(false);
+                    }}
+                  >
+                    <span className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted">
+                      <span className="truncate">{message.sender_name}</span>
+                      <ChatInboxTime value={message.created_at} now={new Date()} />
+                    </span>
+                    <span className="mt-1 block line-clamp-2 whitespace-pre-wrap break-words text-sm text-ink">{message.body || 'Đã gửi ảnh'}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {resource.error && (
         <div
           role="alert"
@@ -659,14 +710,15 @@ function Thread({
           const box = event.currentTarget;
           setAtBottom(box.scrollHeight - box.scrollTop - box.clientHeight < 30);
         }}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-panel/30 px-4 py-5 md:px-7"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-panel/40 via-surface to-surface px-3 py-4 sm:space-y-4 sm:px-5 sm:py-5"
         aria-label="Lịch sử tin nhắn"
       >
-        {before && (
+        {(before || around) && (
           <Button
             kind="secondary"
             size="sm"
             onClick={() => {
+              setAround(null);
               setBefore(null);
               setAtBottom(true);
             }}
@@ -679,6 +731,7 @@ function Thread({
             kind="ghost"
             size="sm"
             onClick={() => {
+              setAround(null);
               setBefore(data.nextBefore);
               setAtBottom(false);
               if (scroll.current) scroll.current.scrollTop = 0;
@@ -697,61 +750,45 @@ function Thread({
             Chưa có tin nhắn. Gửi lời chào để bắt đầu trao đổi.
           </p>
         )}
-        {data?.items.map((message, index) => {
-          const own = message.sender_user_id === user;
-          const previous = data.items[index - 1];
-          const showDay = !previous || dayLabel(previous.created_at) !== dayLabel(message.created_at);
-          const otherParticipants = data.participants.length - 1;
-          const read = data.participants.filter(
-            (p) => p.userId !== user && p.readId >= message.id,
-          );
-          return (
-            <div key={message.id}>
-              {showDay && (
-                <div className="my-4 flex items-center gap-3" aria-label={dayLabel(message.created_at)}>
-                  <span className="h-px flex-1 bg-line" />
-                  <span className="rounded-full bg-surface px-3 py-1 text-[10px] font-medium text-muted shadow-sm">
-                    {dayLabel(message.created_at)}
-                  </span>
-                  <span className="h-px flex-1 bg-line" />
-                </div>
-              )}
-              <article
-                className={
-                  'w-fit max-w-[88%] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[75%] ' +
-                  (own
-                    ? 'ml-auto rounded-br-md bg-accent text-on-accent'
-                    : 'mr-auto rounded-bl-md border border-line bg-surface text-ink')
-                }
-              >
-                {!own && (
-                  <strong className="mb-1 block text-[11px] font-semibold text-accent">
-                    {message.sender_name}
+        {data && (
+          <ChatTimeline
+            messages={data.items}
+            userId={user}
+            unreadAfterId={!before && !around ? unreadAfterId : undefined}
+            highlightMessageId={highlightMessageId}
+            onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, id, message) : undefined}
+            renderMessage={(message, own) => {
+              const receipt = own ? chatReceipt(message.id, user, data.participants) : undefined;
+              return (
+                <article className={'w-fit max-w-full space-y-1 rounded-2xl px-3.5 py-2.5 shadow-sm ' + (own ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
+                  <strong className={'block break-words text-[11px] ' + (own ? 'text-on-accent/80' : 'text-muted')}>
+                    {own ? 'Bạn' : message.sender_name}
                   </strong>
-                )}
-                <p className="whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
-                  {message.body}
-                </p>
-                <div className={'mt-1.5 flex items-center gap-2 text-[10px] ' + (own ? 'justify-end text-on-accent/75' : 'text-muted')}>
-                  <time dateTime={message.created_at}>{time(message.created_at)}</time>
-                  {own && !before && latestOwnMessage?.id === message.id && (
-                    <span aria-live="polite" className="font-medium">
-                      {read.length
-                        ? data.kind === 'DIRECT'
-                          ? '· Đã xem'
-                          : read.length >= otherParticipants
-                            ? '· Mọi người đã xem'
-                            : '· ' + read.length + '/' + otherParticipants + ' đã xem'
-                        : '· Đã gửi'}
-                    </span>
+                  {message.body && (
+                    <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
+                      {message.body}
+                    </p>
                   )}
-                </div>
-              </article>
-            </div>
-          );
-        })}
+                  {!!message.has_image && (
+                    <ChatMessageImage conversationId={id} messageId={message.id} userId={user} />
+                  )}
+                  {receipt && (
+                    <p className={'flex items-center justify-end gap-1 text-right text-[10px] font-medium ' + (own ? 'text-on-accent/80' : 'text-muted')}>
+                      {receipt.status === 'seen' && <Icon name="check" size={12} />}
+                      {receipt.status === 'seen'
+                        ? data.kind === 'DIRECT' || receipt.recipients <= 1
+                          ? 'Đã xem'
+                          : `Đã xem · ${receipt.seenBy}/${receipt.recipients}`
+                        : 'Đã gửi'}
+                    </p>
+                  )}
+                </article>
+              );
+            }}
+          />
+        )}
       </div>
-      {!atBottom && !before && (
+      {!atBottom && !before && !around && (
         <Button kind="ghost" size="sm" onClick={() => setAtBottom(true)}>
           Về tin nhắn mới nhất ↓
         </Button>
@@ -767,56 +804,16 @@ function Thread({
         </p>
       )}
       {data?.canSend && !resource.error ? (
-        <form
-          className="shrink-0 border-t border-line bg-surface p-3 md:p-5"
-          onSubmit={(event) => void send(event)}
-        >
-          <label className="sr-only" htmlFor={'chat-compose-' + id}>
-            Tin nhắn
-          </label>
-          <div className="flex items-end gap-2 rounded-2xl border border-line bg-panel/40 p-2 focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/10">
-            <textarea
-              id={'chat-compose-' + id}
-              className={inputClass + ' min-h-11 max-h-36 flex-1 resize-y border-0 bg-transparent px-3 py-2 shadow-none focus:border-transparent focus:ring-0'}
-              rows={1}
-              maxLength={4000}
-              disabled={busy}
-              value={body}
-              onChange={(event) => {
-                const value = event.target.value;
-                setBody(value);
-                clientId.current = crypto.randomUUID();
-                onDraft({ body: value, clientId: clientId.current });
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  if (body.trim() && !busy) event.currentTarget.form?.requestSubmit();
-                }
-              }}
-              placeholder="Soạn tin nhắn… (Enter để gửi, Shift + Enter xuống dòng)"
-            />
-            <Button
-              type="submit"
-              loading={busy}
-              disabled={!body.trim()}
-              className="size-11 min-h-11 rounded-xl px-0"
-              aria-label="Gửi tin nhắn"
-              title="Gửi tin nhắn"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m4 4 17 8-17 8 3-8-3-8Z" />
-                <path d="M7 12h14" />
-              </svg>
-            </Button>
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-3 px-1">
-            <p className="text-[10px] text-muted">
-              Tin nhắn của bạn chỉ hiển thị với người có quyền trong cuộc trò chuyện.
-            </p>
-            <p className="shrink-0 text-[10px] text-muted">{body.length}/4000</p>
-          </div>
-        </form>
+        <ChatComposer
+          conversationId={id}
+          userId={user}
+          disabled={busy}
+          onSent={() => {
+            setAround(null);
+            setBefore(null);
+            setAtBottom(true);
+          }}
+        />
       ) : (
         data && (
           <p className="shrink-0 border-t border-line p-4 text-sm text-muted">

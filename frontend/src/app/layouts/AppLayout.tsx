@@ -1,4 +1,7 @@
 import { ChatLauncher } from '../../features/messaging/ChatLauncher';
+import { useSession } from '../../features/auth';
+import { useChatResource } from '../../features/messaging/messaging.api';
+import { usePathname } from '../router/usePathname';
 import { useCallback, useState, type ReactNode } from 'react';
 import { AiAssistant } from '../../features/ai';
 import { Navbar } from './components/Navbar';
@@ -26,10 +29,17 @@ export function AppLayout({
 }: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  const session = useSession();
+  const pathname = usePathname();
+  const userId = !guest && session.status === 'authenticated' && session.user.emailVerified
+    ? session.user.id : undefined;
+  const unread = useChatResource<number>(userId ? '/unread' : null, userId, 30000);
+  const unreadCount = unread.data ?? 0;
 
   return (
     <div className="app-shell flex min-h-screen bg-canvas text-ink">
       <SideBar
+        unreadMessages={unreadCount}
         guest={guest}
         open={sidebarOpen}
         onClose={closeSidebar}
@@ -52,8 +62,14 @@ export function AppLayout({
           <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </main>
       </div>
-      <ChatLauncher guest={guest} />
-      {!guest && assistant && <AiAssistant />}
+      {pathname !== '/messages' && pathname !== '/setup' && (
+        <ChatLauncher guest={guest} unreadCount={unreadCount} />
+      )}
+      {!guest && assistant && (
+        <div className="fixed bottom-5 right-5 z-30">
+          <AiAssistant />
+        </div>
+      )}
     </div>
   );
 }
