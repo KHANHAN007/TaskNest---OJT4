@@ -1,3 +1,4 @@
+import { Icon } from '../../../../shared/ui/Icon';
 import { ConfirmDialog, type Confirmation } from '../../../../shared/ui/ConfirmDialog';
 import { Pagination } from '../../../../shared/ui/Pagination';
 import { RoleBadge } from '../../../../shared/ui/RoleBadge';
@@ -179,6 +180,16 @@ function Members({
                 <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
                   {tab === 'members' ? (
                     <>
+                      {item.userId !== userId && (
+                        <a
+                          href={`/messages?user=${encodeURIComponent(item.userId)}`}
+                          aria-label={`Nhắn tin cho ${item.name}`}
+                          className="button secondary sm"
+                        >
+                          <Icon name="message" size={16} />
+                          Nhắn tin
+                        </a>
+                      )}
                       {owner && item.role !== 'Owner' ? (
                         <label className="text-xs text-muted">
                           Vai trò

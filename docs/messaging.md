@@ -2,7 +2,7 @@
 
 ## Luồng sử dụng
 
-Mục **Tin nhắn** xuất hiện trong menu Làm việc và Kết nối của tôi. Chọn **Cuộc trò chuyện mới** để tìm một tài khoản đã xác nhận email hoặc mở phòng của đội, dự án đang tham gia. Có thể mở chat từ hồ sơ thành viên, hồ sơ đội và nút **Trao đổi dự án** trong trang dự án.
+Mở **Tin nhắn** từ biểu tượng ở góc dưới bên phải hoặc từ menu Làm việc và Kết nối của tôi. Chọn **Cuộc trò chuyện mới** để tìm một tài khoản đã xác nhận email hoặc mở phòng của đội, dự án đang tham gia. Có thể mở chat từ hồ sơ thành viên, danh sách thành viên dự án, hồ sơ đội và nút **Trao đổi dự án** trong trang dự án.
 
 - **Trò chuyện riêng:** chỉ hai tài khoản được xem. Một cặp tài khoản có duy nhất một cuộc trò chuyện. Mỗi bên có thể chặn/bỏ chặn tin nhắn riêng; không bên nào bỏ chặn thay người còn lại.
 - **Nội bộ đội:** chỉ thành viên hiện tại của đội được xem và gửi tin.

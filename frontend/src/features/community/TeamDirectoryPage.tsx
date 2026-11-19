@@ -1,3 +1,4 @@
+import { Icon } from '../../shared/ui/Icon';
 import { TeamMembersPanel } from './TeamMembersPanel';
 import { DraftButton } from './DraftButton';
 import { composerDraftStorageKey } from './draftStorage';
@@ -684,22 +685,25 @@ function MemberDetails({ id }: { id: string }) {
                 {member.recognitionCount} ghi nhận từ khách hàng
               </p>
             </div>
-            <LikeButton
-              type="MEMBER"
-              id={id}
-              count={member.likes}
-              liked={member.liked}
-              onChanged={resource.reload}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {resource.user && resource.user !== id && (
+                <a
+                  className="button primary"
+                  href={`/messages?user=${encodeURIComponent(id)}`}
+                >
+                  <Icon name="message" size={16} />
+                  Nhắn tin
+                </a>
+              )}
+              <LikeButton
+                type="MEMBER"
+                id={id}
+                count={member.likes}
+                liked={member.liked}
+                onChanged={resource.reload}
+              />
+            </div>
           </section>
-          {resource.user && resource.user !== id && (
-            <a
-              className="inline-block rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-              href={'/messages?user=' + id}
-            >
-              Nhắn tin trực tiếp
-            </a>
-          )}
           {resource.user === id && (
             <a
               href="/profile"

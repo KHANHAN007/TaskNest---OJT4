@@ -1,5 +1,3 @@
-import { useSession } from '../../../features/auth';
-import { useChatResource } from '../../../features/messaging/messaging.api';
 import { BrandLogo } from '../../../shared/ui/BrandLogo';
 import { Icon } from '../../../shared/ui/Icon';
 import { useEffect, useRef } from 'react';
@@ -25,6 +23,7 @@ type SidebarContentProps = Pick<
   ShellData,
   'myTaskCount' | 'hasPendingInvitations' | 'recentProjects'
 > & {
+  unreadMessages: number;
   pathname: string;
   search: string;
   mobile?: boolean;
@@ -40,13 +39,8 @@ function SidebarContent({
   myTaskCount,
   hasPendingInvitations,
   recentProjects,
+  unreadMessages,
 }: SidebarContentProps) {
-  const session = useSession();
-  const unread = useChatResource<number>(
-    guest ? null : '/unread',
-    session.status === 'authenticated' ? session.user.id : undefined,
-    30000,
-  );
   const discovery = navigationArea(pathname) === 'discovery';
   const selected = selectedNavigation(pathname, search);
   function group(label: string, items: NavigationItem[]) {
@@ -72,12 +66,12 @@ function SidebarContent({
                   <Icon name={item.icon} size={18} />
                 </span>
                 <span className="min-w-0 flex-1 leading-5">{item.label}</span>
-                {item.href === '/messages' && !!unread.data && (
+                {item.href === '/messages' && unreadMessages > 0 && (
                   <span
-                    aria-label={unread.data + ' tin nhắn chưa đọc'}
+                    aria-label={unreadMessages + ' tin nhắn chưa đọc'}
                     className="rounded-full bg-accent px-2 text-[11px] font-semibold text-white"
                   >
-                    {unread.data > 99 ? '99+' : unread.data}
+                    {unreadMessages > 99 ? '99+' : unreadMessages}
                   </span>
                 )}
                 {item.badge && myTaskCount !== undefined && (
@@ -241,7 +235,7 @@ function SidebarContent({
 }
 type SideBarProps = Pick<
   SidebarContentProps,
-  'myTaskCount' | 'hasPendingInvitations' | 'recentProjects' | 'onClose'
+  'myTaskCount' | 'hasPendingInvitations' | 'recentProjects' | 'onClose' | 'unreadMessages'
 > & { open: boolean; guest?: boolean };
 
 export function SideBar({
