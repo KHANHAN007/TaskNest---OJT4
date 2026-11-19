@@ -521,6 +521,28 @@ function TeamDetails({ id }: { id: string }) {
                   : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count} đánh giá`}
               </span>
             </div>
+            {resource.user && (
+              <div className="flex flex-wrap gap-3">
+                {resource.user !== team.owner_user_id && (
+                  <a
+                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+                    href={'/messages?user=' + team.owner_user_id}
+                  >
+                    Nhắn cho trưởng đội
+                  </a>
+                )}
+                {team.members.some(
+                  (member) => member.user_id === resource.user,
+                ) && (
+                  <a
+                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+                    href={'/messages?team=' + id}
+                  >
+                    Trò chuyện nội bộ đội
+                  </a>
+                )}
+              </div>
+            )}
             {team.isOwner && (
               <DraftButton
                 storageKey={
@@ -670,6 +692,14 @@ function MemberDetails({ id }: { id: string }) {
               onChanged={resource.reload}
             />
           </section>
+          {resource.user && resource.user !== id && (
+            <a
+              className="inline-block rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+              href={'/messages?user=' + id}
+            >
+              Nhắn tin trực tiếp
+            </a>
+          )}
           {resource.user === id && (
             <a
               href="/profile"

@@ -19,7 +19,7 @@ export function notificationDestination(item: NotificationItem) {
   if (
     path &&
     path.length <= 512 &&
-    /^\/(teams(?:\/[1-9]\d*)?|requests\/[1-9]\d*|members\/[0-9a-f-]{36}|projects\/[1-9]\d*)(?:\?[a-zA-Z][a-zA-Z0-9]*=[a-zA-Z0-9_-]+(?:&[a-zA-Z][a-zA-Z0-9]*=[a-zA-Z0-9_-]+)*)?$/.test(
+    /^\/(messages|teams(?:\/[1-9]\d*)?|requests\/[1-9]\d*|members\/[0-9a-f-]{36}|projects\/[1-9]\d*)(?:\?[a-zA-Z][a-zA-Z0-9]*=[a-zA-Z0-9_-]+(?:&[a-zA-Z][a-zA-Z0-9]*=[a-zA-Z0-9_-]+)*)?$/.test(
       path,
     )
   )

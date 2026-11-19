@@ -79,3 +79,22 @@ def run(auth, schema, work_port, notification_port, wait):
     request(discussion, token=candidate_token, status=404)
     assert schema.sql("SELECT COUNT(*) FROM email_jobs WHERE event_type LIKE 'discovery.%';", 'notification') == '0'
     print('PASS discovery: real Identity/Work/outbox/RabbitMQ/Notification inbox, private recipients, exact destinations, retry deduplication, applicant decisions and message privacy.', flush=True)
+
+    # Direct messaging shares the real outbox/inbox pipeline without copying chat bodies.
+    room = request('/chat', {'kind': 'DIRECT', 'target': candidate}, status=201)
+    private_chat = 'PRIVATE-CHAT-' + uuid.uuid4().hex
+    chat_body = {'body': private_chat, 'clientId': str(uuid.uuid4())}
+    chat_message = request(f'/chat/{room}/messages', chat_body, status=201)
+    assert request(f'/chat/{room}/messages', chat_body, status=201) == chat_message
+    wait(lambda: find(candidate_token, 'discovery.chat.message'), 'direct message in recipient inbox')
+    chat_notice = find(candidate_token, 'discovery.chat.message')
+    assert chat_notice['destinationPath'] == f'/messages?conversation={room}' and chat_notice['projectId'] is None
+    assert private_chat not in json.dumps(items(candidate_token))
+    assert schema.sql("SELECT COUNT(*) FROM notifications WHERE event_type='discovery.chat.message';", 'notification') == '1'
+    assert schema.sql("SELECT COUNT(*) FROM email_jobs WHERE event_type='discovery.chat.message';", 'notification') == '0'
+    request(f'/chat/{room}', token=customer_token, status=404)
+    history = request(f'/chat/{room}', token=candidate_token)
+    assert history['items'][0]['body'] == private_chat
+    request(f'/chat/{room}/read', {'messageId': chat_message}, token=candidate_token, method='PUT')
+    assert request('/chat/unread', token=candidate_token) == 0
+    print('PASS messaging: real Identity tokens, Work/MySQL/outbox/RabbitMQ/Notification inbox, private text, precise conversation routing and duplicate suppression.', flush=True)

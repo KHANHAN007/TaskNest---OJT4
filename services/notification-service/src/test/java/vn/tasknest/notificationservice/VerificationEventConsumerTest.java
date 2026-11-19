@@ -99,4 +99,19 @@ class VerificationEventConsumerTest {
         String invalid=new String(event,java.nio.charset.StandardCharsets.UTF_8).replace("/requests/8?proposal=12&discussion=1","https://evil.test");
         assertThrows(IllegalArgumentException.class,()->consumer.ingest(invalid.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
+    @Test void chatNotificationsUseAccountScopeAndExactConversationDestination() {
+        transaction();when(jdbc.queryForObject(anyString(),eq(Long.class),any(),any())).thenReturn(12L);
+        String event=("""
+          {"eventType":"work.notification.v2.created","eventId":"00000000-0000-4000-8000-000000000010","schemaVersion":1,
+           "payload":{"userId":"00000000-0000-4000-8000-000000000002","actorId":"00000000-0000-4000-8000-000000000001",
+           "projectId":null,"taskId":null,"type":"discovery.chat.message","resourceType":"CONVERSATION","resourceId":"8",
+           "destinationPath":"/messages?conversation=8","title":"Tin nhắn mới","body":"Mở để xem.","email":false,"allowNonMember":true,
+           "reasons":[],"expiresAt":"%s"}}
+          """).formatted(Instant.now().plusSeconds(3600));
+        var consumer=new VerificationEventConsumer(jdbc,tx);consumer.ingest(event.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        verify(jdbc).update(startsWith("INSERT INTO notifications"),any(),any(),eq("discovery.chat.message"),any(),isNull(),isNull(),eq("CONVERSATION"),eq("8"),any(),any(),any(),eq("ACCOUNT_ONLY"),eq("/messages?conversation=8"));
+        assertThrows(IllegalArgumentException.class,()->consumer.ingest(event.replace("conversation=8","conversation=9").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThrows(IllegalArgumentException.class,()->consumer.ingest(event.replace("CONVERSATION","TEAM").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
 }

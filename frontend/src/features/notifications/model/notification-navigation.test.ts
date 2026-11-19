@@ -3,7 +3,7 @@ import { notificationCategory, notificationDestination } from './notification-na
 import type { NotificationItem } from '../api/inbox.api';
 const item: NotificationItem = { id: 1, projectId: null, taskId: null, title: 'Thông báo', body: '', createdAt: '2026-11-19T00:00:00Z', readAt: null };
 describe('discovery notification navigation', () => {
-  it.each(['/requests/8?proposal=12&discussion=1', '/teams/3?opening=9&application=24', '/teams?view=applications&application=24', '/projects/5?tab=milestones&milestone=9', '/members/00000000-0000-4000-8000-000000000001'])('opens the specific authorized screen: %s', path => {
+  it.each(['/messages?conversation=12', '/requests/8?proposal=12&discussion=1', '/teams/3?opening=9&application=24', '/teams?view=applications&application=24', '/projects/5?tab=milestones&milestone=9', '/members/00000000-0000-4000-8000-000000000001'])('opens the specific authorized screen: %s', path => {
     expect(notificationDestination({ ...item, destinationPath: path })).toBe(path);
   });
   it.each(['https://evil.test', '//evil.test', '/\\evil.test', 'javascript:alert(1)', '/teams/../admin', '/requests/1?redirect=https://evil.test', '/requests/1%0a', '/login'])('ignores untrusted destination: %s', path => {

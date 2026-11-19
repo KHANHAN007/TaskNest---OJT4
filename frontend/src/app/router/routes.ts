@@ -9,6 +9,7 @@ const workspacePages: Record<string, string> = {
   '/invitations': 'Lời mời và yêu cầu',
   '/notifications': 'Thông báo',
   '/tasks/new': 'Tạo nhiệm vụ',
+  '/messages': 'Tin nhắn',
   '/setup': 'Thiết lập tài khoản',
 };
 
