@@ -1,3 +1,5 @@
+import { DraftButton } from './DraftButton';
+import { composerDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerDialog, ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
@@ -457,13 +459,17 @@ function MilestoneDetail({
       {milestone.status === 'DRAFT' && (
         <div className="flex flex-wrap gap-2">
           {access.canManage && (
-            <Button
+            <DraftButton
+              storageKey={composerDraftStorageKey(
+                user,
+                `project:${project}:milestone:${id}:edit:${milestone.version}`,
+              )}
               kind="secondary"
               aria-haspopup="dialog"
               onClick={() => setEditing(true)}
             >
               Chỉnh sửa kế hoạch
-            </Button>
+            </DraftButton>
           )}
           {access.canReview && (
             <Button

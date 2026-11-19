@@ -1,3 +1,5 @@
+import { DraftButton } from './DraftButton';
+import { requestDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
 import { ProposalDiscussion } from './ProposalDiscussion';
@@ -69,7 +71,8 @@ function RequestDirectory() {
           </p>
         </div>
         {resource.user ? (
-          <Button
+          <DraftButton
+            storageKey={requestDraftStorageKey(resource.user)}
             aria-haspopup="dialog"
             onClick={() => {
               setDraftNotice('');
@@ -77,7 +80,7 @@ function RequestDirectory() {
             }}
           >
             Đăng yêu cầu dự án
-          </Button>
+          </DraftButton>
         ) : (
           <a
             className="rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-on-accent"

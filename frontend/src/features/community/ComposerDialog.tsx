@@ -1,3 +1,10 @@
+import { DraftButton } from './DraftButton';
+import {
+  composerDraftStorageKey,
+  readStoredDraft,
+  writeStoredDraft,
+  removeStoredDraft,
+} from './draftStorage';
 import {
   ComposerContext,
   type Field,
@@ -18,18 +25,6 @@ import { Button } from '../../shared/ui/Button';
 import { useSession } from '../auth';
 import { UserAvatar } from '../profile/components/UserAvatar';
 
-const storageKey = (user: string, scope: string) =>
-  `tasknest:composer:${user}:${scope}`;
-function readDraft(key: string): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
 function same(a: Value, b: Value) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -55,8 +50,8 @@ export function ComposerDialog({
 }) {
   const session = useSession();
   const formId = useId();
-  const key = storageKey(user, scope);
-  const [draft] = useState(() => readDraft(key));
+  const key = composerDraftStorageKey(user, scope);
+  const [draft] = useState(() => readStoredDraft(key) ?? {});
   const [fields, setFields] = useState<Record<string, Field>>({});
   const [status, setStatus] = useState<Status>({ busy: false, error: '' });
   const [confirm, setConfirm] = useState(false);
@@ -86,7 +81,7 @@ export function ComposerDialog({
     );
   }, []);
   function clear() {
-    localStorage.removeItem(key);
+    removeStoredDraft(key);
   }
   function close() {
     if (!status.busy) {
@@ -110,14 +105,12 @@ export function ComposerDialog({
     event.stopPropagation();
     if (status.busy) return;
     try {
-      localStorage.setItem(
+      writeStoredDraft(
         key,
-        JSON.stringify(
-          Object.fromEntries(
-            Object.entries(fields)
-              .filter(([, field]) => field.persist)
-              .map(([name, field]) => [name, field.value]),
-          ),
+        Object.fromEntries(
+          Object.entries(fields)
+            .filter(([, field]) => field.persist)
+            .map(([name, field]) => [name, field.value]),
         ),
       );
       (onDraftSaved ?? onClose)();
@@ -263,7 +256,8 @@ export function ComposerEntry({
   const [saved, setSaved] = useState(false);
   return (
     <div className="space-y-2">
-      <Button
+      <DraftButton
+        storageKey={composerDraftStorageKey(user, scope)}
         kind="secondary"
         aria-haspopup="dialog"
         disabled={disabled}
@@ -273,7 +267,7 @@ export function ComposerEntry({
         }}
       >
         {title}
-      </Button>
+      </DraftButton>
       {saved && (
         <p role="status" className="text-sm text-muted">
           Đã lưu bản nháp trên thiết bị này. Mở lại để tiếp tục chỉnh sửa.

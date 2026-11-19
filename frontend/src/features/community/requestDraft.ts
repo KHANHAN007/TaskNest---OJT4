@@ -1,3 +1,8 @@
+import {
+  requestDraftStorageKey,
+  writeStoredDraft,
+  removeStoredDraft,
+} from './draftStorage';
 export type RequestDraft = {
   title: string;
   description: string;
@@ -16,7 +21,7 @@ const fields: (keyof RequestDraft)[] = [
   'delivery',
   'reference',
 ];
-const key = (user: string) => `tasknest:project-request-draft:${user}`;
+const key = requestDraftStorageKey;
 export function readRequestDraft(user: string): RequestDraft | null {
   try {
     const value: unknown = JSON.parse(
@@ -39,8 +44,8 @@ export function readRequestDraft(user: string): RequestDraft | null {
   }
 }
 export function saveRequestDraft(user: string, draft: RequestDraft) {
-  localStorage.setItem(key(user), JSON.stringify(draft));
+  writeStoredDraft(key(user), draft);
 }
 export function clearRequestDraft(user: string) {
-  localStorage.removeItem(key(user));
+  removeStoredDraft(key(user));
 }

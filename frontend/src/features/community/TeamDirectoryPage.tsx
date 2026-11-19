@@ -1,3 +1,5 @@
+import { DraftButton } from './DraftButton';
+import { composerDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerDialog, ComposerEntry } from './ComposerDialog';
 import { UserAvatar } from '../profile/components/UserAvatar';
@@ -541,13 +543,21 @@ function TeamDetails({ id }: { id: string }) {
               </span>
             </div>
             {team.isOwner && (
-              <Button
+              <DraftButton
+                storageKey={
+                  resource.user
+                    ? composerDraftStorageKey(
+                        resource.user,
+                        `team:${id}:edit:${team.version}`,
+                      )
+                    : null
+                }
                 kind="secondary"
                 aria-haspopup="dialog"
                 onClick={() => setEditing(true)}
               >
                 Chỉnh sửa hồ sơ
-              </Button>
+              </DraftButton>
             )}
           </section>
           {editing && resource.user && (
