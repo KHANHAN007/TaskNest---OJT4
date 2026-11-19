@@ -216,7 +216,8 @@ public class MessagingService {
                    r.body AS reply_body,r.image_id AS reply_image_id
             FROM chat_messages m
             LEFT JOIN chat_messages r ON r.conversation_id=m.conversation_id AND r.id=m.reply_to_message_id
-            WHERE m.conversation_id=? """ + suffix, args);
+            WHERE m.conversation_id=?
+            """ + suffix, args);
         messages.forEach(message -> {
             message.put("has_image", message.remove("image_id") != null);
             Long replyId = nullableLong(message.remove("reply_to_message_id"));
