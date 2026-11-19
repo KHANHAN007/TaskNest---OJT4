@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chatLaunch,
   chatMessagePreview,
+  chatSearchPath,
   chatQuery,
   filterConversations,
   type Conversation,
@@ -12,6 +13,11 @@ import {
   safeReturnTo,
 } from '../../app/router/routes';
 describe('messaging destinations', () => {
+  it('encodes message search terms without changing conversation scope', () => {
+    expect(chatSearchPath(12, '  bản vẽ & kế hoạch  ')).toBe(
+      '/12/messages/search?q=b%E1%BA%A3n%20v%E1%BA%BD%20%26%20k%E1%BA%BF%20ho%E1%BA%A1ch',
+    );
+  });
   it('keeps conversations private and allows returning to the selected thread', () => {
     expect(requiresSession('/messages')).toBe(true);
     expect(resolveRoute('/messages').kind).toBe('workspace');

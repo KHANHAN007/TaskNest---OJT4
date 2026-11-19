@@ -30,7 +30,8 @@ public class MessagingController {
     @GetMapping("/spaces") public WorkResponse<Map<String,Object>> spaces(@AuthenticationPrincipal WorkActor actor){return WorkResponse.read(chat.spaces(actor));}
     @GetMapping("/people") public WorkResponse<List<IdentityDirectoryClient.InvitationUser>> people(@AuthenticationPrincipal WorkActor actor,@RequestParam String search){return WorkResponse.read(chat.people(actor,search));}
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public WorkResponse<Long> open(@AuthenticationPrincipal WorkActor actor,@Valid @RequestBody Open input){limit(actor,"CHAT_OPEN",30);return WorkResponse.created("Đã mở cuộc trò chuyện.",chat.open(actor,input.kind(),input.target()));}
-    @GetMapping("/{id}") public WorkResponse<Map<String,Object>> history(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,@RequestParam(required=false) Long before){return WorkResponse.read(chat.history(actor,id,before));}
+    @GetMapping("/{id}") public WorkResponse<Map<String,Object>> history(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,@RequestParam(required=false) Long before,@RequestParam(required=false) Long around){return WorkResponse.read(chat.history(actor,id,before,around));}
+    @GetMapping("/{id}/messages/search") public WorkResponse<List<Map<String,Object>>> search(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,@RequestParam String q){limit(actor,"CHAT_SEARCH",30);return WorkResponse.read(chat.search(actor,id,q));}
     @PostMapping(path="/{id}/messages", consumes=MediaType.APPLICATION_JSON_VALUE) @ResponseStatus(HttpStatus.CREATED) public WorkResponse<Long> send(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,@Valid @RequestBody Message input){limit(actor,"CHAT_SEND",60);return WorkResponse.created("Đã gửi tin nhắn.",chat.send(actor,id,input.body(),input.clientId()));}
 
     @PostMapping(path = "/{id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

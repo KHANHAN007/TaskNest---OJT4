@@ -26,12 +26,14 @@ import {
 import {
   chatLaunch,
   chatMessagePreview,
+  chatSearchPath,
   chatQuery,
   filterConversations,
   kindLabel,
   useChatResource,
   type ChatHistory,
   type ChatList,
+  type ChatMessage,
   type ChatSpaces,
   type ChatKind,
 } from './messaging.api';
@@ -443,12 +445,14 @@ function Thread({
   onChanged: () => Promise<void>;
 }) {
   const [before, setBefore] = useState<number | null>(null);
+  const [around, setAround] = useState<number | null>(null);
   const resource = useChatResource<ChatHistory>(
-    '/' + id + (before ? '?before=' + before : ''),
+    '/' + id + (around ? '?around=' + around : before ? '?before=' + before : ''),
     user,
     8000,
   );
   const data = resource.data;
+  const unreadAfterId = resource.initialData?.myReadId ?? data?.myReadId;
   const { sending } = useChatComposerState(user, id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -456,6 +460,17 @@ function Thread({
   const [atBottom, setAtBottom] = useState(true);
   const [visible, setVisible] = useState(!document.hidden);
   const [participants, setParticipants] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [highlightMessageId, setHighlightMessageId] = useState<number>();
+  const search = useChatResource<ChatMessage[]>(
+    searchOpen && debouncedSearch.length >= 2
+      ? chatSearchPath(id, debouncedSearch)
+      : null,
+    user,
+    60000,
+  );
   const scroll = useRef<HTMLDivElement>(null);
   const reading = useRef(0);
   const lastRead = useRef(0);
@@ -469,12 +484,21 @@ function Thread({
       scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [data, atBottom]);
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(searchQuery.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+  useEffect(() => {
+    if (!highlightMessageId || !data?.items.some((message) => message.id === highlightMessageId)) return;
+    scroll.current?.querySelector('#chat-message-' + highlightMessageId)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [data, highlightMessageId]);
+  useEffect(() => {
     const latest = data?.items.at(-1)?.id;
     if (
       !latest ||
       !visible ||
       !atBottom ||
       before ||
+      around ||
       reading.current ||
       latest <= Math.max(data?.myReadId ?? 0, lastRead.current)
     )
@@ -496,7 +520,7 @@ function Thread({
       .finally(() => {
         reading.current = 0;
       });
-  }, [data, visible, atBottom, before, id, user, onChanged]);
+  }, [data, visible, atBottom, before, around, id, user, onChanged]);
   async function block() {
     if (!data || busy || sending) return;
     setBusy(true);
@@ -544,9 +568,12 @@ function Thread({
             </p>
             </div>
           </div>
-          <Button kind="ghost" size="sm" onClick={() => void resource.reload()}>
-            Cập nhật
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button kind={searchOpen ? 'secondary' : 'ghost'} size="sm" icon="search" aria-label="Tìm trong cuộc trò chuyện" title="Tìm tin nhắn" onClick={() => setSearchOpen((open) => !open)} />
+            <Button kind="ghost" size="sm" onClick={() => void resource.reload()}>
+              Cập nhật
+            </Button>
+          </div>
         </div>
         {data && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3 text-xs">
@@ -602,6 +629,53 @@ function Thread({
           </p>
         )}
       </header>
+      {searchOpen && (
+        <section aria-label="Tìm tin nhắn trong cuộc trò chuyện" className="shrink-0 border-b border-line bg-panel/50 p-3 sm:px-5">
+          <label htmlFor="chat-message-search" className="sr-only">Tìm tin nhắn</label>
+          <input
+            id="chat-message-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Tìm nội dung tin nhắn…"
+            className={inputClass + ' w-full'}
+            autoFocus
+          />
+          {searchQuery.trim().length < 2 ? (
+            <p className="mt-2 text-xs text-muted">Nhập ít nhất 2 ký tự để tìm trong cuộc trò chuyện này.</p>
+          ) : search.error ? (
+            <p role="alert" className="mt-2 text-xs text-danger">{search.error}</p>
+          ) : !search.data ? (
+            <p role="status" className="mt-2 text-xs text-muted">Đang tìm…</p>
+          ) : search.data.length === 0 ? (
+            <p role="status" className="mt-2 text-xs text-muted">Không tìm thấy tin nhắn phù hợp.</p>
+          ) : (
+            <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto" aria-label="Kết quả tìm kiếm">
+              {search.data.map((message) => (
+                <li key={message.id}>
+                  <button
+                    type="button"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-left transition hover:border-accent/30 hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent"
+                    onClick={() => {
+                      setHighlightMessageId(message.id);
+                      setAround(message.id);
+                      setBefore(null);
+                      setAtBottom(false);
+                      setSearchOpen(false);
+                    }}
+                  >
+                    <span className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted">
+                      <span className="truncate">{message.sender_name}</span>
+                      <ChatInboxTime value={message.created_at} now={new Date()} />
+                    </span>
+                    <span className="mt-1 block line-clamp-2 whitespace-pre-wrap break-words text-sm text-ink">{message.body || 'Đã gửi ảnh'}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {resource.error && (
         <div
           role="alert"
@@ -619,11 +693,12 @@ function Thread({
         className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-panel/50 to-surface p-3 sm:p-5"
         aria-label="Lịch sử tin nhắn"
       >
-        {before && (
+        {(before || around) && (
           <Button
             kind="secondary"
             size="sm"
             onClick={() => {
+              setAround(null);
               setBefore(null);
               setAtBottom(true);
             }}
@@ -636,6 +711,7 @@ function Thread({
             kind="ghost"
             size="sm"
             onClick={() => {
+              setAround(null);
               setBefore(data.nextBefore);
               setAtBottom(false);
               if (scroll.current) scroll.current.scrollTop = 0;
@@ -658,6 +734,8 @@ function Thread({
           <ChatTimeline
             messages={data.items}
             userId={user}
+            unreadAfterId={!before && !around ? unreadAfterId : undefined}
+            highlightMessageId={highlightMessageId}
             renderMessage={(message, own) => {
               const receipt = own ? chatReceipt(message.id, user, data.participants) : undefined;
               return (
@@ -689,7 +767,7 @@ function Thread({
           />
         )}
       </div>
-      {!atBottom && !before && (
+      {!atBottom && !before && !around && (
         <Button kind="ghost" size="sm" onClick={() => setAtBottom(true)}>
           Về tin nhắn mới nhất ↓
         </Button>
@@ -710,6 +788,7 @@ function Thread({
           userId={user}
           disabled={busy}
           onSent={() => {
+            setAround(null);
             setBefore(null);
             setAtBottom(true);
           }}

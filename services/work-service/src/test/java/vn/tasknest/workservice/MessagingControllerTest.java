@@ -73,6 +73,29 @@ class MessagingControllerTest {
             .andExpect(content().bytes(bytes));
     }
 
+    @Test void searchesMessagesOnlyForAnAuthenticatedConversation() throws Exception {
+        mvc.perform(get("/api/work/community/chat/3/messages/search").param("q", "hi"))
+            .andExpect(status().isUnauthorized());
+        verifyNoInteractions(chat);
+        when(chat.search(actor, 3L, "hi")).thenReturn(java.util.List.of(java.util.Map.of(
+            "id", 8, "sender_user_id", actor.userId(), "sender_name", "An Linh",
+            "body", "Xin chào", "created_at", "2026-11-20T00:00:00Z", "has_image", false)));
+        mvc.perform(get("/api/work/community/chat/3/messages/search").param("q", "hi")
+                .header("Authorization", "Bearer valid"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(8))
+            .andExpect(jsonPath("$.data[0].body").value("Xin chào"));
+        verify(chat).search(actor, 3L, "hi");
+    }
+
+    @Test void loadsHistoryAroundASelectedSearchResult() throws Exception {
+        when(chat.history(actor, 3L, null, 8L)).thenReturn(java.util.Map.of(
+            "id", 3, "items", java.util.List.of(java.util.Map.of("id", 8))));
+        mvc.perform(get("/api/work/community/chat/3").param("around", "8")
+                .header("Authorization", "Bearer valid"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(8));
+        verify(chat).history(actor, 3L, null, 8L);
+    }
+
     private byte[] png() throws Exception {
         var buffer = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "PNG", buffer);

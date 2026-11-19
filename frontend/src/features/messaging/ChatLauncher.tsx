@@ -175,6 +175,7 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
 function QuickThread({ room, user }: { room: Conversation; user: string }) {
   const resource = useChatResource<ChatHistory>('/' + room.id, user, 8000);
   const data = resource.data;
+  const unreadAfterId = resource.initialData?.myReadId ?? data?.myReadId;
   const scroll = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const lastRead = useRef(0);
@@ -223,7 +224,7 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         {!data && !resource.error && <p role="status" className="text-sm text-muted">Đang tải tin nhắn…</p>}
         {data && data.items.length === 0 && <p className="p-4 text-center text-sm text-muted">Chưa có tin nhắn.</p>}
         {data && (
-          <ChatTimeline messages={data.items} userId={user} renderMessage={(message, own) => (
+          <ChatTimeline messages={data.items} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} renderMessage={(message, own) => (
             <article className={'w-fit max-w-full space-y-1 rounded-2xl px-3 py-2.5 text-sm shadow-sm ' + (own ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
               {!own && data.kind !== 'DIRECT' && <p className="break-words text-xs font-semibold text-muted">{message.sender_name}</p>}
               {message.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>}

@@ -97,16 +97,33 @@ public class MessagingService {
         return db.queryForObject("SELECT id FROM chat_conversations WHERE scope_key=?",Long.class,scope);
     }
     @Transactional(readOnly=true)
-    public Map<String,Object> history(WorkActor actor,long id,Long before){
+    public Map<String,Object> history(WorkActor actor,long id,Long before,Long around){
         var room=access(actor,id,false);if(before!=null&&before<1)throw invalid("Mốc tin nhắn không hợp lệ.");
-        var items=messageRows("AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT 41",id,before,before);
-        boolean more=items.size()>40;if(more)items.removeLast();Collections.reverse(items);
+        if(around!=null&&(around<1||before!=null))throw invalid("Mốc tin nhắn không hợp lệ.");
+        List<Map<String,Object>> items;boolean more;
+        if(around==null){
+            items=messageRows("AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT 41",id,before,before);
+            more=items.size()>40;if(more)items.removeLast();Collections.reverse(items);
+        }else{
+            if(count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?",id,around)!=1)throw invalid("Mốc tin nhắn không thuộc cuộc trò chuyện.");
+            var older=messageRows("AND id<? ORDER BY id DESC LIMIT 21",id,around);more=older.size()>20;if(more)older.removeLast();Collections.reverse(older);
+            var selected=messageRows("AND id=? ORDER BY id LIMIT 1",id,around);
+            var newer=messageRows("AND id>? ORDER BY id LIMIT 20",id,around);
+            items=new ArrayList<>(older.size()+selected.size()+newer.size());items.addAll(older);items.addAll(selected);items.addAll(newer);
+        }
         var participants=participants(room);var names=directory.names(new HashSet<>(participants));
         var result=summary(room,actor.userId(),names);result.put("items",items);result.put("nextBefore",more?items.getFirst().get("id"):null);
         result.put("participants",participants.stream().map(u->Map.of("userId",u,"name",names.getOrDefault(u,"Thành viên"),"readId",readId(id,u))).toList());
         result.put("myReadId",readId(id,actor.userId()));result.put("canSend",canSend(room));
         result.put("myBlocked","DIRECT".equals(room.get("kind"))&&blocked(actor.userId(),peer(room,actor.userId())));
         return result;
+    }
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> search(WorkActor actor,long id,String query){
+        access(actor,id,false);
+        String text=query==null?"":query.strip();
+        if(text.length()<2||text.length()>100)throw invalid("Nhập từ 2 đến 100 ký tự để tìm tin nhắn.");
+        return messageRows("AND LOCATE(LOWER(?),LOWER(body))>0 ORDER BY id DESC LIMIT 20",id,text);
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public long send(WorkActor actor,long id,String body,String clientId){
