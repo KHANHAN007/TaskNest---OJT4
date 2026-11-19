@@ -18,7 +18,6 @@ import static org.mockito.Mockito.*;
 class MessagingServiceTest {
     private static final String USER = "00000000-0000-4000-8000-000000000001";
     private static final String PEER = "00000000-0000-4000-8000-000000000002";
-    private static final String SEARCH_SQL = "SELECT id,sender_user_id,sender_name,body,created_at,image_id FROM chat_messages WHERE conversation_id=? AND LOCATE(LOWER(?),LOWER(body))>0 ORDER BY id DESC LIMIT 20";
     private final WorkActor actor = new WorkActor(USER, true);
 
     @Test void searchesOnlyMessagesInsideAnAuthorizedConversationAndTreatsQueryAsData() {
@@ -32,7 +31,7 @@ class MessagingServiceTest {
         match.put("body", "Bàn về %_ kế hoạch");
         match.put("created_at", "2026-11-20T00:00:00Z");
         match.put("image_id", null);
-        when(db.queryForList(SEARCH_SQL, 7L, "%_")).thenReturn(List.of(match));
+        when(db.queryForList(contains("LOCATE(LOWER(?),LOWER(m.body))"), eq(7L), eq("%_"))).thenReturn(List.of(match));
         var service = service(db);
 
         var result = service.search(actor, 7L, "  %_  ");
@@ -40,7 +39,7 @@ class MessagingServiceTest {
         assertEquals(1, result.size());
         assertEquals(12L, result.getFirst().get("id"));
         assertEquals(false, result.getFirst().get("has_image"));
-        verify(db).queryForList(SEARCH_SQL, 7L, "%_");
+        verify(db).queryForList(contains("LOCATE(LOWER(?),LOWER(m.body))"), eq(7L), eq("%_"));
     }
 
     @Test void rejectsShortSearchTerms() {
@@ -59,6 +58,71 @@ class MessagingServiceTest {
         var error = assertThrows(WorkException.class, () -> service(db).search(actor, 7L, "kế hoạch"));
         assertEquals(HttpStatus.NOT_FOUND, error.status());
         verify(db, never()).queryForList(startsWith("SELECT id,sender_user_id"), any(Object[].class));
+    }
+
+    @Test void rejectsAReplyTargetFromAnotherConversationBeforeWriting() {
+        var db = mock(JdbcTemplate.class);
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=?", 7L)).thenReturn(List.of(
+            directRoom(USER, PEER)));
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=? FOR UPDATE", 7L)).thenReturn(List.of(
+            directRoom(USER, PEER)));
+        when(db.queryForObject("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?", Long.class, 7L, 13L))
+            .thenReturn(0L);
+        var error = assertThrows(WorkException.class,
+            () -> service(db).send(actor, 7L, "Reply", "00000000-0000-4000-8000-000000000003", 13L));
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+        verify(db, never()).update(contains("INSERT INTO chat_messages"), any(Object[].class));
+    }
+
+    @Test void idempotentRetryMustKeepTheSameReplyTarget() {
+        var db = mock(JdbcTemplate.class);
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=?", 7L)).thenReturn(List.of(
+            directRoom(USER, PEER)));
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=? FOR UPDATE", 7L)).thenReturn(List.of(
+            directRoom(USER, PEER)));
+        when(db.queryForObject("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?", Long.class, 7L, 13L))
+            .thenReturn(1L);
+        var prior = new HashMap<String, Object>();
+        prior.put("id", 22L);
+        prior.put("body", "Reply");
+        prior.put("content_sha256", null);
+        prior.put("reply_to_message_id", 12L);
+        when(db.queryForList(contains("SELECT m.id, m.body, m.reply_to_message_id"), eq(7L), eq(USER),
+            eq("00000000-0000-4000-8000-000000000004"))).thenReturn(List.of(prior));
+
+        var error = assertThrows(WorkException.class, () -> service(db).send(actor, 7L, "Reply",
+            "00000000-0000-4000-8000-000000000004", 13L));
+
+        assertEquals(HttpStatus.CONFLICT, error.status());
+        verify(db, never()).update(contains("INSERT INTO chat_messages"), any(Object[].class));
+    }
+
+    @Test void returnsOnlyReplyPreviewFieldsForHistoryAndSearchRows() {
+        var db = mock(JdbcTemplate.class);
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=?", 7L)).thenReturn(List.of(
+            directRoom(USER, PEER)));
+        var match = new HashMap<String, Object>();
+        match.put("id", 15L);
+        match.put("sender_user_id", USER);
+        match.put("sender_name", "An Linh");
+        match.put("body", "Đồng ý");
+        match.put("created_at", "2026-11-20T00:00:00Z");
+        match.put("image_id", null);
+        match.put("reply_to_message_id", 12L);
+        match.put("reply_sender_user_id", PEER);
+        match.put("reply_sender_name", "Minh");
+        match.put("reply_body", "Bàn giao vào thứ Hai");
+        match.put("reply_image_id", null);
+        when(db.queryForList(contains("LEFT JOIN chat_messages r"), eq(7L), eq("đồng ý")))
+            .thenReturn(List.of(match));
+
+        var result = service(db).search(actor, 7L, "đồng ý").getFirst();
+
+        assertEquals(15L, result.get("id"));
+        assertEquals(false, result.get("has_image"));
+        assertEquals(Map.of("id", 12L, "sender_user_id", PEER, "sender_name", "Minh",
+            "body", "Bàn giao vào thứ Hai", "has_image", false), result.get("reply_to"));
+        assertFalse(result.containsKey("reply_image_id"));
     }
 
     private MessagingService service(JdbcTemplate db) {

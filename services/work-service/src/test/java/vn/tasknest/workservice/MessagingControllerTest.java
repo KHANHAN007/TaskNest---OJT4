@@ -46,9 +46,24 @@ class MessagingControllerTest {
 
     @Test void multipartAllowsAnImageWithoutACaption() throws Exception {
         var file = new MockMultipartFile("file", "preview.png", "application/octet-stream", png());
-        when(chat.sendImage(eq(actor), eq(3L), isNull(), eq(CLIENT_ID), any())).thenReturn(8L);
+        when(chat.sendImage(eq(actor), eq(3L), isNull(), eq(CLIENT_ID), any(), isNull())).thenReturn(8L);
         mvc.perform(multipart(MESSAGES).file(file).param("clientId", CLIENT_ID).header("Authorization", "Bearer valid"))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.data").value(8));
+    }
+
+    @Test void sendsAReplyWithoutChangingLegacyMessageRequests() throws Exception {
+        when(chat.send(actor, 3L, "Reply", CLIENT_ID, 7L)).thenReturn(9L);
+        mvc.perform(post(MESSAGES).contentType("application/json")
+                .content("{\"body\":\"Reply\",\"clientId\":\"" + CLIENT_ID + "\",\"replyToMessageId\":7}")
+                .header("Authorization", "Bearer valid"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.data").value(9));
+        verify(chat).send(actor, 3L, "Reply", CLIENT_ID, 7L);
+        when(chat.send(actor, 3L, "Legacy", CLIENT_ID, null)).thenReturn(10L);
+        mvc.perform(post(MESSAGES).contentType("application/json")
+                .content("{\"body\":\"Legacy\",\"clientId\":\"" + CLIENT_ID + "\"}")
+                .header("Authorization", "Bearer valid"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.data").value(10));
+        verify(chat).send(actor, 3L, "Legacy", CLIENT_ID, null);
     }
 
     @Test void rejectsSpoofedAndMultipleImagesBeforePersistence() throws Exception {
@@ -85,6 +100,15 @@ class MessagingControllerTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(8))
             .andExpect(jsonPath("$.data[0].body").value("Xin chào"));
         verify(chat).search(actor, 3L, "hi");
+    }
+
+    @Test void includesReplyTargetWhenSendingAnImage() throws Exception {
+        var file = new MockMultipartFile("file", "preview.png", "application/octet-stream", png());
+        when(chat.sendImage(eq(actor), eq(3L), eq("caption"), eq(CLIENT_ID), any(), eq(7L))).thenReturn(11L);
+        mvc.perform(multipart(MESSAGES).file(file).param("body", "caption").param("clientId", CLIENT_ID)
+                .param("replyToMessageId", "7").header("Authorization", "Bearer valid"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.data").value(11));
+        verify(chat).sendImage(eq(actor), eq(3L), eq("caption"), eq(CLIENT_ID), any(), eq(7L));
     }
 
     @Test void loadsHistoryAroundASelectedSearchResult() throws Exception {
