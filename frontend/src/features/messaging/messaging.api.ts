@@ -41,6 +41,20 @@ export const kindLabel = {
   TEAM: 'Nội bộ đội',
   PROJECT: 'Trao đổi dự án',
 };
+export function filterConversations(items: Conversation[], query: string) {
+  const normalized = query.trim().toLocaleLowerCase();
+  if (!normalized) return items;
+  return items.filter((room) =>
+    [
+      room.title,
+      kindLabel[room.kind],
+      room.lastMessage?.body,
+      room.lastMessage?.sender_name,
+    ]
+      .filter((value): value is string => Boolean(value))
+      .some((value) => value.toLocaleLowerCase().includes(normalized)),
+  );
+}
 export function useChatResource<T>(
   path: string | null,
   user?: string,
