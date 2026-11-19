@@ -70,19 +70,19 @@ export function ChatMessageImage({
   }, [attempt, conversationId, key, messageId, userId]);
 
   return (
-    <div ref={frame} className={'mt-1 max-w-full ' + (compact ? 'w-36' : 'w-56')}>
+    <div ref={frame} className={'mt-1 max-w-full ' + (compact ? 'w-40' : 'w-60')}>
       {current && 'url' in current ? (
         <>
           <button
             type="button"
             aria-label="Xem ảnh đã gửi"
             onClick={() => setOpened(key)}
-            className="block w-full rounded-lg focus-visible:outline-2 focus-visible:outline-accent"
+            className="group block w-full overflow-hidden rounded-2xl border border-line/70 bg-panel shadow-sm focus-visible:outline-2 focus-visible:outline-accent"
           >
             <img
               src={current.url}
               alt="Ảnh đính kèm tin nhắn"
-              className="aspect-[4/3] w-full rounded-lg bg-panel object-contain"
+              className="aspect-[4/3] w-full bg-panel object-contain transition duration-200 group-hover:scale-[1.02]"
             />
           </button>
           {opened === key && (
@@ -103,7 +103,7 @@ export function ChatMessageImage({
           )}
         </>
       ) : (
-        <div className="grid aspect-[4/3] place-content-center gap-1 rounded-lg bg-panel px-2 text-center text-xs text-muted">
+        <div className="grid aspect-[4/3] place-content-center gap-1 rounded-2xl border border-line/70 bg-panel px-2 text-center text-xs text-muted">
           {current && 'error' in current ? (
             <>
               <p>{current.error}</p>

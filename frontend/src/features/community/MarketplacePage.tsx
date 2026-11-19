@@ -3,6 +3,7 @@ import { requestDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
 import { ProposalDiscussion } from './ProposalDiscussion';
+import { ChatLink } from '../messaging/ChatLink';
 import {
   useEffect,
   useId,
@@ -17,7 +18,7 @@ import { useSession } from '../auth';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
-import { areaHref, navigateTo } from '../../app/router/location';
+import { navigateTo } from '../../app/router/location';
 import {
   communityRequest,
   errorMessage,
@@ -668,7 +669,7 @@ function RequestDetails({ id }: { id: string }) {
             {request.canAccessProject && request.project_id && (
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 font-semibold text-accent">
                 <a href={'/projects/' + request.project_id}>Mở dự án làm việc →</a>
-                <a href={areaHref('/messages?project=' + request.project_id)}>Trao đổi dự án</a>
+                <ChatLink destination={{ kind: 'project', id: request.project_id }} className="!min-h-9 !px-3 !py-1.5">Trao đổi dự án</ChatLink>
               </div>
             )}
           </div>

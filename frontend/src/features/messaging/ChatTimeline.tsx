@@ -72,7 +72,7 @@ export function ChatTimeline({
               aria-expanded={expanded}
               title={timestamp.exact}
               onClick={() => setExpandedId(expanded ? undefined : message.id)}
-              className={'grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ' +
+              className={'grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent [@media(hover:none)]:bg-panel/50 ' +
                 (expanded ? 'bg-field' : '[@media(hover:hover)]:opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100')}
             >
               <Icon name="clock" size={15} />
