@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getInbox, markNotificationRead, type Inbox, type NotificationItem } from '../api/inbox.api';
+import { createInboxRefresh } from '../model/inbox-refresh';
+import { createNotificationPopupTracker } from '../model/notification-popups';
 
 const popupLimit = 3;
 
@@ -12,33 +14,26 @@ export function useInbox(userId?: string) {
   }>({});
   const [page, setPage] = useState(0);
   const [size,setSize] = useState(20);
+  const selection = useMemo(() => ({ userId, page, size }), [userId, page, size]);
+  const activeSelection = useRef<typeof selection | undefined>(selection);
   const generation = useRef(0);
   const activeUser = useRef(userId);
   const busy = useRef(false);
-  const popupHistory = useRef<{ userId: string; initialId: number; observed: Set<number> } | null>(null);
-  const refresh = useCallback(async () => {
-    if (!userId || activeUser.current !== userId) return;
-    const request = ++generation.current;
+  const popupHistory = useRef<{
+    userId: string;
+    tracker: ReturnType<typeof createNotificationPopupTracker>;
+  } | null>(null);
+  const refresh = useMemo(() => createInboxRefresh(async () => {
+    if (!userId || activeUser.current !== userId || activeSelection.current !== selection) return;
+    const request = generation.current;
     const latest = getInbox(userId, 0, page === 0 ? size : 20);
     const [head, selected] = await Promise.allSettled([latest, page === 0 ? latest : getInbox(userId, page, size)]);
     if (generation.current !== request || activeUser.current !== userId) return;
 
-    const incoming: NotificationItem[] = [];
     const latestItems = head.status === 'fulfilled' ? head.value.items : [];
-    if (head.status === 'fulfilled') {
-      const history = popupHistory.current;
-      if (history?.userId !== userId) {
-        // The first successful snapshot establishes which notifications predate this session.
-        const initialId = Math.max(0, ...latestItems.map(item => item.id));
-        popupHistory.current = { userId, initialId, observed: new Set() };
-      } else {
-        for (const item of latestItems) {
-          if (item.id <= history.initialId || history.observed.has(item.id)) continue;
-          history.observed.add(item.id);
-          if (!item.readAt) incoming.push(item);
-        }
-      }
-    }
+    const incoming = head.status === 'fulfilled' && popupHistory.current?.userId === userId
+      ? popupHistory.current.tracker.take(latestItems)
+      : [];
     const data = selected.status === 'fulfilled' ? selected.value : undefined;
     const error = selected.status === 'rejected' ? selected.reason : undefined;
     const readIds = new Set([...latestItems, ...(data?.items ?? [])].filter(item => item.readAt).map(item => item.id));
@@ -53,10 +48,13 @@ export function useInbox(userId?: string) {
         ...(previous.userId === userId ? previous.popups ?? [] : []).filter(item => !readIds.has(item.id)),
       ].slice(0, popupLimit),
     }));
-  }, [userId, page, size]);
+  }), [userId, page, size, selection]);
   useEffect(() => {
+    activeSelection.current = selection;
     activeUser.current = userId;
-    if (popupHistory.current?.userId !== userId) popupHistory.current = null;
+    if (popupHistory.current?.userId !== userId) {
+      popupHistory.current = userId ? { userId, tracker: createNotificationPopupTracker() } : null;
+    }
     void refresh();
     const focus = () => {
       void refresh();
@@ -69,6 +67,7 @@ export function useInbox(userId?: string) {
     const cancelPending = () => {
       generation.current++;
       activeUser.current = undefined;
+      activeSelection.current = undefined;
     };
     return () => {
       cancelPending();
@@ -76,7 +75,7 @@ export function useInbox(userId?: string) {
       window.removeEventListener('focus', focus);
       window.removeEventListener('tasknest:sync', focus);
     };
-  }, [refresh, userId]);
+  }, [refresh, userId, selection]);
   const dismissPopup = useCallback((id: number) => {
     setState(previous => previous.userId === userId && previous.popups
       ? { ...previous, popups: previous.popups.filter(item => item.id !== id) }
