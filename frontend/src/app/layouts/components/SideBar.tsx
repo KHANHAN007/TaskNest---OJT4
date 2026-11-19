@@ -2,6 +2,7 @@ import { BrandLogo } from '../../../shared/ui/BrandLogo';
 import { Icon } from '../../../shared/ui/Icon';
 import { useEffect, useRef } from 'react';
 import type { ShellData } from '../layout.types';
+import { areaHref } from '../../router/location';
 import { usePathname } from '../../router/usePathname';
 import {
   connectionNavigation,
@@ -41,7 +42,7 @@ function SidebarContent({
   recentProjects,
   unreadMessages,
 }: SidebarContentProps) {
-  const discovery = navigationArea(pathname) === 'discovery';
+  const discovery = navigationArea(pathname, search) === 'discovery';
   const selected = selectedNavigation(pathname, search);
   function group(label: string, items: NavigationItem[]) {
     return (
@@ -53,7 +54,7 @@ function SidebarContent({
           {items.map((item) => (
             <li key={item.href}>
               <a
-                href={item.href}
+                href={areaHref(item.href)}
                 aria-current={selected === item.href ? 'page' : undefined}
                 className={
                   'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ' +
@@ -66,7 +67,7 @@ function SidebarContent({
                   <Icon name={item.icon} size={18} />
                 </span>
                 <span className="min-w-0 flex-1 leading-5">{item.label}</span>
-                {item.href === '/messages' && unreadMessages > 0 && (
+                {item.href.startsWith('/messages') && unreadMessages > 0 && (
                   <span
                     aria-label={unreadMessages + ' tin nhắn chưa đọc'}
                     className="rounded-full bg-accent px-2 text-[11px] font-semibold text-white"

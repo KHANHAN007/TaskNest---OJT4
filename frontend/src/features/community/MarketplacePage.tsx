@@ -17,7 +17,7 @@ import { useSession } from '../auth';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
-import { navigateTo } from '../../app/router/location';
+import { areaHref, navigateTo } from '../../app/router/location';
 import {
   communityRequest,
   errorMessage,
@@ -665,13 +665,11 @@ function RequestDetails({ id }: { id: string }) {
         {request.status === 'AWARDED' && (
           <div className="rounded-xl bg-success-soft p-4 text-sm">
             <p>Đã chọn {request.selected_team_name} thực hiện dự án.</p>
-            {request.canAccessProject && (
-              <a
-                href={'/projects/' + request.project_id}
-                className="mt-2 inline-block font-semibold text-accent"
-              >
-                Mở dự án làm việc →
-              </a>
+            {request.canAccessProject && request.project_id && (
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 font-semibold text-accent">
+                <a href={'/projects/' + request.project_id}>Mở dự án làm việc →</a>
+                <a href={areaHref('/messages?project=' + request.project_id)}>Trao đổi dự án</a>
+              </div>
             )}
           </div>
         )}

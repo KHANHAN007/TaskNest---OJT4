@@ -98,3 +98,23 @@ export function safeReturnTo(value: string | null) {
     ? value
     : '/dashboard';
 }
+
+const sharedAreaPages = new Set(['/messages', '/notifications', '/profile']);
+
+export function navigationArea(pathname: string, search = '') {
+  return resolveRoute(pathname).kind === 'community' ||
+    (sharedAreaPages.has(pathname) && new URLSearchParams(search).get('area') === 'discovery')
+    ? 'discovery'
+    : 'work';
+}
+
+export function withNavigationArea(destination: URL, current: Pick<URL, 'pathname' | 'search'>) {
+  if (
+    sharedAreaPages.has(destination.pathname) &&
+    !destination.searchParams.has('area') &&
+    navigationArea(current.pathname, current.search) === 'discovery'
+  ) {
+    destination.searchParams.set('area', 'discovery');
+  }
+  return destination;
+}

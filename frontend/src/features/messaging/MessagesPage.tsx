@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { SessionUser } from '../auth';
 import {
+  areaHref,
   subscribeToLocation,
   navigateTo,
   replaceTo,
@@ -30,7 +31,7 @@ import {
   type ChatSpaces,
   type ChatKind,
 } from './messaging.api';
-const path = (id: number) => '/messages?conversation=' + id;
+const path = (id: number) => areaHref('/messages?conversation=' + id);
 const time = (value: string) =>
   new Date(value).toLocaleString('vi-VN', {
     day: '2-digit',
@@ -523,7 +524,7 @@ function Thread({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <a
-              href="/messages"
+              href={areaHref("/messages")}
               onClick={(event) => {
                 event.preventDefault();
                 navigateTo('/messages');

@@ -1,5 +1,5 @@
 import type { IconName } from '../../shared/ui/Icon';
-import { resolveRoute } from '../router/routes';
+export { navigationArea } from '../router/routes';
 
 export type NavigationItem = {
   href: string;
@@ -8,12 +8,14 @@ export type NavigationItem = {
   badge?: boolean;
   dot?: boolean;
 };
+const messages: NavigationItem = { href: '/messages', label: 'Tin nhắn', icon: 'message' };
+const discoveryMessages: NavigationItem = { href: '/messages?area=discovery', label: 'Tin nhắn', icon: 'message' };
 export const workNavigation: NavigationItem[] = [
   { href: '/dashboard', label: 'Tổng quan', icon: 'home' },
   { href: '/my-tasks', label: 'Công việc của tôi', icon: 'check', badge: true },
   { href: '/tasks-needing-review', label: 'Nhiệm vụ cần duyệt', icon: 'list' },
   { href: '/my-projects', label: 'Dự án của tôi', icon: 'folder' },
-  { href: '/messages', label: 'Tin nhắn', icon: 'message' },
+  messages,
   { href: '/my-time', label: 'Giờ làm của tôi', icon: 'clock' },
   {
     href: '/invitations',
@@ -28,16 +30,17 @@ export const discoveryNavigation: NavigationItem[] = [
   { href: '/teams?view=recruiting', label: 'Cơ hội tham gia', icon: 'plus' },
 ];
 export const connectionNavigation: NavigationItem[] = [
-  { href: '/messages', label: 'Tin nhắn', icon: 'message' },
+  discoveryMessages,
   { href: '/requests?view=mine', label: 'Yêu cầu đã đăng', icon: 'folder' },
   { href: '/teams?view=mine', label: 'Đội của tôi', icon: 'users' },
   { href: '/teams?view=applications', label: 'Đơn ứng tuyển', icon: 'inbox' },
 ];
 
-export function navigationArea(pathname: string) {
-  return resolveRoute(pathname).kind === 'community' ? 'discovery' : 'work';
-}
 export function selectedNavigation(pathname: string, search: string) {
+  if (pathname === '/messages')
+    return new URLSearchParams(search).get('area') === 'discovery'
+      ? '/messages?area=discovery'
+      : '/messages';
   const view = new URLSearchParams(search).get('view');
   if (pathname === '/requests')
     return view === 'mine' ? '/requests?view=mine' : '/requests';

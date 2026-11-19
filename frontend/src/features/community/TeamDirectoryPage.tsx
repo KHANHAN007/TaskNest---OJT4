@@ -11,7 +11,7 @@ import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { useSession } from '../auth';
-import { navigateTo } from '../../app/router/location';
+import { areaHref, navigateTo } from '../../app/router/location';
 import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
 import {
   communityRequest,
@@ -527,7 +527,7 @@ function TeamDetails({ id }: { id: string }) {
                 {resource.user !== team.owner_user_id && (
                   <a
                     className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-                    href={'/messages?user=' + team.owner_user_id}
+                    href={areaHref('/messages?user=' + team.owner_user_id)}
                   >
                     Nhắn cho trưởng đội
                   </a>
@@ -537,7 +537,7 @@ function TeamDetails({ id }: { id: string }) {
                 ) && (
                   <a
                     className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-                    href={'/messages?team=' + id}
+                    href={areaHref('/messages?team=' + id)}
                   >
                     Trò chuyện nội bộ đội
                   </a>
@@ -585,29 +585,38 @@ function TeamDetails({ id }: { id: string }) {
             <h2 className="mb-3 text-xl font-semibold">Thành viên</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {team.members.map((member) => (
-                <a
+                <div
                   key={member.user_id}
-                  href={'/members/' + member.user_id}
                   className={panelClass + ' hover:border-accent'}
                 >
-                  <div className="flex items-center gap-3">
-                    <UserAvatar
-                      userId={member.user_id}
-                      name={member.display_name}
-                      publicProfile
-                    />
-                    <h3 className="font-semibold">{member.display_name}</h3>
-                  </div>
-                  {member.specialty && (
-                    <p className="mt-1 break-words text-sm text-accent">
-                      {member.specialty}
+                  <a href={'/members/' + member.user_id} className="block">
+                    <div className="flex items-center gap-3">
+                      <UserAvatar
+                        userId={member.user_id}
+                        name={member.display_name}
+                        publicProfile
+                      />
+                      <h3 className="font-semibold">{member.display_name}</h3>
+                    </div>
+                    {member.specialty && (
+                      <p className="mt-1 break-words text-sm text-accent">
+                        {member.specialty}
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-muted">
+                      {member.likes} lượt thích · {member.recognitions} ghi nhận
+                      từ khách hàng
                     </p>
+                  </a>
+                  {resource.user && resource.user !== member.user_id && (
+                    <a
+                      href={areaHref('/messages?user=' + member.user_id)}
+                      className="mt-3 inline-flex rounded-xl border border-line px-3 py-2 text-xs font-semibold text-accent hover:bg-tint"
+                    >
+                      Nhắn tin
+                    </a>
                   )}
-                  <p className="mt-2 text-xs text-muted">
-                    {member.likes} lượt thích · {member.recognitions} ghi nhận
-                    từ khách hàng
-                  </p>
-                </a>
+                </div>
               ))}
             </div>
           </section>
@@ -689,7 +698,7 @@ function MemberDetails({ id }: { id: string }) {
               {resource.user && resource.user !== id && (
                 <a
                   className="button primary"
-                  href={`/messages?user=${encodeURIComponent(id)}`}
+                  href={areaHref('/messages?user=' + id)}
                 >
                   <Icon name="message" size={16} />
                   Nhắn tin
