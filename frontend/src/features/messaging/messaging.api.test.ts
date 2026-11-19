@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chatLaunch, chatQuery } from './messaging.api';
+import {
+  chatLaunch,
+  chatQuery,
+  filterConversations,
+  type Conversation,
+} from './messaging.api';
 import {
   requiresSession,
   resolveRoute,
@@ -30,5 +35,45 @@ describe('messaging destinations', () => {
       '?project=NaN',
     ])
       expect(chatLaunch(search)).toBeNull();
+  });
+  it('filters the loaded inbox by title, room type, sender, and latest message', () => {
+    const conversations: Conversation[] = [
+      {
+        id: 1,
+        kind: 'DIRECT',
+        title: 'Linh Nguyen',
+        teamId: null,
+        projectId: null,
+        unread: 1,
+        lastMessage: {
+          id: 10,
+          sender_user_id: 'user-2',
+          sender_name: 'Minh',
+          body: 'Đã cập nhật bản thiết kế',
+          created_at: '2026-11-19T08:00:00Z',
+        },
+      },
+      {
+        id: 2,
+        kind: 'PROJECT',
+        title: 'Website khách hàng',
+        teamId: null,
+        projectId: 4,
+        unread: 0,
+        lastMessage: null,
+      },
+    ];
+
+    expect(filterConversations(conversations, '  LINH ')).toEqual([
+      conversations[0],
+    ]);
+    expect(filterConversations(conversations, 'thiết kế')).toEqual([
+      conversations[0],
+    ]);
+    expect(filterConversations(conversations, 'minh')).toEqual([
+      conversations[0],
+    ]);
+    expect(filterConversations(conversations, 'không có')).toEqual([]);
+    expect(filterConversations(conversations, '  ')).toBe(conversations);
   });
 });

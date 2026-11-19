@@ -24,6 +24,7 @@ import {
 import {
   chatLaunch,
   chatQuery,
+  filterConversations,
   kindLabel,
   useChatResource,
   type ChatHistory,
@@ -50,6 +51,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
   const inbox = useChatResource<ChatList>('?page=' + page, user.id);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
+  const [conversationFilter, setConversationFilter] = useState('');
   const [drafts, setDrafts] = useState<
     Record<number, { body: string; clientId: string }>
   >({});
@@ -72,6 +74,10 @@ export function MessagesPage({ user }: { user: SessionUser }) {
       active = false;
     };
   }, [search, user.id, reloadInbox]);
+  const conversations = filterConversations(
+    inbox.data?.items ?? [],
+    conversationFilter,
+  );
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <PageHeader
@@ -101,6 +107,17 @@ export function MessagesPage({ user }: { user: SessionUser }) {
             <p className="mt-1 text-xs text-muted">
               {inbox.data?.unreadCount ?? 0} tin chưa đọc
             </p>
+            <label className="sr-only" htmlFor="conversation-filter">
+              Lọc cuộc trò chuyện đang tải
+            </label>
+            <input
+              id="conversation-filter"
+              type="search"
+              value={conversationFilter}
+              onChange={(event) => setConversationFilter(event.target.value)}
+              placeholder="Lọc cuộc trò chuyện…"
+              className={inputClass + ' mt-3'}
+            />
           </div>
           {inbox.error && (
             <div role="alert" className="p-4 text-sm text-danger">
@@ -116,7 +133,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
             </p>
           )}
           <div className="max-h-[65dvh] overflow-y-auto">
-            {inbox.data?.items.map((room) => (
+            {conversations.map((room) => (
               <a
                 key={room.id}
                 href={path(room.id)}
@@ -175,6 +192,11 @@ export function MessagesPage({ user }: { user: SessionUser }) {
                 dự án để bắt đầu.
               </div>
             )}
+            {inbox.data?.items.length && !conversations.length ? (
+              <div className="p-5 text-sm text-muted">
+                Không tìm thấy cuộc trò chuyện phù hợp.
+              </div>
+            ) : null}
           </div>
           {(page > 0 || inbox.data?.hasMore) && (
             <div className="flex justify-between p-3">
