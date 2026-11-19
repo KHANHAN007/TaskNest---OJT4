@@ -1,3 +1,4 @@
+import { withNavigationArea } from '../router/routes';
 import { describe, expect, it } from 'vitest';
 import {
   discoveryNavigation,
@@ -31,7 +32,26 @@ describe('shared platform navigation', () => {
     }
     expect(selectedNavigation('/teams', '?view=unknown')).toBe('/teams');
     expect(selectedNavigation('/teams/7', '')).toBe('/teams');
+    expect(selectedNavigation('/messages', '')).toBe('/messages');
+    expect(selectedNavigation('/messages', '?area=discovery')).toBe('/messages?area=discovery');
+    expect(connectionNavigation.some(item => item.href === selectedNavigation('/messages', '?area=discovery'))).toBe(true);
     expect(selectedNavigation('/requests/12', '')).toBe('/requests');
+  });
+  it('keeps shared destinations in their originating area', () => {
+    const discovery = new URL('https://tasknest.test/teams/3');
+    const launch = withNavigationArea(new URL('/messages?project=12', discovery), discovery);
+    expect(launch.searchParams.get('project')).toBe('12');
+    expect(navigationArea(launch.pathname, launch.search)).toBe('discovery');
+    const room = withNavigationArea(new URL('/messages?conversation=8', discovery), launch);
+    expect(room.searchParams.get('conversation')).toBe('8');
+    expect(navigationArea(room.pathname, room.search)).toBe('discovery');
+    for (const path of ['/notifications', '/profile']) {
+      const shared = withNavigationArea(new URL(path, discovery), room);
+      expect(navigationArea(shared.pathname, shared.search)).toBe('discovery');
+    }
+    const project = withNavigationArea(new URL('/projects/12', discovery), room);
+    expect(navigationArea(project.pathname, project.search)).toBe('work');
+    expect(withNavigationArea(new URL('/messages', discovery), project).search).toBe('');
   });
   it('uses page-specific breadcrumbs rather than describing all pages as projects', () => {
     expect(navigationTitle('/my-time', '')).toBe('Giờ làm của tôi');

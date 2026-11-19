@@ -4,6 +4,7 @@ import { BrandLogo } from '../../../shared/ui/BrandLogo';
 import { Icon } from '../../../shared/ui/Icon';
 import { useEffect, useRef } from 'react';
 import type { ShellData } from '../layout.types';
+import { areaHref } from '../../router/location';
 import { usePathname } from '../../router/usePathname';
 import {
   connectionNavigation,
@@ -47,7 +48,7 @@ function SidebarContent({
     session.status === 'authenticated' ? session.user.id : undefined,
     30000,
   );
-  const discovery = navigationArea(pathname) === 'discovery';
+  const discovery = navigationArea(pathname, search) === 'discovery';
   const selected = selectedNavigation(pathname, search);
   function group(label: string, items: NavigationItem[]) {
     return (
@@ -59,7 +60,7 @@ function SidebarContent({
           {items.map((item) => (
             <li key={item.href}>
               <a
-                href={item.href}
+                href={areaHref(item.href)}
                 aria-current={selected === item.href ? 'page' : undefined}
                 className={
                   'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ' +

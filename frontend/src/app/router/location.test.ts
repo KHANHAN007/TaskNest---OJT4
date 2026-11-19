@@ -4,7 +4,7 @@ import { getPathname, navigateTo, subscribeToLocation } from './location';
 afterEach(() => vi.unstubAllGlobals());
 
 function browserAt(pathname: string) {
-  const browser = Object.assign(new EventTarget(), { location: { pathname } });
+  const browser = Object.assign(new EventTarget(), { location: { pathname, search: '', href: 'http://localhost' + pathname, origin: 'http://localhost' } });
   vi.stubGlobal('window', browser);
   return browser;
 }
@@ -46,7 +46,10 @@ describe('browser history location', () => {
 it('notifies the router on client navigation and preserves query parameters in history', () => {
   const browser = browserAt('/dashboard');
   const pushState = vi.fn((_state, _title, path: string) => {
-    browser.location.pathname = new URL(path, 'http://localhost').pathname;
+    const next = new URL(path, 'http://localhost');
+    browser.location.pathname = next.pathname;
+    browser.location.search = next.search;
+    browser.location.href = next.href;
   });
   Object.assign(browser, { history: { pushState }, scrollTo: vi.fn() });
   const paths: string[] = [];

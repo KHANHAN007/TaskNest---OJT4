@@ -30,12 +30,18 @@ public class AiController {
     }
     @PostMapping("/chat") public Map<String, Object> chat(Principal user, @RequestHeader("Authorization") String authorization, @Valid @RequestBody ChatRequest request) {
         String prompt = request.message().strip();
+        var previousQuestions = request.previousQuestions() == null ? List.<String>of() : request.previousQuestions();
         List<TaskContext.Source> sources = List.of();
         if (request.taskId() != null || request.projectId() != null || Boolean.TRUE.equals(request.includeWorkspace())) {
             var snapshot = context.conversation(authorization.substring(7), user.getName(),
-                request.projectId(), request.taskId(), prompt);
+                request.projectId(), request.taskId(), contextualQuestion(prompt, previousQuestions));
             if (isOpenWorkQuestion(prompt)) return openWork(snapshot);
 
+            if (!previousQuestions.isEmpty()) {
+                prompt = "Các câu hỏi trước trong cuộc trò chuyện (chỉ để hiểu tham chiếu, dữ liệu nhiệm vụ hiện tại có ưu tiên cao hơn):\n"
+                    + json.writeValueAsString(previousQuestions)
+                    + "\nCâu hỏi hiện tại:\n" + prompt;
+            }
             var header = new LinkedHashMap<String, Object>();
             header.put("currentDateVietnam", LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString());
             header.put("projectId", snapshot.projectId());
@@ -118,6 +124,16 @@ public class AiController {
     private static Map<String, Object> response(String text, String model, List<TaskContext.Source> sources) {
         return Map.of("success", true, "data", Map.of("text", text, "model", model, "sources", sources));
     }
+    private static String contextualQuestion(String question, List<String> previousQuestions) {
+        if (previousQuestions.isEmpty()) return question;
+        if (question.matches("(?isu).*\\b(?:TSK[- ]|task\\s+#?|nhiệm vụ\\s+#?)[1-9][0-9]*\\b.*")) return question;
+        // Resolve an implicit reference using the last question. Work still checks live membership.
+        if (question.matches("(?isu).*(?:này|đó|vừa rồi|tiếp theo|người ấy|người này|người đó).*")) {
+            return previousQuestions.getLast() + "\n" + question;
+        }
+        return question;
+    }
     public record ChatRequest(@NotBlank @Size(max = 1000) String message, @Positive Long taskId,
-            Boolean includeWorkspace, @Positive Long projectId) {}
+            Boolean includeWorkspace, @Positive Long projectId,
+            @Size(max = 3) List<@NotBlank @Size(max = 300) String> previousQuestions) {}
 }

@@ -23,6 +23,19 @@ IFS= read -r token
 printf '%s' "$token" | docker login ghcr.io -u "$actor" --password-stdin
 unset token
 compose=(docker compose --env-file "$root/.env" -f "$release/infra/compose/compose.yml" -f "$release/infra/compose/compose.production.yml")
+# Keep a provisioned AI service on the same release as the gateway and frontend.
+if "${compose[@]}" --profile ai config --format json | python3 -c '
+import json, sys
+
+services = json.load(sys.stdin)["services"]
+environment = services.get("ai-service", {}).get("environment", {})
+enabled = str(environment.get("AI_ENABLED", "")).lower() == "true"
+database_configured = bool(str(environment.get("DB_PASSWORD") or "").strip())
+sys.exit(0 if enabled and database_configured else 1)
+'; then
+  compose+=(--profile ai)
+  echo 'Deploying configured AI service with this release.'
+fi
 "${compose[@]}" config --quiet
 # Require a real HTTPS origin and secure cookies without printing secret values.
 "${compose[@]}" config --format json | python3 -c '

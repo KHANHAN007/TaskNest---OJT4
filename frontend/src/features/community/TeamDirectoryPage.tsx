@@ -6,11 +6,12 @@ import { ComposerDialog, ComposerEntry } from './ComposerDialog';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { Pagination } from './CommunityPagination';
 import { MarketplacePage } from './MarketplacePage';
+import { DiscoveryNavigation } from './DiscoveryNavigation';
 import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { useSession } from '../auth';
-import { navigateTo } from '../../app/router/location';
+import { areaHref, navigateTo } from '../../app/router/location';
 import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
 import {
   communityRequest,
@@ -31,7 +32,8 @@ export function CommunityPage({ pathname }: { pathname: string }) {
   const teamId = pathname.match(/^\/teams\/([1-9]\d*)$/)?.[1];
   const memberId = pathname.match(/^\/members\/([0-9a-f-]{36})$/)?.[1];
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <DiscoveryNavigation pathname={pathname} search={window.location.search} />
       {pathname === '/requests' || pathname.startsWith('/requests/') ? (
         <MarketplacePage pathname={pathname} />
       ) : teamId ? (
@@ -113,6 +115,7 @@ function TeamDirectory() {
     }
   }
   const list = view === 'mine' ? mine.data?.teams : resource.data?.items;
+  const isMine = view === 'mine';
   if (view === 'recruiting' || view === 'applications')
     return (
       <>
@@ -124,28 +127,31 @@ function TeamDirectory() {
     );
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Tìm đội phát triển phù hợp</h1>
-          <p className="mt-2 text-muted">
-            Khám phá chuyên môn, thành viên và đánh giá từ khách hàng đã hợp
-            tác.
-          </p>
-        </div>
-        {resource.user && (
-          <ComposerEntry
-            user={resource.user}
-            scope="team:new"
-            title="Tạo hồ sơ đội"
-            submitLabel="Tạo hồ sơ đội"
-          >
-            <TeamForm
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-tint via-panel to-surface px-5 py-6 shadow-panel sm:px-8 sm:py-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full bg-accent/5 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">{isMine ? 'Không gian của bạn' : 'Cộng đồng TaskNest'}</p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{isMine ? 'Đội phát triển của tôi' : 'Tìm đội phát triển phù hợp'}</h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-muted sm:text-base">
+              {isMine ? 'Quản lý hồ sơ đội, theo dõi khả năng nhận việc và cập nhật thông tin để khách hàng dễ tìm thấy bạn.' : 'Khám phá năng lực, thành viên và đánh giá từ khách hàng đã hợp tác để chọn đúng đối tác cho dự án.'}
+            </p>
+          </div>
+          {resource.user && (
+            <ComposerEntry
               user={resource.user}
-              onSaved={(id) => navigateTo('/teams/' + id)}
-            />
-          </ComposerEntry>
-        )}
-      </div>
+              scope="team:new"
+              title="Tạo hồ sơ đội"
+              submitLabel="Tạo hồ sơ đội"
+            >
+              <TeamForm
+                user={resource.user}
+                onSaved={(id) => navigateTo('/teams/' + id)}
+              />
+            </ComposerEntry>
+          )}
+        </div>
+      </section>
       {resource.user && (
         <div className="flex gap-2" role="group" aria-label="Lọc đội">
           <Button
@@ -203,23 +209,33 @@ function TeamDirectory() {
       {message && <p role="status">{message}</p>}
       {view === 'all' && (
         <form
-          className="flex gap-3"
+          className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3 shadow-panel sm:flex-row sm:items-end sm:p-4"
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(search);
             setPage(0);
           }}
         >
-          <input
-            aria-label="Tên đội hoặc kỹ năng"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            maxLength={100}
-            className={inputClass}
-            placeholder="Tìm theo tên đội hoặc kỹ năng…"
-          />
-          <Button type="submit">Tìm kiếm</Button>
+          <div className="min-w-0 flex-1">
+            <label htmlFor="team-directory-search" className="mb-2 block text-xs font-semibold text-ink">Tìm đội theo tên hoặc kỹ năng</label>
+            <input
+              id="team-directory-search"
+              aria-label="Tên đội hoặc kỹ năng"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              maxLength={100}
+              className={inputClass + ' min-h-11'}
+              placeholder="Ví dụ: thiết kế sản phẩm, React, ứng dụng di động…"
+            />
+          </div>
+          <Button type="submit" icon="search" className="w-full sm:w-auto">Tìm đội</Button>
         </form>
+      )}
+      {view === 'all' && resource.data && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
+          <p className="font-semibold">Đội phát triển <span className="ml-1 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-accent">{resource.data.total}</span></p>
+          <p className="text-xs text-muted">Hồ sơ công khai · Có thể liên hệ trực tiếp</p>
+        </div>
       )}
       <Status
         error={view === 'mine' ? mine.error : resource.error}
@@ -228,38 +244,43 @@ function TeamDirectory() {
         }
         retry={view === 'mine' ? mine.reload : resource.reload}
       >
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list?.map((team) => (
             <a
               key={team.id}
               href={'/teams/' + team.id}
-              className={panelClass + ' transition hover:border-accent'}
+              className={panelClass + ' group flex min-h-[270px] flex-col gap-4 rounded-2xl p-5 transition duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-lg'}
             >
-              <h2 className="text-xl font-semibold">{team.name}</h2>
-              <p className="mt-2 line-clamp-3 text-sm text-muted">
-                {team.description}
-              </p>
-              <p className="mt-4 text-sm text-accent">
-                {team.skills || 'Chưa cập nhật chuyên môn'}
-              </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="break-words text-lg font-bold tracking-tight group-hover:text-accent">{team.name}</h2>
+                  <p className="mt-2 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-muted">{team.description || 'Đội chưa thêm phần giới thiệu.'}</p>
+                </div>
+                <span className={'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (team.accepting_work ? 'bg-success-soft text-success' : 'bg-panel text-muted')}>
+                  {team.accepting_work ? 'Đang nhận việc' : 'Đang bận'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(team.skills || 'Chưa cập nhật chuyên môn').split(',').map((skill) => (
+                  <span key={skill.trim()} className="rounded-full border border-line bg-panel px-2.5 py-1 text-xs text-muted">{skill.trim()}</span>
+                ))}
+              </div>
               {view === 'all' && (
-                <p className="mt-3 text-sm">
-                  {team.rating == null
-                    ? 'Chưa có đánh giá'
-                    : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count} đánh giá`}{' '}
-                  · {team.likes} lượt thích
-                </p>
+                <div className="mt-auto flex items-center gap-3 border-t border-line pt-3 text-xs">
+                  <span className="font-semibold text-ink">{team.rating == null ? 'Chưa có đánh giá' : `★ ${Number(team.rating).toFixed(1)} (${team.review_count})`}</span>
+                  <span className="text-muted">♥ {team.likes} lượt thích</span>
+                  <span className="ml-auto inline-flex items-center gap-1 font-semibold text-accent">Xem hồ sơ <span aria-hidden="true">→</span></span>
+                </div>
               )}
-              <p className="mt-3 text-xs text-muted">
-                {team.accepting_work
-                  ? 'Đang nhận dự án'
-                  : 'Tạm ngừng nhận dự án'}
-              </p>
             </a>
           ))}
         </div>
         {list?.length === 0 && (
-          <p className={panelClass}>Chưa có đội phù hợp.</p>
+          <div className={panelClass + ' rounded-2xl px-6 py-12 text-center'}>
+            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-tint text-accent">⌕</span>
+            <h2 className="font-semibold">Chưa tìm thấy đội phù hợp</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">Thử rút gọn từ khóa hoặc tìm theo kỹ năng khác để xem thêm hồ sơ đội.</p>
+          </div>
         )}
         {view === 'all' && (
           <Pagination
@@ -476,6 +497,16 @@ export function ReviewCard({ review }: { review: Review }) {
     </article>
   );
 }
+
+function TeamFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-panel px-3 py-2.5">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold">{value}</p>
+    </div>
+  );
+}
+
 function TeamDetails({ id }: { id: string }) {
   const [page, setPage] = useState(0);
   const resource = useCommunityResource<TeamProfile>(
@@ -490,15 +521,15 @@ function TeamDetails({ id }: { id: string }) {
           <a href="/teams" className="text-sm text-accent">
             ← Khám phá đội dev
           </a>
-          <section className={panelClass + ' space-y-4'}>
-            <div className="flex flex-wrap justify-between gap-4">
-              <div>
-                <h1 className="text-3xl font-bold">{team.name}</h1>
-                <p className="mt-2 text-sm text-muted">
-                  {team.accepting_work
-                    ? 'Đang nhận dự án'
-                    : 'Tạm ngừng nhận dự án'}
-                </p>
+          <section className={panelClass + ' relative overflow-hidden !p-0'}>
+            <div className="h-2 bg-gradient-to-r from-accent via-accent/45 to-transparent" />
+            <div className="space-y-5 p-5 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="max-w-3xl">
+                <span className={'inline-flex rounded-full px-3 py-1 text-xs font-semibold ' + (team.accepting_work ? 'bg-success-soft text-success' : 'bg-panel text-muted')}>
+                  {team.accepting_work ? 'Đang nhận dự án' : 'Tạm ngừng nhận dự án'}
+                </span>
+                <h1 className="mt-3 break-words text-3xl font-bold tracking-tight sm:text-4xl">{team.name}</h1>
               </div>
               <LikeButton
                 type="TEAM"
@@ -508,25 +539,25 @@ function TeamDetails({ id }: { id: string }) {
                 onChanged={resource.reload}
               />
             </div>
-            <p className="whitespace-pre-wrap break-words">
-              {team.description}
+            <p className="max-w-4xl whitespace-pre-wrap break-words text-sm leading-7 text-muted">
+              {team.description || 'Đội chưa thêm phần giới thiệu.'}
             </p>
-            <p className="text-sm text-accent">{team.skills}</p>
-            <div className="flex flex-wrap gap-5 border-t border-line pt-4 text-sm">
-              <span>{team.member_count} thành viên</span>
-              <span>{team.completed_projects} dự án đã nghiệm thu</span>
-              <span>
-                {team.rating == null
-                  ? 'Chưa có đánh giá'
-                  : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count} đánh giá`}
-              </span>
+            <div className="flex flex-wrap gap-2">
+              {(team.skills || 'Chưa cập nhật chuyên môn').split(',').map((skill) => (
+                <span key={skill.trim()} className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted">{skill.trim()}</span>
+              ))}
+            </div>
+            <div className="grid gap-2 border-t border-line pt-4 sm:grid-cols-3">
+              <TeamFact label="Thành viên" value={String(team.member_count)} />
+              <TeamFact label="Dự án đã nghiệm thu" value={String(team.completed_projects)} />
+              <TeamFact label="Đánh giá khách hàng" value={team.rating == null ? 'Chưa có đánh giá' : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count}`} />
             </div>
             {resource.user && (
               <div className="flex flex-wrap gap-3">
                 {resource.user !== team.owner_user_id && (
                   <a
                     className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-                    href={'/messages?user=' + team.owner_user_id}
+                    href={areaHref('/messages?user=' + team.owner_user_id)}
                   >
                     Nhắn cho trưởng đội
                   </a>
@@ -536,7 +567,7 @@ function TeamDetails({ id }: { id: string }) {
                 ) && (
                   <a
                     className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-                    href={'/messages?team=' + id}
+                    href={areaHref('/messages?team=' + id)}
                   >
                     Trò chuyện nội bộ đội
                   </a>
@@ -560,6 +591,7 @@ function TeamDetails({ id }: { id: string }) {
                 Chỉnh sửa hồ sơ
               </DraftButton>
             )}
+            </div>
           </section>
           {editing && resource.user && (
             <ComposerDialog
@@ -584,29 +616,38 @@ function TeamDetails({ id }: { id: string }) {
             <h2 className="mb-3 text-xl font-semibold">Thành viên</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {team.members.map((member) => (
-                <a
+                <div
                   key={member.user_id}
-                  href={'/members/' + member.user_id}
                   className={panelClass + ' hover:border-accent'}
                 >
-                  <div className="flex items-center gap-3">
-                    <UserAvatar
-                      userId={member.user_id}
-                      name={member.display_name}
-                      publicProfile
-                    />
-                    <h3 className="font-semibold">{member.display_name}</h3>
-                  </div>
-                  {member.specialty && (
-                    <p className="mt-1 break-words text-sm text-accent">
-                      {member.specialty}
+                  <a href={'/members/' + member.user_id} className="block">
+                    <div className="flex items-center gap-3">
+                      <UserAvatar
+                        userId={member.user_id}
+                        name={member.display_name}
+                        publicProfile
+                      />
+                      <h3 className="font-semibold">{member.display_name}</h3>
+                    </div>
+                    {member.specialty && (
+                      <p className="mt-1 break-words text-sm text-accent">
+                        {member.specialty}
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-muted">
+                      {member.likes} lượt thích · {member.recognitions} ghi nhận
+                      từ khách hàng
                     </p>
+                  </a>
+                  {resource.user && resource.user !== member.user_id && (
+                    <a
+                      href={areaHref('/messages?user=' + member.user_id)}
+                      className="mt-3 inline-flex rounded-xl border border-line px-3 py-2 text-xs font-semibold text-accent hover:bg-tint"
+                    >
+                      Nhắn tin
+                    </a>
                   )}
-                  <p className="mt-2 text-xs text-muted">
-                    {member.likes} lượt thích · {member.recognitions} ghi nhận
-                    từ khách hàng
-                  </p>
-                </a>
+                </div>
               ))}
             </div>
           </section>
@@ -695,7 +736,7 @@ function MemberDetails({ id }: { id: string }) {
           {resource.user && resource.user !== id && (
             <a
               className="inline-block rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
-              href={'/messages?user=' + id}
+              href={areaHref('/messages?user=' + id)}
             >
               Nhắn tin trực tiếp
             </a>

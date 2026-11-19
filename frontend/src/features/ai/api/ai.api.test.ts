@@ -17,6 +17,26 @@ it('does not retry provider quota errors', async () => {
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
+it.each([null, {}, { data: { text: 42 } }, { data: { text: '   ' } }])(
+  'rejects malformed chat replies before rendering (%j)',
+  async body => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body)));
+    await expect(askAi('user', 'Công việc hôm nay?')).rejects.toThrow('Trợ lý chưa trả về nội dung hợp lệ');
+  },
+);
+
+it('renders a chat reply returned without task sources', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: { text: 'Gợi ý' } })));
+  await expect(askAi('user', 'Công việc hôm nay?')).resolves.toMatchObject({ text: 'Gợi ý', sources: [] });
+});
+
+it('keeps only well-formed task links in chat replies', async () => {
+  const task = { label: 'TSK-2', href: '/tasks/2' };
+  const sources = [null, task, { href: '/tasks/3' }, { label: 'URL', href: 'https://example.test' }];
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: { text: 'Gợi ý', sources } })));
+  await expect(askAi('user', 'Công việc hôm nay?')).resolves.toMatchObject({ sources: [task] });
+});
+
 it('dashboard uses authenticated POST without client supplied business data', async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json({ data: { text: 'Plan', counts: {}, sources: [], generatedAt: '2026-11-05T00:00:00Z' } }));
   vi.stubGlobal('fetch', fetch);

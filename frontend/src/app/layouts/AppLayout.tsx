@@ -1,3 +1,4 @@
+import { ChatLauncher } from '../../features/messaging/ChatLauncher';
 import { useCallback, useState, type ReactNode } from 'react';
 import { AiAssistant } from '../../features/ai';
 import { Navbar } from './components/Navbar';
@@ -51,6 +52,7 @@ export function AppLayout({
           <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </main>
       </div>
+      <ChatLauncher guest={guest} />
       {!guest && assistant && <AiAssistant />}
     </div>
   );

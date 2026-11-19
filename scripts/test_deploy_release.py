@@ -30,7 +30,10 @@ with open(os.environ['TRACE'],'a') as f:f.write(' '.join(a)+'\\n')
 mode=os.environ['TEST_MODE']
 if a[0]=='login': sys.stdin.read();sys.exit(0)
 if 'config' in a and '--format' in a:
- print(json.dumps({'services':{'mysql':{'ports':[{'target':3306,'published':'13307','host_ip':'0.0.0.0'}],'labels':{'tasknest.mysql.allowed-ip':'' if mode=='missing-db-ip' else '116.96.44.176'}} if mode in ('public-db','missing-db-ip') else {},'notification-service':{'environment':{'PUBLIC_APP_ORIGIN':'http://bad.test' if mode=='insecure' else 'https://tasknest.tech'}},'identity-service':{'environment':{'IDENTITY_COOKIE_SECURE':'true','IDENTITY_ALLOWED_ORIGINS':'https://tasknest.tech'}}}}))
+ services={'mysql':{'ports':[{'target':3306,'published':'13307','host_ip':'0.0.0.0'}],'labels':{'tasknest.mysql.allowed-ip':'' if mode=='missing-db-ip' else '116.96.44.176'}} if mode in ('public-db','missing-db-ip') else {},'notification-service':{'environment':{'PUBLIC_APP_ORIGIN':'http://bad.test' if mode=='insecure' else 'https://tasknest.tech'}},'identity-service':{'environment':{'IDENTITY_COOKIE_SECURE':'true','IDENTITY_ALLOWED_ORIGINS':'https://tasknest.tech'}}}
+ if '--profile' in a:
+  services['ai-service']={'environment':{'AI_ENABLED':'true' if mode.startswith('ai-') else 'false','DB_PASSWORD':'private-ai-password' if mode=='ai-configured' else ''}}
+ print(json.dumps({'services': services}))
 elif 'pull' in a and mode=='pull-failed':sys.exit(1)
 elif 'ps' in a:print('existing-mysql')
 elif 'exec' in a:
@@ -59,6 +62,21 @@ elif 'port' in a:print('127.0.0.1:3000')
         self.assertEqual(len(backups), 1)
         self.assertIn('--no-build --wait', trace)
         self.assertNotIn('temporary-registry-token', trace + output)
+
+    def test_provisioned_ai_is_pulled_and_started_with_release(self):
+        code, marker, trace, _, output = self.run_release('ai-configured')
+        self.assertEqual(code, 0, output)
+        self.assertEqual(marker, SHA)
+        self.assertIn('--profile ai pull', trace)
+        self.assertIn('--profile ai up', trace)
+        self.assertNotIn('private-ai-password', trace + output)
+
+    def test_ai_database_must_be_configured_to_automatically_enable_profile(self):
+        code, marker, trace, _, output = self.run_release('ai-missing-db-password')
+        self.assertEqual(code, 0, output)
+        self.assertEqual(marker, SHA)
+        self.assertNotIn('--profile ai pull', trace)
+        self.assertNotIn('--profile ai up', trace)
 
     def test_public_database_restricts_source_before_start(self):
         code, _, trace, _, output = self.run_release('public-db')
