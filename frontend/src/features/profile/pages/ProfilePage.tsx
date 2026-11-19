@@ -53,7 +53,7 @@ export function ProfilePage() {
         ]}
       />
       {tab === 'professional' ? (
-        <div className="mt-5 max-w-4xl">
+        <div className="mt-5 min-w-0 w-full">
           <ProfessionalProfileSection
             user={session.user}
             onAccount={() => setTab('account')}
