@@ -70,4 +70,16 @@ class VerificationEventConsumerTest {
         verify(jdbc, times(1)).update(startsWith("INSERT IGNORE INTO processed_events"), any(Object[].class));
         verifyNoMoreInteractions(jdbc);
     }
+    @Test void teamInvitationCreatesAccountNotificationWithoutProjectOrEmail() {
+        transaction();when(jdbc.queryForObject(anyString(),eq(Long.class),any(),any())).thenReturn(12L);
+        byte[] event=("""
+            {"eventType":"work.notification.created","eventId":"00000000-0000-4000-8000-000000000010",
+             "payload":{"userId":"00000000-0000-4000-8000-000000000002","projectId":null,"taskId":null,"teamId":4,
+             "actorId":null,"type":"team.invitation.created","title":"Lời mời vào đội","body":"Mở Đội của tôi.",
+             "email":false,"allowNonMember":true,"reasons":[],"expiresAt":"%s"}}
+            """).formatted(Instant.now().plusSeconds(3600)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        new VerificationEventConsumer(jdbc,tx).ingest(event);
+        verify(jdbc,times(2)).update(anyString(),any(Object[].class));
+        verify(jdbc).update(startsWith("INSERT INTO notifications"),eq("00000000-0000-4000-8000-000000000002"),anyString(),eq("team.invitation.created"),isNull(),isNull(),isNull(),eq("TEAM"),eq("4"),anyString(),anyString(),anyString(),eq("ACCOUNT_ONLY"));
+    }
 }
