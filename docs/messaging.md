@@ -8,6 +8,10 @@ Trong cả hai giao diện, bấm biểu tượng đính kèm để chọn một
 
 Mỗi tin hiển thị giờ theo múi giờ Việt Nam. Các tin trong cùng một khoảng 15 phút được gom thành một cụm; khi sang ngày mới hoặc cách nhau từ 15 phút, giao diện đặt mốc như **Hôm nay, 09:30** hoặc **Hôm qua, 18:10**. Danh sách phòng hiển thị giờ ngắn gọn. Trên máy tính, đưa chuột lên biểu tượng đồng hồ của tin; trên điện thoại, bấm biểu tượng đó để xem ngày và giờ gửi đầy đủ.
 
+Tin do bạn gửi hiển thị **Đã gửi** cho tới khi người nhận xem qua tin đó, sau đó đổi thành **Đã xem**. Trong phòng nhiều người, giao diện hiển thị số người đã xem. Trạng thái được lấy từ mốc đọc của từng thành viên trong phòng và tự cập nhật khi lịch sử tin nhắn làm mới.
+
+Ô soạn tin dùng chung cho cửa sổ chat nhanh và trang Tin nhắn, hỗ trợ xem trước ảnh, bỏ ảnh, đếm ký tự ở giao diện đầy đủ và gửi nhanh bằng Enter; dùng Shift + Enter để xuống dòng.
+
 - **Trò chuyện riêng:** chỉ hai tài khoản được xem. Một cặp tài khoản có duy nhất một cuộc trò chuyện. Mỗi bên có thể chặn/bỏ chặn tin nhắn riêng; không bên nào bỏ chặn thay người còn lại.
 - **Nội bộ đội:** chỉ thành viên hiện tại của đội được xem và gửi tin.
 - **Trao đổi dự án:** thành viên hiện tại của dự án và khách hàng đã xác nhận hợp tác (ACTIVE hoặc COMPLETED) được xem. Dự án lưu trữ chỉ xem lại lịch sử.

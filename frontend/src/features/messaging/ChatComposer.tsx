@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { Icon } from '../../shared/ui/Icon';
-import { errorMessage, inputClass } from '../community/community.api';
+import { errorMessage } from '../community/community.api';
 import {
   getChatComposerState,
   updateChatComposerState,
@@ -32,6 +32,7 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const active = useRef(false);
   const { draft, sending = false, error } = useChatComposerState(userId, conversationId);
   const body = draft?.body ?? '';
@@ -108,79 +109,75 @@ export function ChatComposer({
   const locked = disabled || sending;
   return (
     <form
+      ref={form}
       onSubmit={(event) => void send(event)}
-      className={'shrink-0 space-y-2 border-t border-line ' + (compact ? 'p-3' : 'p-4')}
+      className={'shrink-0 border-t border-line bg-surface ' + (compact ? 'p-2.5' : 'p-4')}
       aria-busy={sending || undefined}
     >
+      <div className="mb-2 flex items-center justify-between gap-2 px-1">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+          {sending ? 'Đang gửi tin nhắn' : 'Trao đổi trong TaskNest'}
+        </p>
+        {!compact && <span className="text-[11px] text-muted">Tin nhắn riêng tư</span>}
+      </div>
       {image && (
-        <div className="flex items-center gap-2 rounded-xl border border-line bg-panel p-2">
-          {preview && preview.image === image && (
-            <img src={preview.url} alt="Xem trước ảnh đính kèm" className="size-12 shrink-0 rounded-lg object-cover" />
-          )}
-          <span className="min-w-0 flex-1 truncate text-xs text-muted" title={image.name}>
-            {image.name}
-          </span>
-          <Button
-            kind="ghost"
-            size="sm"
-            icon="close"
-            disabled={locked}
-            aria-label="Bỏ ảnh trước khi gửi"
-            title="Bỏ ảnh"
-            onClick={() => edit(body)}
-          />
+        <div className="mb-2 flex items-center gap-2 rounded-xl border border-accent/20 bg-tint/60 p-2">
+          {preview && preview.image === image ? (
+            <img src={preview.url} alt="Xem trước ảnh đính kèm" className="size-14 shrink-0 rounded-lg border border-line object-cover" />
+          ) : <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-lg bg-panel text-muted"><Icon name="paperclip" size={18} /></span>}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-ink" title={image.name}>{image.name}</p>
+            <p className="mt-0.5 text-[11px] text-muted">Sẵn sàng gửi ảnh đính kèm</p>
+          </div>
+          <Button kind="ghost" size="sm" icon="close" disabled={locked} aria-label="Bỏ ảnh trước khi gửi" title="Bỏ ảnh" onClick={() => edit(body)} />
         </div>
       )}
-      <label className="sr-only" htmlFor={inputId}>
-        Tin nhắn
-      </label>
-      <textarea
-        id={inputId}
-        className={inputClass + (compact ? ' max-h-24 resize-none' : ' max-h-36 resize-y')}
-        rows={compact ? 1 : 2}
-        maxLength={4000}
-        disabled={locked}
-        value={body}
-        onChange={(event) => edit(event.target.value, image)}
-        placeholder="Nhập tin nhắn…"
-      />
-      {error && <p role="alert" className="break-words text-xs text-danger">{error}</p>}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <input
-            ref={input}
-            type="file"
-            hidden
-            disabled={locked}
-            aria-label="Tệp ảnh tin nhắn"
-            accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (file) chooseImage(file);
-            }}
-          />
-          <Button
-            kind="ghost"
-            icon="paperclip"
-            size="sm"
-            title="Đính kèm ảnh PNG/JPG tối đa 5 MB"
-            aria-label="Đính kèm ảnh"
-            disabled={locked}
-            onClick={() => input.current?.click()}
-          />
-          {!compact && <span className="text-[11px] text-muted">PNG hoặc JPG · Tối đa 5 MB</span>}
+      <div className="rounded-2xl border border-line bg-field p-1.5 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+        <label className="sr-only" htmlFor={inputId}>Tin nhắn</label>
+        <textarea
+          id={inputId}
+          className={'block w-full border-0 bg-transparent px-2.5 py-1.5 text-sm leading-6 text-ink placeholder:text-muted/70 focus:outline-none ' + (compact ? 'max-h-24 resize-none' : 'max-h-36 resize-y')}
+          rows={compact ? 1 : 2}
+          maxLength={4000}
+          disabled={locked}
+          value={body}
+          onChange={(event) => edit(event.target.value, image)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              form.current?.requestSubmit();
+            }
+          }}
+          placeholder="Viết tin nhắn…"
+        />
+        <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <input
+              ref={input}
+              type="file"
+              hidden
+              disabled={locked}
+              aria-label="Tệp ảnh tin nhắn"
+              accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) chooseImage(file);
+              }}
+            />
+            <Button kind="ghost" icon="paperclip" size="sm" title="Đính kèm ảnh PNG/JPG tối đa 5 MB" aria-label="Đính kèm ảnh" disabled={locked} onClick={() => input.current?.click()} className="size-8 !min-h-8 !p-0" />
+            {!compact && <span className="hidden text-[11px] text-muted sm:inline">PNG/JPG · tối đa 5 MB</span>}
+          </div>
+          <div className="flex items-center gap-2">
+            {!compact && body.length > 0 && <span className="text-[10px] tabular-nums text-muted">{body.length}/4000</span>}
+            <Button type="submit" size="sm" loading={sending} disabled={disabled || (!body.trim() && !image)} aria-label={sending ? 'Đang gửi tin nhắn' : 'Gửi tin nhắn'} className={compact ? 'size-8 !min-h-8 !p-0' : ''}>
+              {compact && !sending ? <Icon name="arrow" size={16} /> : sending ? 'Đang gửi…' : 'Gửi tin nhắn'}
+            </Button>
+          </div>
         </div>
-        <Button
-          type="submit"
-          size="sm"
-          loading={sending}
-          disabled={disabled || (!body.trim() && !image)}
-          aria-label={sending ? 'Đang gửi tin nhắn' : 'Gửi tin nhắn'}
-        >
-          {compact && !sending ? <Icon name="arrow" size={16} /> : sending ? 'Đang gửi…' : 'Gửi tin nhắn'}
-        </Button>
       </div>
+      {error && <p role="alert" className="mt-2 break-words rounded-lg bg-danger/10 px-2.5 py-1.5 text-xs text-danger">{error}</p>}
+      {!compact && !error && <p className="mt-1.5 px-1 text-[10px] text-muted">Enter để gửi · Shift + Enter để xuống dòng</p>}
     </form>
   );
 }
