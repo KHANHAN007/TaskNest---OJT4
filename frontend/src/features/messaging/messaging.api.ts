@@ -50,6 +50,10 @@ export const kindLabel = {
 };
 export const chatImageMaxBytes = 5 * 1024 * 1024;
 
+export function chatSearchPath(id: number, query: string) {
+  return '/' + id + '/messages/search?q=' + encodeURIComponent(query.trim());
+}
+
 export function chatMessagePreview(message: ChatMessage) {
   if (message.has_image) return message.body ? '📷 ' + message.body : 'Đã gửi ảnh';
   return message.body;

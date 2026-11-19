@@ -18,11 +18,13 @@ export function ChatTimeline({
   messages,
   userId,
   unreadAfterId,
+  highlightMessageId,
   renderMessage,
 }: {
   messages: ChatMessage[];
   userId: string;
   unreadAfterId?: number;
+  highlightMessageId?: number;
   renderMessage: (message: ChatMessage, own: boolean) => ReactNode;
 }) {
   const [expandedId, setExpandedId] = useState<number>();
@@ -38,7 +40,11 @@ export function ChatTimeline({
     const expanded = expandedId === message.id;
 
     return (
-      <div key={message.id}>
+      <div
+        key={message.id}
+        id={'chat-message-' + message.id}
+        className={highlightMessageId === message.id ? 'rounded-xl ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''}
+      >
         {message.id === unread.firstMessageId && (
           <div className="mb-3 flex items-center gap-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-accent">
             <span aria-hidden="true" className="h-px flex-1 bg-accent/25" />
