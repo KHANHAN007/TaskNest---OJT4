@@ -70,13 +70,20 @@ public class VerificationEventConsumer {
         String type=data.path("type").asText(),title=data.path("title").asText(),body=data.path("body").asText();
         long team=data.path("teamId").asLong();
         boolean teamEvent=java.util.Set.of("team.invitation.created","team.invitation.accepted","team.invitation.rejected").contains(type);
+        boolean chatEvent = "discovery.chat.message".equals(type);
+        String conversationId = data.path("resourceId").asText();
+        if (chatEvent && (!"CONVERSATION".equals(data.path("resourceType").asText())
+            || !conversationId.matches("[1-9][0-9]{0,18}") || !data.path("projectId").isNull()
+            || task != null || !data.path("allowNonMember").asBoolean() || data.path("email").asBoolean())) {
+            throw new IllegalArgumentException("Invalid chat notification");
+        }
         if(teamEvent && (team<=0 || !data.path("projectId").isNull() || task!=null || !data.path("allowNonMember").asBoolean() || data.path("email").asBoolean()))throw new IllegalArgumentException("Invalid team notification");
-        if((!teamEvent && project<=0)||title.isBlank()||title.length()>255||body.length()>4000||!type.matches("[a-zA-Z0-9._-]{1,120}"))throw new IllegalArgumentException("Invalid notification event");
+        if((!teamEvent && !chatEvent && project<=0)||title.isBlank()||title.length()>255||body.length()>4000||!type.matches("[a-zA-Z0-9._-]{1,120}"))throw new IllegalArgumentException("Invalid notification event");
         java.time.Instant expiry=java.time.Instant.parse(data.path("expiresAt").asText());
         tx.executeWithoutResult(status->{
             if(jdbc.update("INSERT IGNORE INTO processed_events(consumer_name,event_id,event_type) VALUES('work-notification',?,?)",id,type)==0||!expiry.isAfter(java.time.Instant.now()))return;
             String reasons=json.writeValueAsString(data.path("reasons"));
-            jdbc.update("INSERT INTO notifications(recipient_user_id,event_id,event_type,actor_user_id,project_id,task_id,resource_type,resource_id,title,body,recipient_reasons,access_scope) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",user,id,type,data.path("actorId").isNull()?null:data.path("actorId").asText(),teamEvent?null:project,task,teamEvent?"TEAM":"WORK_EVENT",teamEvent?String.valueOf(team):task==null?String.valueOf(project):String.valueOf(task),title,body,reasons,data.path("allowNonMember").asBoolean()?"ACCOUNT_ONLY":"PROJECT_MEMBER");
+            jdbc.update("INSERT INTO notifications(recipient_user_id,event_id,event_type,actor_user_id,project_id,task_id,resource_type,resource_id,title,body,recipient_reasons,access_scope) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",user,id,type,data.path("actorId").isNull()?null:data.path("actorId").asText(),(teamEvent||chatEvent)?null:project,task,chatEvent?"CONVERSATION":teamEvent?"TEAM":"WORK_EVENT",chatEvent?conversationId:teamEvent?String.valueOf(team):task==null?String.valueOf(project):String.valueOf(task),title,body,reasons,data.path("allowNonMember").asBoolean()?"ACCOUNT_ONLY":"PROJECT_MEMBER");
             Long notification=jdbc.queryForObject("SELECT id FROM notifications WHERE recipient_user_id=? AND event_id=?",Long.class,user,id);
             if(data.path("email").asBoolean())jdbc.update("INSERT INTO email_jobs(event_id,recipient_user_id,recipient_email,event_type,purpose,notification_id,template_key,template_data,expires_at,recipient_reasons) VALUES(?,?,'',?,?,?,?,?,?,?)",id,user,type,type.startsWith("task.comment.")?"TASK_EVENT":"PROJECT_EVENT",notification,"work-event",json.writeValueAsString(data),java.sql.Timestamp.from(expiry),reasons);
         });

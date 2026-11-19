@@ -9,6 +9,7 @@ import type { useInbox } from '../hooks/useInbox';
 
 function category(item: NotificationItem) {
   const type = item.eventType ?? '';
+  if (type === 'discovery.chat.message') return 'comment';
   if (/comment/.test(type)) return 'comment';
   if (/invitation|join|member/.test(type)) return 'invite';
   if (/warning|deadline|estimate|overdue|alert|due_soon/.test(type)) return 'warning';
@@ -17,6 +18,8 @@ function category(item: NotificationItem) {
 const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check' };
 
 function destination(item: NotificationItem) {
+  if (item.eventType === 'discovery.chat.message' && /^[1-9][0-9]*$/.test(item.conversationId ?? ''))
+    return `/messages?conversation=${item.conversationId}`;
   if (item.eventType?.startsWith('team.invitation.')) return '/teams?view=mine';
   if (item.eventType === 'work.project-invitation.created') return '/invitations?tab=invitations';
   if (['work.member_removed', 'work.join_request_rejected'].includes(item.eventType ?? '')) return '/invitations?tab=requests';

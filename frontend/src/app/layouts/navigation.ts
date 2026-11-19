@@ -13,6 +13,7 @@ export const workNavigation: NavigationItem[] = [
   { href: '/my-tasks', label: 'Công việc của tôi', icon: 'check', badge: true },
   { href: '/tasks-needing-review', label: 'Nhiệm vụ cần duyệt', icon: 'list' },
   { href: '/my-projects', label: 'Dự án của tôi', icon: 'folder' },
+  { href: '/messages', label: 'Tin nhắn', icon: 'message' },
   { href: '/my-time', label: 'Giờ làm của tôi', icon: 'clock' },
   {
     href: '/invitations',
@@ -27,6 +28,7 @@ export const discoveryNavigation: NavigationItem[] = [
   { href: '/teams?view=recruiting', label: 'Cơ hội tham gia', icon: 'plus' },
 ];
 export const connectionNavigation: NavigationItem[] = [
+  { href: '/messages', label: 'Tin nhắn', icon: 'message' },
   { href: '/requests?view=mine', label: 'Yêu cầu đã đăng', icon: 'folder' },
   { href: '/teams?view=mine', label: 'Đội của tôi', icon: 'users' },
   { href: '/teams?view=applications', label: 'Đơn ứng tuyển', icon: 'inbox' },
