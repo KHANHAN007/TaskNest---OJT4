@@ -1,4 +1,10 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react';
 import { Icon } from './Icon';
 
 export interface ModalProps {
@@ -8,6 +14,8 @@ export interface ModalProps {
   description?: string;
   children: ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl';
+  scrollBody?: boolean;
+  footer?: ReactNode;
 }
 const widths = {
   sm: 'max-w-sm',
@@ -23,11 +31,13 @@ export function Modal({
   description,
   children,
   maxWidth = 'md',
+  scrollBody = false,
+  footer,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
   const id = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
 
@@ -73,11 +83,16 @@ export function Modal({
             onClose();
         }
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:p-7`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} rounded-2xl border border-line bg-surface text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm ${scrollBody ? 'overflow-hidden open:flex open:flex-col' : 'overflow-y-auto p-5 sm:p-7'}`}
     >
       {open && (
         <>
-          <div className="flex items-start justify-between gap-4 border-b border-line pb-5">
+          <div
+            className={
+              'flex shrink-0 items-start justify-between gap-4 border-b border-line ' +
+              (scrollBody ? 'p-5 sm:px-6' : 'pb-5')
+            }
+          >
             <div>
               <h2
                 id={`${id}-title`}
@@ -100,7 +115,19 @@ export function Modal({
               <Icon name="close" size={16} />
             </button>
           </div>
-          <div className="figma-form mt-6">{children}</div>
+          <div
+            className={
+              'figma-form ' +
+              (scrollBody ? 'min-h-0 overflow-y-auto p-5 sm:px-6' : 'mt-6')
+            }
+          >
+            {children}
+          </div>
+          {footer && (
+            <div className="shrink-0 border-t border-line bg-surface p-4 sm:px-6">
+              {footer}
+            </div>
+          )}
         </>
       )}
     </dialog>

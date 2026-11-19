@@ -1,5 +1,20 @@
+import { DraftButton } from './DraftButton';
+import { requestDraftStorageKey } from './draftStorage';
+import { useComposerField, useComposerStatus } from './composer.state';
+import { ComposerEntry } from './ComposerDialog';
 import { ProposalDiscussion } from './ProposalDiscussion';
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ComponentProps,
+} from 'react';
+import { Modal } from '../../shared/ui/Modal';
+import { useSession } from '../auth';
+import { UserAvatar } from '../profile/components/UserAvatar';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import { navigateTo } from '../../app/router/location';
@@ -12,6 +27,11 @@ import {
   useCommunityResource,
   type MyTeams,
 } from './community.api';
+import {
+  readRequestDraft,
+  saveRequestDraft,
+  clearRequestDraft,
+} from './requestDraft';
 import { Pagination } from './CommunityPagination';
 import {
   budgetLabel,
@@ -28,7 +48,7 @@ export function MarketplacePage({ pathname }: { pathname: string }) {
   return id ? <RequestDetails id={id} /> : <RequestDirectory />;
 }
 function RequestDirectory() {
-  const [view, setView] = useState(
+  const [view] = useState(
     new URLSearchParams(window.location.search).get('view') === 'mine'
       ? 'mine'
       : 'all',
@@ -37,6 +57,7 @@ function RequestDirectory() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [draftNotice, setDraftNotice] = useState('');
   const resource = useCommunityResource<MarketplacePageResult<CustomerRequest>>(
     `community/${view === 'mine' ? 'my-requests' : 'requests'}?search=${encodeURIComponent(query)}&page=${page}`,
   );
@@ -50,9 +71,16 @@ function RequestDirectory() {
           </p>
         </div>
         {resource.user ? (
-          <Button onClick={() => setCreating((value) => !value)}>
-            {creating ? 'Đóng biểu mẫu' : 'Đăng yêu cầu dự án'}
-          </Button>
+          <DraftButton
+            storageKey={requestDraftStorageKey(resource.user)}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setDraftNotice('');
+              setCreating(true);
+            }}
+          >
+            Đăng yêu cầu dự án
+          </DraftButton>
         ) : (
           <a
             className="rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-on-accent"
@@ -63,17 +91,29 @@ function RequestDirectory() {
         )}
       </div>
       {creating && resource.user && (
-        <RequestForm
+        <RequestComposer
           user={resource.user}
+          onClose={() => setCreating(false)}
+          onDraftSaved={() => {
+            setCreating(false);
+            setDraftNotice(
+              'Đã lưu bản nháp trên thiết bị này. Bấm Đăng yêu cầu dự án để tiếp tục soạn.',
+            );
+          }}
           onSaved={(id) => navigateTo('/requests/' + id)}
         />
+      )}
+      {draftNotice && (
+        <p role="status" className="text-sm text-muted">
+          {draftNotice}
+        </p>
       )}
       {resource.user && (
         <div className="flex flex-wrap gap-2">
           <Button
             kind={view === 'all' ? 'primary' : 'secondary'}
             onClick={() => {
-              setView('all');
+              navigateTo('/requests');
               setPage(0);
             }}
           >
@@ -82,7 +122,7 @@ function RequestDirectory() {
           <Button
             kind={view === 'mine' ? 'primary' : 'secondary'}
             onClick={() => {
-              setView('mine');
+              navigateTo('/requests?view=mine');
               setPage(0);
             }}
           >
@@ -167,33 +207,232 @@ function RequestDirectory() {
     </div>
   );
 }
+type ComposerState = { busy: boolean; dirty: boolean; error: string };
+function RequestComposer({
+  user,
+  onClose,
+  onSaved,
+  onDraftSaved,
+}: {
+  user: string;
+  onDraftSaved: () => void;
+  onClose: () => void;
+  onSaved: (id: number) => void;
+}) {
+  const session = useSession();
+  const formId = useId();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<ComposerState>({
+    busy: false,
+    dirty: false,
+    error: '',
+  });
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [discardError, setDiscardError] = useState('');
+  const name =
+    session.status === 'authenticated' ? session.user.fullName : 'Bạn';
+  useEffect(() => {
+    if (!state.dirty && !state.busy) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [state.dirty, state.busy]);
+  useEffect(() => {
+    if (confirmClose) confirmRef.current?.querySelector('button')?.focus();
+  }, [confirmClose]);
+  function close() {
+    if (state.busy) return;
+    if (state.dirty) setConfirmClose(true);
+    else onClose();
+  }
+  return (
+    <Modal
+      open
+      onClose={close}
+      title="Đăng yêu cầu dự án"
+      maxWidth="xl"
+      scrollBody
+      footer={
+        !confirmClose && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted">
+              Các đội có thể xem và gửi đề xuất sau khi bạn đăng.
+            </p>
+            <Button type="submit" form={formId} loading={state.busy}>
+              Đăng yêu cầu
+            </Button>
+          </div>
+        )
+      }
+    >
+      {confirmClose && (
+        <div
+          className="space-y-4"
+          ref={confirmRef}
+          role="group"
+          aria-label="Lưu bản nháp hoặc hủy bỏ"
+        >
+          <h3 className="text-lg font-semibold">
+            Lưu bản nháp trước khi thoát?
+          </h3>
+          <p className="text-sm text-muted">
+            Bạn có thể lưu để tiếp tục sau trên thiết bị này hoặc hủy bỏ nội
+            dung đang soạn.
+          </p>
+          {(state.error || discardError) && (
+            <p role="alert" className="text-sm text-danger">
+              {discardError || state.error}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              kind="secondary"
+              onClick={() => {
+                setConfirmClose(false);
+                setDiscardError('');
+                requestAnimationFrame(() =>
+                  contentRef.current
+                    ?.querySelector<HTMLElement>('input, textarea, select')
+                    ?.focus(),
+                );
+              }}
+            >
+              Tiếp tục chỉnh sửa
+            </Button>
+            <Button
+              kind="danger"
+              onClick={() => {
+                try {
+                  clearRequestDraft(user);
+                  onClose();
+                } catch {
+                  setDiscardError('Chưa thể xóa bản nháp. Vui lòng thử lại.');
+                }
+              }}
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              name="intent"
+              value="draft"
+              formNoValidate
+              loading={state.busy}
+            >
+              Lưu bản nháp
+            </Button>
+          </div>
+        </div>
+      )}
+      <div ref={contentRef} hidden={confirmClose}>
+        <div className="mb-5 flex items-center gap-3">
+          <UserAvatar userId={user} name={name} />
+          <div>
+            <p className="font-semibold">{name}</p>
+            <p className="text-xs text-muted">
+              Chia sẻ nhu cầu và tìm đội phát triển phù hợp
+            </p>
+          </div>
+        </div>
+        <RequestForm
+          user={user}
+          onSaved={onSaved}
+          onDraftSaved={onDraftSaved}
+          composer
+          formId={formId}
+          onComposerState={setState}
+        />
+      </div>
+    </Modal>
+  );
+}
 function RequestForm({
   user,
   request,
   onSaved,
+  composer = false,
+  formId,
+  onComposerState,
+  onDraftSaved,
 }: {
+  onDraftSaved?: () => void;
+  composer?: boolean;
+  formId?: string;
+  onComposerState?: (state: ComposerState) => void;
   user: string;
   request?: CustomerRequest;
   onSaved: (id: number) => void;
 }) {
-  const [title, setTitle] = useState(request?.title ?? '');
-  const [description, setDescription] = useState(request?.description ?? '');
-  const [skills, setSkills] = useState(request?.skills ?? '');
+  const [draft] = useState(() => (composer ? readRequestDraft(user) : null));
+  const [title, setTitle] = useState(request?.title ?? draft?.title ?? '');
+  const [description, setDescription] = useState(
+    request?.description ?? draft?.description ?? '',
+  );
+  const [skills, setSkills] = useState(request?.skills ?? draft?.skills ?? '');
   const [minimum, setMinimum] = useState(
-    request?.budget_min == null ? '' : String(request.budget_min),
+    request?.budget_min == null
+      ? (draft?.minimum ?? '')
+      : String(request.budget_min),
   );
   const [maximum, setMaximum] = useState(
-    request?.budget_max == null ? '' : String(request.budget_max),
+    request?.budget_max == null
+      ? (draft?.maximum ?? '')
+      : String(request.budget_max),
   );
-  const [delivery, setDelivery] = useState(request?.desired_delivery ?? '');
-  const [reference, setReference] = useState(request?.reference_url ?? '');
+  const [delivery, setDelivery] = useState(
+    request?.desired_delivery ?? draft?.delivery ?? '',
+  );
+  const [reference, setReference] = useState(
+    request?.reference_url ?? draft?.reference ?? '',
+  );
   const [publish, setPublish] = useState(request?.status === 'OPEN');
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const dirty = Boolean(
+    title ||
+      description ||
+      skills ||
+      minimum ||
+      maximum ||
+      delivery ||
+      reference,
+  );
+  useLayoutEffect(() => {
+    onComposerState?.({ busy, dirty, error });
+  }, [busy, dirty, error, onComposerState]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    if (
+      composer &&
+      submitter instanceof HTMLButtonElement &&
+      submitter.value === 'draft'
+    ) {
+      try {
+        saveRequestDraft(user, {
+          title,
+          description,
+          skills,
+          minimum,
+          maximum,
+          delivery,
+          reference,
+        });
+        onDraftSaved?.();
+      } catch {
+        setError(
+          'Không thể lưu bản nháp trên thiết bị này. Hãy tiếp tục chỉnh sửa hoặc thử lại.',
+        );
+      }
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -208,12 +447,19 @@ function RequestForm({
           budgetMax: maximum === '' ? null : Number(maximum),
           desiredDelivery: delivery,
           referenceUrl: reference.trim() || null,
-          publish,
+          publish: composer || publish,
           requestId,
           version: request?.version,
         },
         request ? 'PUT' : 'POST',
       );
+      if (composer) {
+        try {
+          clearRequestDraft(user);
+        } catch {
+          /* Publishing succeeded even if local storage is unavailable. */
+        }
+      }
       onSaved(request?.id ?? id);
     } catch (error) {
       setError(errorMessage(error));
@@ -223,14 +469,17 @@ function RequestForm({
   }
   return (
     <form
-      className={panelClass + ' space-y-4'}
+      id={formId}
+      className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => void submit(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
         <legend className="sr-only">Thông tin yêu cầu dự án</legend>
-        <h2 className="text-lg font-semibold">
-          {request ? 'Chỉnh sửa yêu cầu' : 'Mô tả sản phẩm bạn muốn xây dựng'}
-        </h2>
+        {!composer && (
+          <h2 className="text-lg font-semibold">
+            {request ? 'Chỉnh sửa yêu cầu' : 'Mô tả sản phẩm bạn muốn xây dựng'}
+          </h2>
+        )}
         <TextField
           label="Tên yêu cầu"
           required
@@ -298,7 +547,7 @@ function RequestForm({
           onChange={(event) => setReference(event.target.value)}
           placeholder="https://..."
         />
-        {(!request || request.status === 'DRAFT') && (
+        {!composer && (!request || request.status === 'DRAFT') && (
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -318,9 +567,15 @@ function RequestForm({
             {error}
           </p>
         )}
-        <Button type="submit" loading={busy}>
-          {request ? 'Lưu thay đổi' : publish ? 'Đăng yêu cầu' : 'Lưu bản nháp'}
-        </Button>
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            {request
+              ? 'Lưu thay đổi'
+              : publish
+                ? 'Đăng yêu cầu'
+                : 'Lưu bản nháp'}
+          </Button>
+        )}
       </fieldset>
     </form>
   );
@@ -782,7 +1037,21 @@ function RequestProposals({
     </section>
   );
 }
-function ProposalForm({
+function ProposalForm(props: ComponentProps<typeof ProposalFormFields>) {
+  return (
+    <ComposerEntry
+      user={props.user}
+      scope={`request:${props.request.id}:team:${props.team}:proposal:${props.proposal?.version ?? 'new'}:request-version:${props.request.version}`}
+      title={
+        props.proposal ? 'Chỉnh sửa đề xuất thực hiện' : 'Gửi đề xuất thực hiện'
+      }
+      submitLabel={props.proposal ? 'Gửi lại đề xuất' : 'Gửi đề xuất'}
+    >
+      <ProposalFormFields {...props} />
+    </ComposerEntry>
+  );
+}
+function ProposalFormFields({
   request,
   team,
   user,
@@ -795,14 +1064,22 @@ function ProposalForm({
   proposal?: Proposal;
   onSaved: () => Promise<void>;
 }) {
-  const [plan, setPlan] = useState(proposal?.plan ?? '');
-  const [amount, setAmount] = useState(
+  const [plan, setPlan] = useComposerField('plan', proposal?.plan ?? '');
+  const [amount, setAmount] = useComposerField(
+    'amount',
     proposal?.amount == null ? '' : String(proposal.amount),
   );
-  const [start, setStart] = useState(proposal?.starts_on ?? '');
-  const [end, setEnd] = useState(proposal?.ends_on ?? request.desired_delivery);
+  const [start, setStart] = useComposerField(
+    'start',
+    proposal?.starts_on ?? '',
+  );
+  const [end, setEnd] = useComposerField(
+    'end',
+    proposal?.ends_on ?? request.desired_delivery,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -823,6 +1100,7 @@ function ProposalForm({
         },
         'PUT',
       );
+      composer?.complete();
       await onSaved();
     } catch (error) {
       setError(errorMessage(error));
@@ -832,7 +1110,8 @@ function ProposalForm({
   }
   return (
     <form
-      className="space-y-4 border-t border-line pt-4"
+      id={composer?.formId}
+      className={composer ? 'space-y-4' : 'space-y-4 border-t border-line pt-4'}
       onSubmit={(event) => void save(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
@@ -886,9 +1165,11 @@ function ProposalForm({
             {error}
           </p>
         )}
-        <Button type="submit" loading={busy}>
-          {proposal ? 'Gửi lại đề xuất' : 'Gửi đề xuất'}
-        </Button>
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            {proposal ? 'Gửi lại đề xuất' : 'Gửi đề xuất'}
+          </Button>
+        )}
       </fieldset>
     </form>
   );

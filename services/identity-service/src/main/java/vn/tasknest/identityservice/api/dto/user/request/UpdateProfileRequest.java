@@ -8,5 +8,8 @@ public record UpdateProfileRequest(
     @NotNull @Size(max=200) String jobTitle,
     @NotNull @Size(max=1000) String bio,
     @NotNull @PositiveOrZero Long version,
-    @Size(max=6990508) String avatarBase64
-) {}
+    @Size(max=6990508) String avatarBase64,
+    Boolean avatarPublic
+) {
+    public UpdateProfileRequest(String name,String job,String bio,Long version,String avatar){this(name,job,bio,version,avatar,null);}
+}

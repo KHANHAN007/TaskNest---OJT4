@@ -1,3 +1,5 @@
+import { useComposerField, useComposerStatus } from './composer.state';
+import { ComposerEntry } from './ComposerDialog';
 import { useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { useWorkspace } from '../workspace';
@@ -38,7 +40,12 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
         member.projectId === project.id && member.id !== resource.user,
     ) ?? [];
   const data = resource.data;
-  async function action(path: string, body: unknown, success: string) {
+  async function action(
+    path: string,
+    body: unknown,
+    success: string,
+    propagate = false,
+  ) {
     setBusy(true);
     setMessage('');
     try {
@@ -52,6 +59,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
       setMessage(success);
     } catch (error) {
       setMessage(errorMessage(error));
+      if (propagate) throw error;
     } finally {
       setBusy(false);
     }
@@ -255,18 +263,32 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
           {data.status === 'COMPLETED' && (
             <>
               {data.isCustomer && (
-                <ReviewForm
-                  key={data.review?.version ?? 'new'}
-                  review={data.review}
-                  busy={busy}
-                  onSave={(body) =>
-                    action(
-                      '/review',
-                      body,
-                      'Đã công khai đánh giá của bạn trên hồ sơ đội.',
-                    )
+                <ComposerEntry
+                  user={resource.user!}
+                  scope={`project:${project.id}:review:${data.review?.version ?? 'new'}`}
+                  title={
+                    data.review
+                      ? 'Cập nhật đánh giá của bạn'
+                      : 'Đánh giá đội thực hiện'
                   }
-                />
+                  submitLabel={
+                    data.review ? 'Cập nhật đánh giá' : 'Đăng đánh giá'
+                  }
+                >
+                  <ReviewForm
+                    key={data.review?.version ?? 'new'}
+                    review={data.review}
+                    busy={busy}
+                    onSave={(body) =>
+                      action(
+                        '/review',
+                        body,
+                        'Đã công khai đánh giá của bạn trên hồ sơ đội.',
+                        true,
+                      )
+                    }
+                  />
+                </ComposerEntry>
               )}
               {data.review && (
                 <section className={panelClass + ' space-y-3'}>
@@ -289,14 +311,26 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                     </div>
                   )}
                   {data.isTeamOwner && (
-                    <ReplyForm
-                      key={data.review.version}
-                      review={data.review}
-                      busy={busy}
-                      onSave={(body) =>
-                        action('/reply', body, 'Đã lưu phản hồi của đội.')
-                      }
-                    />
+                    <ComposerEntry
+                      user={resource.user!}
+                      scope={`project:${project.id}:reply:${data.review.version}`}
+                      title={'Phản hồi đánh giá'}
+                      submitLabel={'Lưu phản hồi'}
+                    >
+                      <ReplyForm
+                        key={data.review.version}
+                        review={data.review}
+                        busy={busy}
+                        onSave={(body) =>
+                          action(
+                            '/reply',
+                            body,
+                            'Đã lưu phản hồi của đội.',
+                            true,
+                          )
+                        }
+                      />
+                    </ComposerEntry>
                   )}
                 </section>
               )}
@@ -309,18 +343,31 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                   </p>
                   {data.contributors?.length ? (
                     data.contributors.map((member) => (
-                      <RecognitionForm
-                        key={member.user_id + (member.comment ?? '')}
-                        member={member}
-                        busy={busy}
-                        onSave={(body) =>
-                          action(
-                            '/recognitions',
-                            body,
-                            'Đã ghi nhận đóng góp của thành viên.',
-                          )
+                      <ComposerEntry
+                        key={member.user_id}
+                        user={resource.user!}
+                        scope={`project:${project.id}:recognition:${member.user_id}`}
+                        title={`Ghi nhận ${member.display_name}`}
+                        submitLabel={
+                          member.comment
+                            ? 'Cập nhật ghi nhận'
+                            : 'Ghi nhận đóng góp'
                         }
-                      />
+                      >
+                        <RecognitionForm
+                          key={member.user_id + (member.comment ?? '')}
+                          member={member}
+                          busy={busy}
+                          onSave={(body) =>
+                            action(
+                              '/recognitions',
+                              body,
+                              'Đã ghi nhận đóng góp của thành viên.',
+                              true,
+                            )
+                          }
+                        />
+                      </ComposerEntry>
                     ))
                   ) : (
                     <p className={panelClass + ' text-sm text-muted'}>
@@ -356,14 +403,32 @@ function ReviewForm({
   busy: boolean;
   onSave: (body: unknown) => Promise<void>;
 }) {
-  const [scores, setScores] = useState({
+  const [scores, setScores] = useComposerField('scores', {
     quality: review?.quality ?? 5,
     schedule: review?.schedule ?? 5,
     communication: review?.communication ?? 5,
     support: review?.support ?? 5,
   });
-  const [comment, setComment] = useState(review?.comment ?? '');
-  const [rehire, setRehire] = useState(review?.would_rehire ?? true);
+  const [comment, setComment] = useComposerField(
+    'comment',
+    review?.comment ?? '',
+  );
+  const [rehire, setRehire] = useComposerField(
+    'rehire',
+    review?.would_rehire ?? true,
+  );
+  const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
+  async function save(body: unknown) {
+    if (busy) return;
+    setError('');
+    try {
+      await onSave(body);
+      composer?.complete();
+    } catch (error) {
+      setError(errorMessage(error));
+    }
+  }
   const labels = {
     quality: 'Chất lượng sản phẩm',
     schedule: 'Tiến độ theo thỏa thuận',
@@ -372,10 +437,11 @@ function ReviewForm({
   };
   return (
     <form
-      className={panelClass + ' space-y-4'}
+      id={composer?.formId}
+      className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => {
         event.preventDefault();
-        void onSave({
+        void save({
           ...scores,
           comment,
           wouldRehire: rehire,
@@ -433,9 +499,16 @@ function ReviewForm({
         Tên hiển thị của bạn đi cùng đánh giá. Lịch sử chỉnh sửa được lưu trong
         dự án.
       </p>
-      <Button type="submit" loading={busy}>
-        {review ? 'Cập nhật đánh giá' : 'Đăng đánh giá'}
-      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {!composer && (
+        <Button type="submit" loading={busy}>
+          {review ? 'Cập nhật đánh giá' : 'Đăng đánh giá'}
+        </Button>
+      )}
     </form>
   );
 }
@@ -448,13 +521,26 @@ function ReplyForm({
   busy: boolean;
   onSave: (body: unknown) => Promise<void>;
 }) {
-  const [comment, setComment] = useState(review.reply ?? '');
+  const [comment, setComment] = useComposerField('comment', review.reply ?? '');
+  const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
+  async function save(body: unknown) {
+    if (busy) return;
+    setError('');
+    try {
+      await onSave(body);
+      composer?.complete();
+    } catch (error) {
+      setError(errorMessage(error));
+    }
+  }
   return (
     <form
-      className="space-y-3 border-t border-line pt-3"
+      id={composer?.formId}
+      className={composer ? 'space-y-3' : 'space-y-3 border-t border-line pt-3'}
       onSubmit={(event) => {
         event.preventDefault();
-        void onSave({ comment, version: review.version });
+        void save({ comment, version: review.version });
       }}
     >
       <label className="block text-sm">
@@ -468,9 +554,16 @@ function ReplyForm({
           className={inputClass}
         />
       </label>
-      <Button type="submit" loading={busy}>
-        Lưu phản hồi
-      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {!composer && (
+        <Button type="submit" loading={busy}>
+          Lưu phản hồi
+        </Button>
+      )}
     </form>
   );
 }
@@ -483,16 +576,37 @@ function RecognitionForm({
   busy: boolean;
   onSave: (body: unknown) => Promise<void>;
 }) {
-  const [comment, setComment] = useState(member.comment ?? '');
-  const [selected, setSelected] = useState<string[]>(
+  const [comment, setComment] = useComposerField(
+    'comment',
+    member.comment ?? '',
+  );
+  const [selected, setSelected] = useComposerField<string[]>(
+    'selected',
     member.strengths?.split(',').filter(Boolean) ?? [],
   );
+  const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
+  async function save(body: unknown) {
+    if (busy) return;
+    setError('');
+    if (!selected.length) {
+      setError('Chọn ít nhất một điểm mạnh để ghi nhận.');
+      return;
+    }
+    try {
+      await onSave(body);
+      composer?.complete();
+    } catch (error) {
+      setError(errorMessage(error));
+    }
+  }
   return (
     <form
-      className={panelClass + ' space-y-3'}
+      id={composer?.formId}
+      className={(composer ? '' : panelClass) + ' space-y-3'}
       onSubmit={(event) => {
         event.preventDefault();
-        void onSave({ userId: member.user_id, comment, strengths: selected });
+        void save({ userId: member.user_id, comment, strengths: selected });
       }}
     >
       <a
@@ -533,9 +647,16 @@ function RecognitionForm({
           className={inputClass}
         />
       </label>
-      <Button type="submit" disabled={!selected.length} loading={busy}>
-        {member.comment ? 'Cập nhật ghi nhận' : 'Ghi nhận đóng góp'}
-      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {!composer && (
+        <Button type="submit" disabled={!selected.length} loading={busy}>
+          {member.comment ? 'Cập nhật ghi nhận' : 'Ghi nhận đóng góp'}
+        </Button>
+      )}
     </form>
   );
 }

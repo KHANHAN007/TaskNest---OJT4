@@ -54,6 +54,8 @@ public class AuthRateLimitService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public long consumeOnboarding(String userId) { return consume("ONBOARDING", "ACCOUNT", userId, 60, 20); }
+
     public long consumeProfile(String userId) {
         return consume("PROFILE", "ACCOUNT", userId, 60, 10);
     }

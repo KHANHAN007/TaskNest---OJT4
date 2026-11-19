@@ -128,6 +128,11 @@ public class AccountServiceImpl implements AccountService {
         String passwordHash = passwordEncoder.encode(request.getPassword());
         // VERIFY-01: Tài khoản mới tạo ở trạng thái Chưa xác nhận email (is_email_verified = false)
         User user = new User(trimmedFullName, normalizedEmail, passwordHash);
+        String purpose=request.getAccountPurpose()==null ? "UNDECIDED" : request.getAccountPurpose();
+        if (!java.util.Set.of("UNDECIDED","CLIENT","DEVELOPER","BOTH").contains(purpose)) throw new ValidationException("Mục đích sử dụng không hợp lệ");
+        user.setAccountPurpose(purpose);
+        user.setOnboardingStatus("UNDECIDED".equals(request.getAccountPurpose()) ? "DEFERRED" : "NOT_STARTED");
+        user.setOnboardingStep("UNDECIDED".equals(purpose) ? 0 : 1);
         User saved;
         try {
             saved = userRepository.saveAndFlush(user);

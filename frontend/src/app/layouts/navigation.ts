@@ -1,0 +1,72 @@
+import type { IconName } from '../../shared/ui/Icon';
+import { resolveRoute } from '../router/routes';
+
+export type NavigationItem = {
+  href: string;
+  label: string;
+  icon: IconName;
+  badge?: boolean;
+  dot?: boolean;
+};
+export const workNavigation: NavigationItem[] = [
+  { href: '/dashboard', label: 'Tổng quan', icon: 'home' },
+  { href: '/my-tasks', label: 'Công việc của tôi', icon: 'check', badge: true },
+  { href: '/tasks-needing-review', label: 'Nhiệm vụ cần duyệt', icon: 'list' },
+  { href: '/my-projects', label: 'Dự án của tôi', icon: 'folder' },
+  { href: '/my-time', label: 'Giờ làm của tôi', icon: 'clock' },
+  {
+    href: '/invitations',
+    label: 'Lời mời và yêu cầu',
+    icon: 'inbox',
+    dot: true,
+  },
+];
+export const discoveryNavigation: NavigationItem[] = [
+  { href: '/requests', label: 'Tìm dự án', icon: 'search' },
+  { href: '/teams', label: 'Đội phát triển', icon: 'users' },
+  { href: '/teams?view=recruiting', label: 'Cơ hội tham gia', icon: 'plus' },
+];
+export const connectionNavigation: NavigationItem[] = [
+  { href: '/requests?view=mine', label: 'Yêu cầu đã đăng', icon: 'folder' },
+  { href: '/teams?view=mine', label: 'Đội của tôi', icon: 'users' },
+  { href: '/teams?view=applications', label: 'Đơn ứng tuyển', icon: 'inbox' },
+];
+
+export function navigationArea(pathname: string) {
+  return resolveRoute(pathname).kind === 'community' ? 'discovery' : 'work';
+}
+export function selectedNavigation(pathname: string, search: string) {
+  const view = new URLSearchParams(search).get('view');
+  if (pathname === '/requests')
+    return view === 'mine' ? '/requests?view=mine' : '/requests';
+  if (pathname.startsWith('/requests/')) return '/requests';
+  if (pathname === '/teams')
+    return ['mine', 'recruiting', 'applications'].includes(view ?? '')
+      ? '/teams?view=' + view
+      : '/teams';
+  if (pathname.startsWith('/teams/') || pathname.startsWith('/members/'))
+    return '/teams';
+  if (pathname === '/projects' || pathname.startsWith('/projects/'))
+    return '/my-projects';
+  if (pathname === '/tasks' || pathname.startsWith('/tasks/'))
+    return '/my-tasks';
+  if (pathname === '/my-invitations') return '/invitations';
+  return pathname;
+}
+export function navigationTitle(pathname: string, search: string) {
+  if (/^\/requests\//.test(pathname)) return 'Chi tiết yêu cầu';
+  if (/^\/teams\//.test(pathname)) return 'Hồ sơ đội';
+  if (/^\/members\//.test(pathname)) return 'Hồ sơ thành viên';
+  if (pathname === '/setup') return 'Thiết lập tài khoản';
+  if (pathname === '/profile') return 'Hồ sơ cá nhân';
+  if (pathname === '/notifications') return 'Thông báo';
+  if (pathname === '/tasks/new') return 'Tạo nhiệm vụ';
+  if (pathname.startsWith('/tasks/')) return 'Chi tiết nhiệm vụ';
+  if (pathname.startsWith('/join/')) return 'Tham gia dự án';
+  const selected = selectedNavigation(pathname, search);
+  return (
+    [...workNavigation, ...discoveryNavigation, ...connectionNavigation].find(
+      (item) => item.href === selected,
+    )?.label ?? 'Không gian làm việc'
+  );
+}

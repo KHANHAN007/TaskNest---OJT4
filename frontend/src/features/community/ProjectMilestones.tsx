@@ -1,3 +1,7 @@
+import { DraftButton } from './DraftButton';
+import { composerDraftStorageKey } from './draftStorage';
+import { useComposerField, useComposerStatus } from './composer.state';
+import { ComposerDialog, ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
@@ -29,7 +33,6 @@ export function ProjectMilestones({
   tasks: Task[];
 }) {
   const [page, setPage] = useState(0);
-  const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const resource = useCommunityResource<MilestonePage>(
     `projects/${project.id}/milestones?page=${page}`,
@@ -61,10 +64,23 @@ export function ProjectMilestones({
           <Button kind="ghost" size="sm" onClick={() => void resource.reload()}>
             Tải dữ liệu mới
           </Button>
-          {data.canManage && (
-            <Button onClick={() => setCreating((value) => !value)}>
-              {creating ? 'Đóng biểu mẫu' : 'Tạo mốc bàn giao'}
-            </Button>
+          {data.canManage && resource.user && (
+            <ComposerEntry
+              user={resource.user}
+              scope={`project:${project.id}:milestone:new`}
+              title="Tạo mốc bàn giao"
+              submitLabel="Gửi kế hoạch mốc"
+            >
+              <MilestonePlanForm
+                user={resource.user}
+                project={project.id}
+                tasks={tasks}
+                onSaved={async (id) => {
+                  setSelected(id);
+                  await resource.reload();
+                }}
+              />
+            </ComposerEntry>
           )}
         </div>
       </div>
@@ -81,18 +97,6 @@ export function ProjectMilestones({
           </div>
         ))}
       </div>
-      {creating && data.canManage && resource.user && (
-        <MilestonePlanForm
-          user={resource.user}
-          project={project.id}
-          tasks={tasks}
-          onSaved={async (id) => {
-            setCreating(false);
-            setSelected(id);
-            await resource.reload();
-          }}
-        />
-      )}
       <div className="grid gap-3 md:grid-cols-2">
         {data.items.map((milestone) => (
           <button
@@ -182,18 +186,21 @@ function MilestonePlanForm({
   milestone?: MilestoneDetails;
   onSaved: (id: number) => Promise<void>;
 }) {
-  const [title, setTitle] = useState(milestone?.title ?? '');
-  const [due, setDue] = useState(milestone?.due_on ?? '');
-  const [criteria, setCriteria] = useState(
+  const [title, setTitle] = useComposerField('title', milestone?.title ?? '');
+  const [due, setDue] = useComposerField('due', milestone?.due_on ?? '');
+  const [criteria, setCriteria] = useComposerField(
+    'criteria',
     milestone?.criteria.join('\n') ?? '',
   );
-  const [selected, setSelected] = useState<string[]>(
+  const [selected, setSelected] = useComposerField<string[]>(
+    'selected',
     milestone?.tasks.map((task) => String(task.id)) ?? [],
   );
   const [search, setSearch] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -225,6 +232,7 @@ function MilestonePlanForm({
         },
         milestone ? 'PUT' : 'POST',
       );
+      composer?.complete();
       await onSaved(id);
     } catch (error) {
       setError(errorMessage(error));
@@ -234,7 +242,8 @@ function MilestonePlanForm({
   }
   return (
     <form
-      className={panelClass + ' space-y-4'}
+      id={composer?.formId}
+      className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => void submit(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
@@ -323,9 +332,11 @@ function MilestonePlanForm({
             {error}
           </p>
         )}
-        <Button type="submit" loading={busy}>
-          {milestone ? 'Lưu kế hoạch' : 'Gửi kế hoạch mốc'}
-        </Button>
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            {milestone ? 'Lưu kế hoạch' : 'Gửi kế hoạch mốc'}
+          </Button>
+        )}
       </fieldset>
     </form>
   );
@@ -363,6 +374,7 @@ function MilestoneDetail({
     body: unknown,
     success: string,
     post = false,
+    propagate = false,
   ) {
     if (busy) return;
     setBusy(true);
@@ -379,6 +391,7 @@ function MilestoneDetail({
       setCancelling(false);
     } catch (error) {
       setMessage(errorMessage(error));
+      if (propagate) throw error;
     } finally {
       setBusy(false);
     }
@@ -446,12 +459,17 @@ function MilestoneDetail({
       {milestone.status === 'DRAFT' && (
         <div className="flex flex-wrap gap-2">
           {access.canManage && (
-            <Button
+            <DraftButton
+              storageKey={composerDraftStorageKey(
+                user,
+                `project:${project}:milestone:${id}:edit:${milestone.version}`,
+              )}
               kind="secondary"
-              onClick={() => setEditing((value) => !value)}
+              aria-haspopup="dialog"
+              onClick={() => setEditing(true)}
             >
-              {editing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa kế hoạch'}
-            </Button>
+              Chỉnh sửa kế hoạch
+            </DraftButton>
           )}
           {access.canReview && (
             <Button
@@ -470,17 +488,25 @@ function MilestoneDetail({
         </div>
       )}
       {editing && access.canManage && milestone.status === 'DRAFT' && (
-        <MilestonePlanForm
-          key={milestone.version}
+        <ComposerDialog
           user={user}
-          project={project}
-          tasks={tasks}
-          milestone={milestone}
-          onSaved={async () => {
-            setEditing(false);
-            await changed();
-          }}
-        />
+          scope={`project:${project}:milestone:${id}:edit:${milestone.version}`}
+          title="Chỉnh sửa kế hoạch"
+          submitLabel="Lưu kế hoạch"
+          onClose={() => setEditing(false)}
+        >
+          <MilestonePlanForm
+            key={milestone.version}
+            user={user}
+            project={project}
+            tasks={tasks}
+            milestone={milestone}
+            onSaved={async () => {
+              setEditing(false);
+              await changed();
+            }}
+          />
+        </ComposerDialog>
       )}
       {access.canManage &&
         ['ACTIVE', 'CHANGES_REQUESTED'].includes(milestone.status) && (
@@ -490,19 +516,28 @@ function MilestoneDetail({
                 Còn {unfinished.length} nhiệm vụ liên kết chưa xử lý xong.
               </p>
             )}
-            <DeliveryForm
-              key={milestone.version}
-              milestone={milestone}
+            <ComposerEntry
+              user={user}
+              scope={`project:${project}:milestone:${id}:delivery:${milestone.version}`}
+              title="Gửi kết quả nghiệm thu"
+              submitLabel="Gửi khách hàng nghiệm thu"
               disabled={unfinished.length > 0}
-              onSubmit={(body) =>
-                action(
-                  'submissions',
-                  body,
-                  'Đã gửi kết quả cho khách hàng nghiệm thu.',
-                  true,
-                )
-              }
-            />
+            >
+              <DeliveryForm
+                key={milestone.version}
+                milestone={milestone}
+                disabled={unfinished.length > 0}
+                onSubmit={(body) =>
+                  action(
+                    'submissions',
+                    body,
+                    'Đã gửi kết quả cho khách hàng nghiệm thu.',
+                    true,
+                    true,
+                  )
+                }
+              />
+            </ComposerEntry>
           </div>
         )}
       {milestone.cancelled_reason && (
@@ -635,23 +670,30 @@ function DeliveryForm({
   disabled: boolean;
   onSubmit: (body: unknown) => Promise<void>;
 }) {
-  const [note, setNote] = useState('');
-  const [url, setUrl] = useState('');
+  const [note, setNote] = useComposerField('note', '');
+  const [url, setUrl] = useComposerField('url', '');
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
   return (
     <form
+      id={composer?.formId}
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy) return;
+        setError('');
         setBusy(true);
         void onSubmit({
           note,
           resultUrl: url,
           requestId,
           version: milestone.version,
-        }).finally(() => setBusy(false));
+        })
+          .then(() => composer?.complete())
+          .catch((error) => setError(errorMessage(error)))
+          .finally(() => setBusy(false));
       }}
     >
       <fieldset disabled={disabled || busy} className="space-y-3">
@@ -677,9 +719,16 @@ function DeliveryForm({
           onChange={(event) => setUrl(event.target.value)}
           placeholder="https://..."
         />
-        <Button type="submit" loading={busy}>
-          Gửi khách hàng nghiệm thu
-        </Button>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            Gửi khách hàng nghiệm thu
+          </Button>
+        )}
       </fieldset>
     </form>
   );

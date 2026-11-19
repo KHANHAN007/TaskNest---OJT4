@@ -33,9 +33,9 @@ export async function requestJson<T>(path: string, options: { method?: 'GET' | '
   return data as T;
 }
 
-export async function requestBlob(path: string, accessToken: string): Promise<Blob> {
+export async function requestBlob(path: string, accessToken?: string): Promise<Blob> {
   if (!path.startsWith('/api/') || path.includes('..')) throw new Error('Đường dẫn API không hợp lệ.');
-  const response = await fetch(path, { credentials: 'same-origin', headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) });
+  const response = await fetch(path, { credentials: 'same-origin', headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, signal: AbortSignal.timeout(15000) });
   if (!response.ok) {
     const error = await response.json().catch(() => null) as { message?: string; code?: string } | null;
     throw new ApiError(response.status, error?.message || `Yêu cầu thất bại (HTTP ${response.status}).`, error?.code);

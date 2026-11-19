@@ -19,6 +19,10 @@ public class UserResponse {
     private String bio;
     private Long version;
     private boolean hasAvatar;
+    private String accountPurpose;
+    private String onboardingStatus;
+    private int onboardingStep;
+    private boolean avatarPublic;
     private String email;
     private boolean emailVerified;
     private Instant createdAt;
@@ -30,6 +34,8 @@ public class UserResponse {
             .fullName(user.getFullName())
             .jobTitle(user.getJobTitle()).bio(user.getBio()).version(user.getVersion())
             .hasAvatar(user.getAvatarStorageKey() != null)
+            .accountPurpose(user.getAccountPurpose()).onboardingStatus(user.getOnboardingStatus())
+            .onboardingStep(user.getOnboardingStep()).avatarPublic(user.isAvatarPublic())
             .email(user.getEmail())
             .emailVerified(user.isEmailVerified())
             .createdAt(user.getCreatedAt())

@@ -1,4 +1,6 @@
 import { TasksNeedingReviewPage } from '../features/tasks/pages/TasksNeedingReviewPage';
+import { OnboardingPage } from '../features/profile/pages/OnboardingPage';
+import { needsOnboarding } from '../features/profile/model/onboarding';
 import { CommunityPage } from '../features/community/TeamDirectoryPage';
 import { countActionableInvitations } from '../features/projects';
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
@@ -46,7 +48,11 @@ import { AppLayout } from './layouts/AppLayout';
 import { RouteNoticePage } from './pages/RouteNoticePage';
 import ServiceStatusPage from './pages/ServiceStatusPage';
 import { navigateTo, replaceTo } from './router/location';
-import { resolveRoute, safeReturnTo } from './router/routes';
+import {
+  resolveRoute,
+  safeReturnTo,
+  isPrivateCommunityView,
+} from './router/routes';
 import { useClientNavigation } from './router/useClientNavigation';
 import { usePathname } from './router/usePathname';
 
@@ -61,7 +67,11 @@ export default function App() {
   }, [guestPage, route.kind]);
   useEffect(() => {
     if (guestPage && session.status === 'authenticated')
-      replaceTo(safeReturnTo(new URLSearchParams(window.location.search).get('returnTo')));
+      replaceTo(
+        safeReturnTo(
+          new URLSearchParams(window.location.search).get('returnTo'),
+        ),
+      );
   }, [guestPage, session.status]);
   const finishVerification = useCallback(
     () => replaceTo('/login', { emailVerified: true }),
@@ -75,11 +85,32 @@ export default function App() {
             <p>{session.message}</p>
             <button onClick={() => void checkSession()}>Thử lại</button>
           </>
-        ) : 'Đang kiểm tra phiên đăng nhập…'}
+        ) : (
+          'Đang kiểm tra phiên đăng nhập…'
+        )}
       </main>
     );
   }
-  if (route.kind === 'community') return <CommunityPage key={pathname + window.location.search} pathname={pathname} />;
+  if (
+    route.kind === 'community' &&
+    session.status !== 'authenticated' &&
+    !isPrivateCommunityView(pathname, window.location.search)
+  )
+    return (
+      <AppLayout
+        guest
+        data={{
+          user: { name: '', initials: '', specialty: '' },
+          hasPendingInvitations: false,
+          recentProjects: [],
+        }}
+      >
+        <CommunityPage
+          key={pathname + window.location.search}
+          pathname={pathname}
+        />
+      </AppLayout>
+    );
   if (route.kind === 'welcome') return <WelcomePage />;
   if (route.kind === 'register')
     return (
@@ -211,6 +242,15 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
       : { name: '', initials: '', specialty: '' },
   };
 
+  const setupNeeded = needsOnboarding(sessionUser) && pathname !== '/setup';
+  useEffect(() => {
+    if (setupNeeded)
+      replaceTo(
+        '/setup?returnTo=' +
+          encodeURIComponent(window.location.pathname + window.location.search),
+      );
+  }, [setupNeeded]);
+
   const projectMatch = pathname.match(/^\/projects\/([^/]+)$/);
   const project = projectMatch
     ? findProject(projects, projectMatch[1])
@@ -219,100 +259,110 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     Boolean(projectMatch) ||
     pathname === '/my-projects' ||
     pathname === '/projects';
-  const content =
-    !projectMatch &&
+  const content = setupNeeded ? (
+    <p role="status">Đang mở thiết lập tài khoản…</p>
+  ) : pathname === '/setup' && sessionUser ? (
+    <OnboardingPage user={sessionUser} />
+  ) : route.kind === 'community' ? (
+    <CommunityPage
+      key={pathname + window.location.search}
+      pathname={pathname}
+    />
+  ) : !projectMatch &&
     (projectRoute ||
       (route.kind !== 'profile' && pathname !== '/notifications')) &&
-    collection.status !== 'ready' && !pathname.startsWith('/join/') ? (
-      <div
-        role="status"
-        className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"
-      >
-        {collection.status === 'error' ? collection.error : 'Đang tải dự án...'}
-        {collection.status === 'error' && (
-          <button
-            className="ml-3 text-accent"
-            onClick={() => {
-              if (sessionUser) void loadProjects(sessionUser.id);
-            }}
-          >
-            Thử lại
-          </button>
-        )}
-      </div>
-    ) : route.kind === 'profile' ? (
-      <ProfilePage />
-    ) : pathname === '/notifications' ? (
-      <NotificationsPage inbox={inbox} />
-    ) : workspace.loading || (!workspace.data && workspace.error) ? (
-      <div
-        role="status"
-        className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"
-      >
-        {workspace.error ?? 'Đang tải dữ liệu...'}
-        {workspace.error && (
-          <button
-            className="ml-3 text-accent"
-            onClick={() => {
-              void workspace.refresh();
-            }}
-          >
-            Thử lại
-          </button>
-        )}
-      </div>
-    ) : /^\/join\/[0-9a-f]{64}$/.test(pathname) && sessionUser ? (
-      <JoinProjectPage
+    collection.status !== 'ready' &&
+    !pathname.startsWith('/join/') ? (
+    <div
+      role="status"
+      className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"
+    >
+      {collection.status === 'error' ? collection.error : 'Đang tải dự án...'}
+      {collection.status === 'error' && (
+        <button
+          className="ml-3 text-accent"
+          onClick={() => {
+            if (sessionUser) void loadProjects(sessionUser.id);
+          }}
+        >
+          Thử lại
+        </button>
+      )}
+    </div>
+  ) : route.kind === 'profile' ? (
+    <ProfilePage />
+  ) : pathname === '/notifications' ? (
+    <NotificationsPage inbox={inbox} />
+  ) : workspace.loading || (!workspace.data && workspace.error) ? (
+    <div
+      role="status"
+      className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted"
+    >
+      {workspace.error ?? 'Đang tải dữ liệu...'}
+      {workspace.error && (
+        <button
+          className="ml-3 text-accent"
+          onClick={() => {
+            void workspace.refresh();
+          }}
+        >
+          Thử lại
+        </button>
+      )}
+    </div>
+  ) : /^\/join\/[0-9a-f]{64}$/.test(pathname) && sessionUser ? (
+    <JoinProjectPage
+      key={pathname}
+      code={pathname.split('/')[2]}
+      userId={sessionUser.id}
+    />
+  ) : pathname === '/my-time' ? (
+    <MyTimePage now={now} timer={timer} onStopTimer={stopTimer} />
+  ) : pathname === '/tasks/new' ? (
+    <NewTaskPage />
+  ) : /^\/tasks\/[^/]+$/.test(pathname) ? (
+    tasks.find((task) => task.id === pathname.split('/')[2]) ? (
+      <TaskDetailPage
         key={pathname}
-        code={pathname.split('/')[2]}
-        userId={sessionUser.id}
-      />
-    ) : pathname === '/my-time' ? (
-      <MyTimePage now={now} timer={timer} onStopTimer={stopTimer} />
-    ) : pathname === '/tasks/new' ? (
-      <NewTaskPage />
-    ) : /^\/tasks\/[^/]+$/.test(pathname) ? (
-      tasks.find((task) => task.id === pathname.split('/')[2]) ? (
-        <TaskDetailPage
-          key={pathname}
-          task={tasks.find((task) => task.id === pathname.split('/')[2])!}
-        />
-      ) : (
-        <RouteNoticePage />
-      )
-    ) : projectMatch ? (
-      <ProjectDetailRoute
-        key={`${sessionUser?.id}/${projectMatch[1]}`}
-        projectId={projectMatch[1]}
-        tasks={selectProjectTasks(tasks, projectMatch[1])}
-      />
-    ) : pathname === '/invitations' || pathname === '/my-invitations' ? (
-      <MyInvitationsPage />
-    ) : pathname === '/tasks-needing-review' ? (
-      <TasksNeedingReviewPage tasks={tasks} projects={projects} />
-    ) : pathname === '/my-tasks' || pathname === '/tasks' ? (
-      <MyTasksPage tasks={personalTasks} now={now} />
-    ) : pathname === '/my-projects' || pathname === '/projects' ? (
-      <MyProjectsPage progressByProject={progressByProject} />
-    ) : route.kind === 'dashboard' ? (
-      <DashboardPage
-        data={buildDashboard(
-          sessionUser?.fullName ?? '',
-          tasks,
-          projects,
-          workspace.data?.members ?? [],
-          now,
-        )}
-        timer={timer}
-        onStopTimer={stopTimer}
-        onCreateTask={() => navigateTo('/tasks/new')}
+        task={tasks.find((task) => task.id === pathname.split('/')[2])!}
       />
     ) : (
       <RouteNoticePage />
-    );
+    )
+  ) : projectMatch ? (
+    <ProjectDetailRoute
+      key={`${sessionUser?.id}/${projectMatch[1]}`}
+      projectId={projectMatch[1]}
+      tasks={selectProjectTasks(tasks, projectMatch[1])}
+    />
+  ) : pathname === '/invitations' || pathname === '/my-invitations' ? (
+    <MyInvitationsPage />
+  ) : pathname === '/tasks-needing-review' ? (
+    <TasksNeedingReviewPage tasks={tasks} projects={projects} />
+  ) : pathname === '/my-tasks' || pathname === '/tasks' ? (
+    <MyTasksPage tasks={personalTasks} now={now} />
+  ) : pathname === '/my-projects' || pathname === '/projects' ? (
+    <MyProjectsPage progressByProject={progressByProject} />
+  ) : route.kind === 'dashboard' ? (
+    <DashboardPage
+      data={buildDashboard(
+        sessionUser?.fullName ?? '',
+        tasks,
+        projects,
+        workspace.data?.members ?? [],
+        now,
+      )}
+      timer={timer}
+      onStopTimer={stopTimer}
+      onCreateTask={() => navigateTo('/tasks/new')}
+    />
+  ) : (
+    <RouteNoticePage />
+  );
 
   return (
     <AppLayout
+      assistant={pathname !== '/setup'}
       data={shell}
       title={project?.name ?? 'Không gian cá nhân'}
       timer={timer && <TimerPill timer={timer} onStop={stopTimer} />}
@@ -325,24 +375,29 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
           {timerError}
         </p>
       )}
-      {workspace.error && workspace.data && (
-        <p
-          role="alert"
-          className="mb-5 rounded-xl border border-warning p-3 text-sm text-warning"
-        >
-          {workspace.error} Dữ liệu đang hiển thị là lần tải thành công gần
-          nhất.
-          <button
-            className="ml-3 underline"
-            onClick={() => {
-              void workspace.refresh();
-            }}
+      {route.kind !== 'community' &&
+        pathname !== '/setup' &&
+        workspace.error &&
+        workspace.data && (
+          <p
+            role="alert"
+            className="mb-5 rounded-xl border border-warning p-3 text-sm text-warning"
           >
-            Thử lại
-          </button>
-        </p>
+            {workspace.error} Dữ liệu đang hiển thị là lần tải thành công gần
+            nhất.
+            <button
+              className="ml-3 underline"
+              onClick={() => {
+                void workspace.refresh();
+              }}
+            >
+              Thử lại
+            </button>
+          </p>
+        )}
+      {route.kind !== 'community' && pathname !== '/setup' && (
+        <RealtimeBridge userId={sessionUser?.id} />
       )}
-      <RealtimeBridge userId={sessionUser?.id} />
       {content}
     </AppLayout>
   );

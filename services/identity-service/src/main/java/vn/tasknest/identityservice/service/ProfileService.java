@@ -35,6 +35,7 @@ public class ProfileService {
         User user=account(id);
         if (!request.version().equals(user.getVersion())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Hồ sơ đã thay đổi. Vui lòng tải lại trang trước khi lưu.");
         user.setFullName(name); user.setJobTitle(job); user.setBio(bio);
+        if(request.avatarPublic()!=null)user.setAvatarPublic(request.avatarPublic());
         if (image!=null) {
             jdbc.update("INSERT INTO user_avatars(user_id,image_data) VALUES (?,?) ON DUPLICATE KEY UPDATE image_data=VALUES(image_data)", id,image);
             user.setAvatarStorageKey(UUID.randomUUID().toString());
@@ -46,6 +47,12 @@ public class ProfileService {
     public byte[] avatar(String id) {
         return jdbc.query("SELECT image_data FROM user_avatars WHERE user_id=?", (row,n)->row.getBytes(1),id)
             .stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+    @Transactional(readOnly=true)
+    public byte[] publicAvatar(String id) {
+        if(users.findById(id).filter(user->user.isEmailVerified()&&user.isAvatarPublic()).isEmpty())
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return avatar(id);
     }
     private static int length(String value) { return value.codePointCount(0,value.length()); }
     static byte[] normalizeAvatar(String encoded) {

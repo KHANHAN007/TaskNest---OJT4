@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { resolveRoute, requiresSession, safeReturnTo } from './routes';
+import {
+  resolveRoute,
+  requiresSession,
+  safeReturnTo,
+  isPrivateCommunityView,
+} from './routes';
 
 describe('route resolution', () => {
   it('allows public team and member profiles and returns there after login', () => {
-    for (const path of ['/teams', '/teams/17', '/requests', '/requests/42', '/members/00000000-0000-4000-8000-000000000001']) {
+    for (const path of [
+      '/teams',
+      '/teams/17',
+      '/requests',
+      '/requests/42',
+      '/members/00000000-0000-4000-8000-000000000001',
+    ]) {
       expect(resolveRoute(path).kind).toBe('community');
       expect(requiresSession(path)).toBe(false);
       expect(safeReturnTo(path)).toBe(path);
@@ -27,10 +38,15 @@ describe('route resolution', () => {
     expect(resolveRoute('/profile')).toEqual({ kind: 'profile' });
   });
   it('resolves and protects the review queue, retaining the personal review filter', () => {
-    expect(resolveRoute('/tasks-needing-review')).toEqual({ kind: 'workspace', title: 'Nhiệm vụ cần duyệt' });
+    expect(resolveRoute('/tasks-needing-review')).toEqual({
+      kind: 'workspace',
+      title: 'Nhiệm vụ cần duyệt',
+    });
     expect(requiresSession('/tasks-needing-review')).toBe(true);
     expect(safeReturnTo('/tasks-needing-review')).toBe('/tasks-needing-review');
-    expect(safeReturnTo('/my-tasks?status=awaiting_review')).toBe('/my-tasks?status=awaiting_review');
+    expect(safeReturnTo('/my-tasks?status=awaiting_review')).toBe(
+      '/my-tasks?status=awaiting_review',
+    );
   });
   it('resolves workspace menu and detail URLs explicitly', () => {
     for (const path of [
@@ -60,6 +76,25 @@ describe('route resolution', () => {
 });
 
 describe('protected route policy', () => {
+  it('requires authentication for personal discovery views without closing public directories', () => {
+    for (const [path, search] of [
+      ['/requests', '?view=mine'],
+      ['/teams', '?view=mine'],
+      ['/teams', '?view=applications'],
+    ])
+      expect(isPrivateCommunityView(path, search)).toBe(true);
+    for (const [path, search] of [
+      ['/requests', ''],
+      ['/teams', ''],
+      ['/teams', '?view=recruiting'],
+      ['/teams/12', ''],
+    ])
+      expect(isPrivateCommunityView(path, search)).toBe(false);
+    expect(safeReturnTo('/teams?view=applications')).toBe(
+      '/teams?view=applications',
+    );
+  });
+
   it('protects every business URL including direct links and future routes', () => {
     for (const path of [
       '/dashboard',

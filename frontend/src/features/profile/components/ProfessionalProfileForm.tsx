@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SessionUser } from '../../auth';
+import { useAvatarUrl } from '../hooks/useAvatarUrl';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import {
@@ -28,6 +29,7 @@ export function ProfessionalProfileSection({
   const resource =
     useCommunityResource<ProfessionalProfile>('community/profile');
   const [message, setMessage] = useState('');
+  const avatar = useAvatarUrl(user.id, user.hasAvatar, user.version);
   if (resource.error)
     return (
       <section role="alert" className={panelClass}>
@@ -51,19 +53,29 @@ export function ProfessionalProfileSection({
               className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-tint text-xl font-semibold text-accent"
               aria-hidden="true"
             >
-              {user.fullName
-                .trim()
-                .split(/\s+/)
-                .map((part) => part[0])
-                .slice(-2)
-                .join('')}
+              {avatar ? (
+                <img
+                  src={avatar}
+                  alt="Ảnh đại diện"
+                  className="size-full rounded-2xl object-cover"
+                />
+              ) : (
+                user.fullName
+                  .trim()
+                  .split(/\s+/)
+                  .map((part) => part[0])
+                  .slice(-2)
+                  .join('')
+              )}
             </span>
             <div className="min-w-0">
               <h2 className="break-words text-xl font-bold">{user.fullName}</h2>
               <p className="mt-1 text-sm text-muted">
-                {profile.is_public
-                  ? 'Thông tin nghề nghiệp đang công khai'
-                  : 'Thông tin nghề nghiệp đang riêng tư'}
+                {profile.configured
+                  ? profile.is_public
+                    ? 'Thông tin nghề nghiệp đang công khai'
+                    : 'Thông tin nghề nghiệp đang riêng tư'
+                  : 'Chưa thiết lập hồ sơ nghề nghiệp'}
               </p>
             </div>
           </div>
@@ -81,38 +93,65 @@ export function ProfessionalProfileSection({
             </Button>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-3 border-t border-line pt-4">
-          {[
-            [profile.completedProjects, 'Dự án đã đóng góp'],
-            [profile.recognitionCount, 'Ghi nhận khách hàng'],
-            [profile.likes, 'Lượt thích hồ sơ'],
-          ].map(([count, label]) => (
-            <div key={String(label)}>
-              <p className="text-xl font-bold">{count}</p>
-              <p className="mt-1 text-xs text-muted">{label}</p>
+        {profile.configured && (
+          <>
+            <div className="grid grid-cols-3 gap-3 border-t border-line pt-4">
+              {[
+                [profile.completedProjects, 'Dự án đã đóng góp'],
+                [profile.recognitionCount, 'Ghi nhận khách hàng'],
+                [profile.likes, 'Lượt thích hồ sơ'],
+              ].map(([count, label]) => (
+                <div key={String(label)}>
+                  <p className="text-xl font-bold">{count}</p>
+                  <p className="mt-1 text-xs text-muted">{label}</p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <p className="text-xs text-muted">
-          Dự án và ghi nhận được tổng hợp từ các lần khách hàng đã nghiệm thu
-          trên TaskNest.
-        </p>
+            <p className="text-xs text-muted">
+              Dự án và ghi nhận được tổng hợp từ các lần khách hàng đã nghiệm
+              thu trên TaskNest.
+            </p>
+          </>
+        )}
       </section>
       {message && (
         <p role="status" className="rounded-xl bg-tint p-3 text-sm">
           {message}
         </p>
       )}
-      <ProfessionalProfileForm
-        key={profile.version ?? 'new'}
-        user={user}
-        profile={profile}
-        onReload={resource.reload}
-        onSaved={async () => {
-          await resource.reload();
-          setMessage('Đã lưu hồ sơ nghề nghiệp.');
-        }}
-      />
+      {!profile.configured ? (
+        <section className={panelClass + ' space-y-4'}>
+          <h2 className="text-xl font-semibold">
+            Bạn chưa thiết lập hồ sơ nghề nghiệp
+          </h2>
+          <p className="text-sm text-muted">
+            Giới thiệu chuyên môn và nhu cầu hợp tác để đội phát triển hoặc
+            khách hàng hiểu bạn hơn.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <a
+              className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent"
+              href="/setup?returnTo=%2Fprofile"
+            >
+              Thiết lập hồ sơ nghề nghiệp
+            </a>
+            <a className="px-4 py-2 text-sm text-muted" href="/dashboard">
+              Để sau
+            </a>
+          </div>
+        </section>
+      ) : (
+        <ProfessionalProfileForm
+          key={profile.version ?? 'new'}
+          user={user}
+          profile={profile}
+          onReload={resource.reload}
+          onSaved={async () => {
+            await resource.reload();
+            setMessage('Đã lưu hồ sơ nghề nghiệp.');
+          }}
+        />
+      )}
     </div>
   );
 }

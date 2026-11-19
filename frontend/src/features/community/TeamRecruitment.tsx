@@ -1,3 +1,5 @@
+import { useComposerField, useComposerStatus } from './composer.state';
+import { ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
@@ -90,7 +92,6 @@ export function RecruitmentBoard({
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [creating, setCreating] = useState(false);
   const resource = useCommunityResource<Page<Opening>>(
     team
       ? `community/teams/${team}/openings?page=${page}`
@@ -109,12 +110,22 @@ export function RecruitmentBoard({
             Tìm đội phù hợp với chuyên môn và thời gian bạn có thể tham gia.
           </p>
         </div>
-        {owner && (
-          <Button onClick={() => setCreating((value) => !value)}>
-            {creating
-              ? 'Đóng biểu mẫu tuyển dụng'
-              : 'Đăng tin tuyển thành viên'}
-          </Button>
+        {owner && team && resource.user && (
+          <ComposerEntry
+            user={resource.user}
+            scope={`team:${team}:opening:new`}
+            title="Đăng tin tuyển thành viên"
+            submitLabel="Đăng vị trí tuyển dụng"
+          >
+            <OpeningForm
+              team={team}
+              user={resource.user}
+              onSaved={async () => {
+                setPage(0);
+                await resource.reload();
+              }}
+            />
+          </ComposerEntry>
         )}
       </div>
       {!team && (
@@ -136,17 +147,6 @@ export function RecruitmentBoard({
           />
           <Button type="submit">Tìm cơ hội</Button>
         </form>
-      )}
-      {creating && owner && team && resource.user && (
-        <OpeningForm
-          team={team}
-          user={resource.user}
-          onSaved={async () => {
-            setCreating(false);
-            setPage(0);
-            await resource.reload();
-          }}
-        />
       )}
       {!resource.data ? (
         <p role="status">Đang tải tin tuyển dụng…</p>
@@ -188,16 +188,17 @@ function OpeningForm({
   user: string;
   onSaved: () => Promise<void>;
 }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [skills, setSkills] = useState('');
-  const [mode, setMode] = useState('REMOTE');
-  const [hours, setHours] = useState('20');
-  const [slots, setSlots] = useState('1');
-  const [closesOn, setClosesOn] = useState('');
+  const [title, setTitle] = useComposerField('title', '');
+  const [description, setDescription] = useComposerField('description', '');
+  const [skills, setSkills] = useComposerField('skills', '');
+  const [mode, setMode] = useComposerField('mode', 'REMOTE');
+  const [hours, setHours] = useComposerField('hours', '20');
+  const [slots, setSlots] = useComposerField('slots', '1');
+  const [closesOn, setClosesOn] = useComposerField('closesOn', '');
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -219,6 +220,7 @@ function OpeningForm({
         },
         'POST',
       );
+      composer?.complete();
       await onSaved();
     } catch (error) {
       setError(errorMessage(error));
@@ -228,7 +230,8 @@ function OpeningForm({
   }
   return (
     <form
-      className={panelClass + ' space-y-4'}
+      id={composer?.formId}
+      className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => void submit(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
@@ -314,9 +317,11 @@ function OpeningForm({
             {error}
           </p>
         )}
-        <Button type="submit" loading={busy}>
-          Đăng vị trí tuyển dụng
-        </Button>
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            Đăng vị trí tuyển dụng
+          </Button>
+        )}
       </fieldset>
     </form>
   );
@@ -335,7 +340,6 @@ function OpeningCard({
   onChanged: () => Promise<void>;
   onJoined?: () => Promise<void>;
 }) {
-  const [applying, setApplying] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -442,12 +446,18 @@ function OpeningCard({
       ) : (
         available &&
         (user ? (
-          <Button
-            kind="secondary"
-            onClick={() => setApplying((value) => !value)}
+          <ComposerEntry
+            user={user}
+            scope={`opening:${opening.id}:application`}
+            title="Ứng tuyển vị trí này"
+            submitLabel="Gửi đơn ứng tuyển"
           >
-            {applying ? 'Đóng đơn ứng tuyển' : 'Ứng tuyển vị trí này'}
-          </Button>
+            <ApplicationForm
+              opening={opening}
+              user={user}
+              onSaved={onChanged}
+            />
+          </ComposerEntry>
         ) : (
           <a
             className="text-sm font-semibold text-accent"
@@ -459,16 +469,6 @@ function OpeningCard({
             Đăng nhập để ứng tuyển
           </a>
         ))
-      )}
-      {applying && user && !opening.myApplication && available && (
-        <ApplicationForm
-          opening={opening}
-          user={user}
-          onSaved={async () => {
-            setApplying(false);
-            await onChanged();
-          }}
-        />
       )}
       {viewing && owner && user && (
         <Applications
@@ -493,12 +493,16 @@ function ApplicationForm({
   user: string;
   onSaved: () => Promise<void>;
 }) {
-  const [introduction, setIntroduction] = useState('');
-  const [skills, setSkills] = useState('');
-  const [hours, setHours] = useState(String(opening.weekly_hours));
-  const [consent, setConsent] = useState(false);
+  const [introduction, setIntroduction] = useComposerField('introduction', '');
+  const [skills, setSkills] = useComposerField('skills', '');
+  const [hours, setHours] = useComposerField(
+    'hours',
+    String(opening.weekly_hours),
+  );
+  const [consent, setConsent] = useComposerField('consent', false, false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -511,6 +515,7 @@ function ApplicationForm({
         { introduction, skills, weeklyHours: Number(hours), consent },
         'POST',
       );
+      composer?.complete();
       await onSaved();
     } catch (error) {
       setError(errorMessage(error));
@@ -520,7 +525,8 @@ function ApplicationForm({
   }
   return (
     <form
-      className="space-y-4 border-t border-line pt-4"
+      id={composer?.formId}
+      className={composer ? 'space-y-4' : 'space-y-4 border-t border-line pt-4'}
       onSubmit={(event) => void submit(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
@@ -577,9 +583,11 @@ function ApplicationForm({
             {error}
           </p>
         )}
-        <Button type="submit" loading={busy}>
-          Gửi đơn ứng tuyển
-        </Button>
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            Gửi đơn ứng tuyển
+          </Button>
+        )}
       </fieldset>
     </form>
   );
