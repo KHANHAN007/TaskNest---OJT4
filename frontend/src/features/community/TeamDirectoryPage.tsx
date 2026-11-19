@@ -1,3 +1,5 @@
+import { useComposerField, useComposerStatus } from './composer.state';
+import { ComposerDialog, ComposerEntry } from './ComposerDialog';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { Pagination } from './CommunityPagination';
 import { MarketplacePage } from './MarketplacePage';
@@ -70,7 +72,6 @@ function TeamDirectory() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
-  const [creating, setCreating] = useState(false);
   const [view] = useState(
     ['mine', 'recruiting', 'applications'].includes(
       new URLSearchParams(window.location.search).get('view') ?? '',
@@ -129,17 +130,19 @@ function TeamDirectory() {
           </p>
         </div>
         {resource.user && (
-          <Button onClick={() => setCreating((value) => !value)}>
-            {creating ? 'Đóng biểu mẫu' : 'Tạo hồ sơ đội'}
-          </Button>
+          <ComposerEntry
+            user={resource.user}
+            scope="team:new"
+            title="Tạo hồ sơ đội"
+            submitLabel="Tạo hồ sơ đội"
+          >
+            <TeamForm
+              user={resource.user}
+              onSaved={(id) => navigateTo('/teams/' + id)}
+            />
+          </ComposerEntry>
         )}
       </div>
-      {creating && resource.user && (
-        <TeamForm
-          user={resource.user}
-          onSaved={(id) => navigateTo('/teams/' + id)}
-        />
-      )}
       {resource.user && (
         <div className="flex gap-2" role="group" aria-label="Lọc đội">
           <Button
@@ -276,14 +279,22 @@ function TeamForm({
   team?: Team;
   onSaved: (id: number) => void;
 }) {
-  const [name, setName] = useState(team?.name ?? '');
-  const [description, setDescription] = useState(team?.description ?? '');
-  const [skills, setSkills] = useState(team?.skills ?? '');
-  const [accepting, setAccepting] = useState(team?.accepting_work ?? true);
+  const [name, setName] = useComposerField('name', team?.name ?? '');
+  const [description, setDescription] = useComposerField(
+    'description',
+    team?.description ?? '',
+  );
+  const [skills, setSkills] = useComposerField('skills', team?.skills ?? '');
+  const [accepting, setAccepting] = useComposerField(
+    'accepting',
+    team?.accepting_work ?? true,
+  );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -299,6 +310,7 @@ function TeamForm({
         },
         team ? 'PUT' : 'POST',
       );
+      composer?.complete();
       onSaved(team?.id ?? id);
     } catch (error) {
       setError(errorMessage(error));
@@ -308,8 +320,9 @@ function TeamForm({
   }
   return (
     <form
+      id={composer?.formId}
       onSubmit={(event) => void submit(event)}
-      className={panelClass + ' space-y-4'}
+      className={(composer ? '' : panelClass) + ' space-y-4'}
     >
       <h2 className="text-lg font-semibold">
         {team ? 'Chỉnh sửa hồ sơ đội' : 'Tạo hồ sơ đội công khai'}
@@ -360,9 +373,11 @@ function TeamForm({
           {error}
         </p>
       )}
-      <Button type="submit" loading={busy}>
-        Lưu hồ sơ
-      </Button>
+      {!composer && (
+        <Button type="submit" loading={busy}>
+          Lưu hồ sơ
+        </Button>
+      )}
     </form>
   );
 }
@@ -528,22 +543,31 @@ function TeamDetails({ id }: { id: string }) {
             {team.isOwner && (
               <Button
                 kind="secondary"
-                onClick={() => setEditing((value) => !value)}
+                aria-haspopup="dialog"
+                onClick={() => setEditing(true)}
               >
-                {editing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}
+                Chỉnh sửa hồ sơ
               </Button>
             )}
           </section>
           {editing && resource.user && (
-            <TeamForm
-              key={team.version}
-              user={resource.user}
-              team={team}
-              onSaved={() => {
-                setEditing(false);
-                void resource.reload();
-              }}
-            />
+            <ComposerDialog
+              user={resource.user!}
+              scope={`team:${id}:edit:${team.version}`}
+              title="Chỉnh sửa hồ sơ đội"
+              submitLabel="Lưu hồ sơ"
+              onClose={() => setEditing(false)}
+            >
+              <TeamForm
+                key={team.version}
+                user={resource.user}
+                team={team}
+                onSaved={() => {
+                  setEditing(false);
+                  void resource.reload();
+                }}
+              />
+            </ComposerDialog>
           )}
           <section>
             <h2 className="mb-3 text-xl font-semibold">Thành viên</h2>
@@ -554,7 +578,14 @@ function TeamDetails({ id }: { id: string }) {
                   href={'/members/' + member.user_id}
                   className={panelClass + ' hover:border-accent'}
                 >
-                  <div className="flex items-center gap-3"><UserAvatar userId={member.user_id} name={member.display_name} publicProfile /><h3 className="font-semibold">{member.display_name}</h3></div>
+                  <div className="flex items-center gap-3">
+                    <UserAvatar
+                      userId={member.user_id}
+                      name={member.display_name}
+                      publicProfile
+                    />
+                    <h3 className="font-semibold">{member.display_name}</h3>
+                  </div>
                   {member.specialty && (
                     <p className="mt-1 break-words text-sm text-accent">
                       {member.specialty}
@@ -643,7 +674,15 @@ function MemberDetails({ id }: { id: string }) {
             }
           >
             <div>
-              <div className="flex items-center gap-4"><UserAvatar userId={id} name={member.display_name} publicProfile className="!size-16 text-xl" /><h1 className="text-3xl font-bold">{member.display_name}</h1></div>
+              <div className="flex items-center gap-4">
+                <UserAvatar
+                  userId={id}
+                  name={member.display_name}
+                  publicProfile
+                  className="!size-16 text-xl"
+                />
+                <h1 className="text-3xl font-bold">{member.display_name}</h1>
+              </div>
               {member.professional?.headline && (
                 <p className="mt-2 break-words text-accent">
                   {member.professional.headline}

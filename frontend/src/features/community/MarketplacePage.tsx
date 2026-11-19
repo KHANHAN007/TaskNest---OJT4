@@ -1,3 +1,5 @@
+import { useComposerField, useComposerStatus } from './composer.state';
+import { ComposerEntry } from './ComposerDialog';
 import { ProposalDiscussion } from './ProposalDiscussion';
 import {
   useEffect,
@@ -6,6 +8,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ComponentProps,
 } from 'react';
 import { Modal } from '../../shared/ui/Modal';
 import { useSession } from '../auth';
@@ -1031,7 +1034,21 @@ function RequestProposals({
     </section>
   );
 }
-function ProposalForm({
+function ProposalForm(props: ComponentProps<typeof ProposalFormFields>) {
+  return (
+    <ComposerEntry
+      user={props.user}
+      scope={`request:${props.request.id}:team:${props.team}:proposal:${props.proposal?.version ?? 'new'}:request-version:${props.request.version}`}
+      title={
+        props.proposal ? 'Chỉnh sửa đề xuất thực hiện' : 'Gửi đề xuất thực hiện'
+      }
+      submitLabel={props.proposal ? 'Gửi lại đề xuất' : 'Gửi đề xuất'}
+    >
+      <ProposalFormFields {...props} />
+    </ComposerEntry>
+  );
+}
+function ProposalFormFields({
   request,
   team,
   user,
@@ -1044,14 +1061,22 @@ function ProposalForm({
   proposal?: Proposal;
   onSaved: () => Promise<void>;
 }) {
-  const [plan, setPlan] = useState(proposal?.plan ?? '');
-  const [amount, setAmount] = useState(
+  const [plan, setPlan] = useComposerField('plan', proposal?.plan ?? '');
+  const [amount, setAmount] = useComposerField(
+    'amount',
     proposal?.amount == null ? '' : String(proposal.amount),
   );
-  const [start, setStart] = useState(proposal?.starts_on ?? '');
-  const [end, setEnd] = useState(proposal?.ends_on ?? request.desired_delivery);
+  const [start, setStart] = useComposerField(
+    'start',
+    proposal?.starts_on ?? '',
+  );
+  const [end, setEnd] = useComposerField(
+    'end',
+    proposal?.ends_on ?? request.desired_delivery,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const composer = useComposerStatus(busy, error);
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -1072,6 +1097,7 @@ function ProposalForm({
         },
         'PUT',
       );
+      composer?.complete();
       await onSaved();
     } catch (error) {
       setError(errorMessage(error));
@@ -1081,7 +1107,8 @@ function ProposalForm({
   }
   return (
     <form
-      className="space-y-4 border-t border-line pt-4"
+      id={composer?.formId}
+      className={composer ? 'space-y-4' : 'space-y-4 border-t border-line pt-4'}
       onSubmit={(event) => void save(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
@@ -1135,9 +1162,11 @@ function ProposalForm({
             {error}
           </p>
         )}
-        <Button type="submit" loading={busy}>
-          {proposal ? 'Gửi lại đề xuất' : 'Gửi đề xuất'}
-        </Button>
+        {!composer && (
+          <Button type="submit" loading={busy}>
+            {proposal ? 'Gửi lại đề xuất' : 'Gửi đề xuất'}
+          </Button>
+        )}
       </fieldset>
     </form>
   );
