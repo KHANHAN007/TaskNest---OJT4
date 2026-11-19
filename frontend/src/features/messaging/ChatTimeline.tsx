@@ -1,0 +1,71 @@
+import { useState, type ReactNode } from 'react';
+import { Icon } from '../../shared/ui/Icon';
+import { getChatTimestamp, startsChatTimeGroup } from './chat-time';
+import type { ChatMessage } from './messaging.api';
+
+export function ChatInboxTime({ value, now }: { value?: string; now: Date }) {
+  const timestamp = value ? getChatTimestamp(value, now) : undefined;
+  if (!timestamp) return null;
+  return (
+    <time dateTime={timestamp.dateTime} title={timestamp.exact} className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted">
+      {timestamp.inbox}
+    </time>
+  );
+}
+
+export function ChatTimeline({
+  messages,
+  userId,
+  renderMessage,
+}: {
+  messages: ChatMessage[];
+  userId: string;
+  renderMessage: (message: ChatMessage, own: boolean) => ReactNode;
+}) {
+  const [expandedId, setExpandedId] = useState<number>();
+  const now = new Date();
+
+  return messages.map((message, index) => {
+    const own = message.sender_user_id === userId;
+    const timestamp = getChatTimestamp(message.created_at, now);
+    const startsGroup = timestamp && startsChatTimeGroup(messages[index - 1]?.created_at, message.created_at);
+    const expanded = expandedId === message.id;
+
+    return (
+      <div key={message.id}>
+        {startsGroup && (
+          <div className="mb-2 flex items-center gap-2 px-1 py-1 text-[11px] font-medium text-muted">
+            <span aria-hidden="true" className="h-px flex-1 bg-line" />
+            <time dateTime={timestamp.dateTime} title={timestamp.exact} className="tabular-nums">
+              {timestamp.timeline}
+            </time>
+            <span aria-hidden="true" className="h-px flex-1 bg-line" />
+          </div>
+        )}
+        <div className={'group/message flex items-center gap-0.5 ' + (own ? 'flex-row-reverse' : '')}>
+          <div className="min-w-0 max-w-[calc(100%-2.25rem)]" title={timestamp?.exact}>
+            {renderMessage(message, own)}
+          </div>
+          {timestamp && (
+            <button
+              type="button"
+              aria-label="Xem giờ gửi"
+              aria-expanded={expanded}
+              title={timestamp.exact}
+              onClick={() => setExpandedId(expanded ? undefined : message.id)}
+              className={'grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-field hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ' +
+                (expanded ? 'bg-field' : '[@media(hover:hover)]:opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100')}
+            >
+              <Icon name="clock" size={15} />
+            </button>
+          )}
+        </div>
+        {timestamp && expanded && (
+          <time dateTime={timestamp.dateTime} className={'mt-1 block px-2 text-[11px] tabular-nums text-muted ' + (own ? 'text-right' : '')}>
+            {timestamp.exact}
+          </time>
+        )}
+      </div>
+    );
+  });
+}
