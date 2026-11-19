@@ -23,6 +23,7 @@ import {
 } from '../community/community.api';
 import {
   chatLaunch,
+  chatMessagePreview,
   chatQuery,
   filterConversations,
   kindLabel,
@@ -32,6 +33,9 @@ import {
   type ChatSpaces,
   type ChatKind,
 } from './messaging.api';
+import { ChatComposer } from './ChatComposer';
+import { ChatMessageImage } from './ChatMessageImage';
+import { useChatComposerState } from './chat-drafts';
 const path = (id: number) => areaHref('/messages?conversation=' + id);
 const time = (value: string) =>
   new Date(value).toLocaleString('vi-VN', {
@@ -52,9 +56,6 @@ export function MessagesPage({ user }: { user: SessionUser }) {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [conversationFilter, setConversationFilter] = useState('');
-  const [drafts, setDrafts] = useState<
-    Record<number, { body: string; clientId: string }>
-  >({});
   const reloadInbox = inbox.reload;
   useEffect(() => {
     const launch = chatLaunch(search);
@@ -173,7 +174,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
                     ? (room.lastMessage.sender_user_id === user.id
                         ? 'Bạn: '
                         : room.lastMessage.sender_name + ': ') +
-                      room.lastMessage.body
+                      chatMessagePreview(room.lastMessage)
                     : 'Bắt đầu cuộc trò chuyện'}
                 </p>
                 {room.lastMessage && (
@@ -224,15 +225,6 @@ export function MessagesPage({ user }: { user: SessionUser }) {
             key={user.id + '/' + selected}
             id={selected}
             user={user.id}
-            draft={drafts[selected]}
-            onDraft={(value) =>
-              setDrafts((previous) => {
-                const next = { ...previous };
-                if (value) next[selected] = value;
-                else delete next[selected];
-                return next;
-              })
-            }
             onChanged={inbox.reload}
           />
         ) : (
@@ -428,14 +420,10 @@ function NewConversation({
 function Thread({
   id,
   user,
-  draft,
-  onDraft,
   onChanged,
 }: {
   id: number;
   user: string;
-  draft?: { body: string; clientId: string };
-  onDraft: (value?: { body: string; clientId: string }) => void;
   onChanged: () => Promise<void>;
 }) {
   const [before, setBefore] = useState<number | null>(null);
@@ -445,8 +433,7 @@ function Thread({
     8000,
   );
   const data = resource.data;
-  const [body, setBody] = useState(draft?.body ?? '');
-  const clientId = useRef(draft?.clientId ?? crypto.randomUUID());
+  const { sending } = useChatComposerState(user, id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [readError, setReadError] = useState('');
@@ -494,33 +481,8 @@ function Thread({
         reading.current = 0;
       });
   }, [data, visible, atBottom, before, id, user, onChanged]);
-  async function send(event: FormEvent) {
-    event.preventDefault();
-    if (busy || !body.trim() || !data?.canSend) return;
-    setBusy(true);
-    setError('');
-    try {
-      await communityRequest(
-        'community/chat/' + id + '/messages',
-        user,
-        { body, clientId: clientId.current },
-        'POST',
-      );
-      setBody('');
-      clientId.current = crypto.randomUUID();
-      onDraft();
-      setBefore(null);
-      setAtBottom(true);
-      await resource.reload();
-      await onChanged();
-    } catch (error) {
-      setError(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
   async function block() {
-    if (!data || busy) return;
+    if (!data || busy || sending) return;
     setBusy(true);
     setError('');
     try {
@@ -591,7 +553,7 @@ function Thread({
             )}
             {data.kind === 'DIRECT' && (
               <button
-                disabled={busy}
+                disabled={busy || sending}
                 onClick={() => void block()}
                 className="ml-auto text-muted"
               >
@@ -693,9 +655,14 @@ function Thread({
                   {time(message.created_at)}
                 </time>
               </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
-                {message.body}
-              </p>
+              {message.body && (
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
+                  {message.body}
+                </p>
+              )}
+              {!!message.has_image && (
+                <ChatMessageImage conversationId={id} messageId={message.id} userId={user} />
+              )}
               {own && (
                 <p className="mt-1 text-right text-[10px] text-muted">
                   {read.length
@@ -725,41 +692,15 @@ function Thread({
         </p>
       )}
       {data?.canSend && !resource.error ? (
-        <form
-          className="shrink-0 space-y-2 border-t border-line p-4"
-          onSubmit={(event) => void send(event)}
-        >
-          <label
-            className="block text-xs font-semibold"
-            htmlFor={'chat-compose-' + id}
-          >
-            Tin nhắn
-          </label>
-          <textarea
-            id={'chat-compose-' + id}
-            className={inputClass + ' max-h-36 resize-y'}
-            rows={2}
-            maxLength={4000}
-            disabled={busy}
-            value={body}
-            onChange={(event) => {
-              const value = event.target.value;
-              setBody(value);
-              clientId.current = crypto.randomUUID();
-              onDraft({ body: value, clientId: clientId.current });
-            }}
-            placeholder="Nhập tin nhắn…"
-          />
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[11px] text-muted">
-              {body.length}/4000 · Nội dung chưa gửi được giữ khi chuyển cuộc
-              trò chuyện.
-            </p>
-            <Button type="submit" loading={busy} disabled={!body.trim()}>
-              Gửi tin nhắn
-            </Button>
-          </div>
-        </form>
+        <ChatComposer
+          conversationId={id}
+          userId={user}
+          disabled={busy}
+          onSent={() => {
+            setBefore(null);
+            setAtBottom(true);
+          }}
+        />
       ) : (
         data && (
           <p className="shrink-0 border-t border-line p-4 text-sm text-muted">

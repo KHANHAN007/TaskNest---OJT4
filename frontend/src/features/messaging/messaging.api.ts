@@ -1,5 +1,6 @@
-import { ApiError } from '../../shared/api/client';
+import { ApiError, requestBlob, requestForm } from '../../shared/api/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { authenticatedAccessToken } from '../auth';
 import { communityRequest, errorMessage } from '../community/community.api';
 export type ChatKind = 'DIRECT' | 'TEAM' | 'PROJECT';
 export type ChatMessage = {
@@ -8,6 +9,12 @@ export type ChatMessage = {
   sender_name: string;
   body: string;
   created_at: string;
+  has_image?: boolean | 0 | 1;
+};
+export type ChatDraft = {
+  body: string;
+  clientId: string;
+  image?: File;
 };
 export type Conversation = {
   id: number;
@@ -41,6 +48,35 @@ export const kindLabel = {
   TEAM: 'Nội bộ đội',
   PROJECT: 'Trao đổi dự án',
 };
+export const chatImageMaxBytes = 5 * 1024 * 1024;
+
+export function chatMessagePreview(message: ChatMessage) {
+  if (message.has_image) return message.body ? '📷 ' + message.body : 'Đã gửi ảnh';
+  return message.body;
+}
+
+export async function sendChatMessage(id: number, userId: string, draft: ChatDraft) {
+  const path = 'community/chat/' + id + '/messages';
+  const { body, clientId, image } = draft;
+  if (!image) return communityRequest<number>(path, userId, { body, clientId }, 'POST');
+  const form = new FormData();
+  form.set('clientId', clientId);
+  if (body.trim()) form.set('body', body);
+  form.set('file', image);
+  const token = await authenticatedAccessToken(userId);
+  const response = await requestForm<{ data: number }>('/api/work/' + path, form, token);
+  return response.data;
+}
+
+export async function chatImageBlob(id: number, messageId: number, userId: string) {
+  const token = await authenticatedAccessToken(userId);
+  const blob = await requestBlob(`/api/work/community/chat/${id}/messages/${messageId}/image`, token);
+  if (blob.type !== 'image/jpeg' && blob.type !== 'image/png') {
+    throw new Error('Không thể hiển thị định dạng ảnh này.');
+  }
+  return blob;
+}
+
 export function filterConversations(items: Conversation[], query: string) {
   const normalized = query.trim().toLocaleLowerCase();
   if (!normalized) return items;
@@ -48,7 +84,7 @@ export function filterConversations(items: Conversation[], query: string) {
     [
       room.title,
       kindLabel[room.kind],
-      room.lastMessage?.body,
+      room.lastMessage && chatMessagePreview(room.lastMessage),
       room.lastMessage?.sender_name,
     ]
       .filter((value): value is string => Boolean(value))
@@ -93,6 +129,7 @@ export function useChatResource<T>(
     const timer = window.setInterval(update, interval);
     window.addEventListener('tasknest:sync', update);
     window.addEventListener('tasknest:chat-read', update);
+    window.addEventListener('tasknest:chat-sent', update);
     window.addEventListener('focus', update);
     document.addEventListener('visibilitychange', update);
     const cancel = () => {
@@ -103,6 +140,7 @@ export function useChatResource<T>(
       clearInterval(timer);
       window.removeEventListener('tasknest:sync', update);
       window.removeEventListener('tasknest:chat-read', update);
+      window.removeEventListener('tasknest:chat-sent', update);
       window.removeEventListener('focus', update);
       document.removeEventListener('visibilitychange', update);
     };

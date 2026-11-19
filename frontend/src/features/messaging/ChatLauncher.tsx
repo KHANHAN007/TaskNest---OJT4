@@ -1,85 +1,247 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '../auth';
-import { usePathname } from '../../app/router/usePathname';
 import { areaHref } from '../../app/router/location';
+import { Avatar } from '../../shared/ui/Avatar';
 import { Icon } from '../../shared/ui/Icon';
-import { Button } from '../../shared/ui/Button';
-import { communityRequest, errorMessage, inputClass } from '../community/community.api';
-import { kindLabel, useChatResource, type ChatHistory, type ChatList } from './messaging.api';
+import { communityRequest } from '../community/community.api';
+import { ChatComposer } from './ChatComposer';
+import { ChatMessageImage } from './ChatMessageImage';
+import {
+  chatMessagePreview,
+  kindLabel,
+  useChatResource,
+  type ChatHistory,
+  type ChatList,
+  type Conversation,
+} from './messaging.api';
 
-export function ChatLauncher({ guest = false, unreadCount = 0 }: { guest?: boolean; unreadCount?: number }) {
+const launcherClass = 'fixed bottom-20 right-5 z-30 grid size-12 place-items-center rounded-full border border-accent/20 bg-accent text-on-accent shadow-lg hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
+const headerActionClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-2 text-xs font-semibold text-accent hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent';
+
+export function ChatLauncher({
+  guest = false,
+  unreadCount = 0,
+}: {
+  guest?: boolean;
+  unreadCount?: number;
+}) {
   const session = useSession();
-  const pathname = usePathname();
-  const user = session.status === 'authenticated' && session.user.emailVerified ? session.user.id : undefined;
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<number | null>(null);
-  const inbox = useChatResource<ChatList>(user ? '?page=0' : null, user, 15000);
-  if (pathname === '/messages' || pathname === '/setup' || (!user && !guest)) return null;
-  const label = user ? unreadCount ? `Tin nhắn · ${unreadCount} chưa đọc` : 'Tin nhắn' : 'Đăng nhập để nhắn tin';
-  if (!user) return (
-    <a href={'/login?returnTo=' + encodeURIComponent(areaHref('/messages'))} aria-label={label} title="Tin nhắn" className="fixed bottom-20 right-5 z-30 flex size-12 items-center justify-center rounded-full border border-accent/20 bg-accent text-white shadow-lg transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+  if (session.status === 'authenticated' && session.user.emailVerified) {
+    return <SignedInLauncher key={session.user.id} user={session.user.id} unreadCount={unreadCount} />;
+  }
+  return guest ? (
+    <a
+      href={'/login?returnTo=' + encodeURIComponent(areaHref('/messages'))}
+      aria-label="Đăng nhập để nhắn tin"
+      title="Đăng nhập để nhắn tin"
+      className={launcherClass}
+    >
       <Icon name="message" size={23} />
     </a>
-  );
+  ) : null;
+}
+
+function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: number }) {
+  const [open, setOpen] = useState(false);
+  const [room, setRoom] = useState<Conversation>();
+  const launcher = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const inbox = useChatResource<ChatList>(open && !room ? '?page=0' : null, user, 15000);
+  const fullHref = areaHref(room ? '/messages?conversation=' + room.id : '/messages');
+
+  useEffect(() => {
+    if (open) heading.current?.focus();
+  }, [open, room?.id]);
+
+  function close() {
+    setOpen(false);
+    launcher.current?.focus();
+  }
+
   return (
     <>
-      {open && <ChatPopover user={user} inbox={inbox.data} inboxError={inbox.error} selected={selected ?? inbox.data?.items[0]?.id ?? null} onSelect={setSelected} onRefresh={inbox.reload} onClose={() => setOpen(false)} />}
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-label={label} aria-expanded={open} title="Tin nhắn" className="fixed bottom-20 right-5 z-30 flex size-12 items-center justify-center rounded-full border border-accent/20 bg-accent text-white shadow-lg transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+      <button
+        ref={launcher}
+        type="button"
+        onClick={() => (open ? close() : setOpen(true))}
+        aria-label={open ? 'Thu gọn tin nhắn' : unreadCount ? 'Tin nhắn · ' + unreadCount + ' chưa đọc' : 'Tin nhắn'}
+        aria-expanded={open}
+        aria-controls={open ? 'quick-chat' : undefined}
+        title={open ? 'Thu gọn tin nhắn' : 'Tin nhắn'}
+        className={launcherClass}
+      >
         <Icon name={open ? 'close' : 'message'} size={23} />
-        {!!unreadCount && <span className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-surface bg-danger px-1 text-center text-[10px] font-bold leading-5 text-white">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+        {unreadCount > 0 && (
+          <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-surface bg-danger px-1 text-center text-[10px] font-bold leading-5 text-white">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
       </button>
+      {open && (
+        <section
+          id="quick-chat"
+          aria-label="Cửa sổ tin nhắn"
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Escape' &&
+              !event.defaultPrevented &&
+              !document.querySelector('dialog[open]')
+            ) {
+              event.stopPropagation();
+              close();
+            }
+          }}
+          className="fixed bottom-[8.5rem] right-5 z-[35] flex h-[min(31rem,calc(100dvh-9.5rem))] w-[min(24rem,calc(100vw-2.5rem))] min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        >
+          <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2">
+            {room && (
+              <button
+                type="button"
+                title="Danh sách cuộc trò chuyện"
+                aria-label="Danh sách cuộc trò chuyện"
+                className={headerActionClass}
+                onClick={() => setRoom(undefined)}
+              >
+                <span className="rotate-180"><Icon name="arrow" size={17} /></span>
+              </button>
+            )}
+            {room && <Avatar name={room.title} />}
+            <div className="min-w-0 flex-1">
+              <h2 ref={heading} tabIndex={-1} className="truncate text-sm font-semibold focus:outline-none">
+                {room?.title ?? 'Tin nhắn'}
+              </h2>
+              <p className="truncate text-xs text-muted">
+                {room ? kindLabel[room.kind] : 'Cuộc trò chuyện gần đây'}
+              </p>
+            </div>
+            <a href={fullHref} className={headerActionClass} onClick={(event) => {
+              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setOpen(false);
+            }}>
+              Mở toàn trang
+            </a>
+            <button type="button" onClick={close} aria-label="Thu gọn cửa sổ tin nhắn" title="Thu gọn" className={headerActionClass}>
+              <Icon name="close" size={17} />
+            </button>
+          </header>
+          {room ? <QuickThread key={room.id} room={room} user={user} /> : (
+            <div className="min-h-0 flex-1 overflow-y-auto p-2" aria-label="Cuộc trò chuyện gần đây">
+              {inbox.error && (
+                <div className="space-y-2 p-3 text-sm">
+                  <p role="alert" className="text-danger">{inbox.error}</p>
+                  <button type="button" className={headerActionClass} onClick={() => void inbox.reload()}>Thử lại</button>
+                </div>
+              )}
+              {!inbox.data && !inbox.error && <p role="status" className="p-3 text-sm text-muted">Đang tải cuộc trò chuyện…</p>}
+              {inbox.data?.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent"
+                  onClick={() => setRoom(item)}
+                >
+                  <Avatar name={item.title} tone={item.kind === 'DIRECT' ? 'blue' : 'neutral'} />
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-sm">{item.title}</strong>
+                    <span className="block truncate text-xs text-muted">
+                      {item.lastMessage ? chatMessagePreview(item.lastMessage) : kindLabel[item.kind]}
+                    </span>
+                  </span>
+                  {item.unread > 0 && (
+                    <span aria-label={item.unread + ' tin chưa đọc'} className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent">
+                      {item.unread}
+                    </span>
+                  )}
+                </button>
+              ))}
+              {inbox.data && !inbox.data.items.length && (
+                <p className="p-4 text-sm text-muted">
+                  Chưa có cuộc trò chuyện. Mở trang Tin nhắn để bắt đầu trao đổi với thành viên, đội hoặc dự án.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
 }
 
-function ChatPopover({ user, inbox, inboxError, selected, onSelect, onRefresh, onClose }: { user: string; inbox?: ChatList; inboxError?: string; selected: number | null; onSelect: (id: number) => void; onRefresh: () => Promise<void>; onClose: () => void }) {
-  const selectedRoom = inbox?.items.find((item) => item.id === selected);
-  const fullHref = selected ? areaHref('/messages?conversation=' + selected) : areaHref('/messages');
-  return (
-    <section aria-label="Cửa sổ tin nhắn" className="fixed bottom-36 right-5 z-30 flex h-[min(560px,calc(100dvh-10rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3">
-        <div className="min-w-0"><h2 className="truncate font-semibold">Tin nhắn</h2><p className="text-xs text-muted">Trao đổi nhanh trong TaskNest</p></div>
-        <div className="flex shrink-0 items-center gap-1"><a href={fullHref} className="rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-tint">Mở toàn trang</a><button type="button" onClick={onClose} aria-label="Đóng cửa sổ tin nhắn" className="rounded-lg p-2 text-muted hover:bg-tint hover:text-ink"><Icon name="close" size={17} /></button></div>
-      </header>
-      {inboxError && <p role="alert" className="border-b border-line p-3 text-xs text-danger">{inboxError}</p>}
-      <div className="grid min-h-0 flex-1 grid-cols-[132px_minmax(0,1fr)]">
-        <aside className="min-h-0 overflow-y-auto border-r border-line bg-field/50" aria-label="Cuộc trò chuyện gần đây">
-          {inbox?.items.map((room) => <button type="button" key={room.id} onClick={() => onSelect(room.id)} className={'block w-full border-b border-line p-3 text-left hover:bg-tint ' + (selected === room.id ? 'bg-tint' : '')}><strong className="block truncate text-xs">{room.title}</strong><span className="mt-1 block truncate text-[10px] text-accent">{kindLabel[room.kind]}</span><span className="mt-1 block truncate text-[10px] text-muted">{room.lastMessage?.body ?? 'Chưa có tin nhắn'}</span>{room.unread > 0 && <span className="mt-1 inline-flex rounded-full bg-danger px-1.5 text-[10px] font-bold text-white">{room.unread}</span>}</button>)}
-          {inbox && !inbox.items.length && <p className="p-3 text-xs text-muted">Chưa có cuộc trò chuyện.</p>}
-          {!inbox && !inboxError && <p role="status" className="p-3 text-xs text-muted">Đang tải…</p>}
-          <button type="button" onClick={() => void onRefresh()} className="m-2 text-[11px] font-semibold text-accent">Cập nhật</button>
-        </aside>
-        {selectedRoom ? <PopoverThread key={selectedRoom.id} id={selectedRoom.id} user={user} title={selectedRoom.title} onChanged={onRefresh} /> : <div className="flex items-center justify-center p-5 text-center text-xs text-muted">Chọn một cuộc trò chuyện để xem nhanh.</div>}
-      </div>
-    </section>
-  );
-}
+function QuickThread({ room, user }: { room: Conversation; user: string }) {
+  const resource = useChatResource<ChatHistory>('/' + room.id, user, 8000);
+  const data = resource.data;
+  const scroll = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const lastRead = useRef(0);
+  const [visible, setVisible] = useState(!document.hidden);
+  const latest = data?.items.at(-1)?.id;
 
-function PopoverThread({ id, user, title, onChanged }: { id: number; user: string; title: string; onChanged: () => Promise<void> }) {
-  const resource = useChatResource<ChatHistory>('/' + id, user, 8000);
-  const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function send(event: FormEvent) {
-    event.preventDefault();
-    if (busy || !body.trim() || !resource.data?.canSend) return;
-    setBusy(true); setError('');
-    try {
-      await communityRequest('community/chat/' + id + '/messages', user, { body, clientId: crypto.randomUUID() }, 'POST');
-      setBody(''); await resource.reload(); await onChanged();
-    } catch (cause) { setError(errorMessage(cause)); } finally { setBusy(false); }
-  }
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+
+  const markRead = useCallback(() => {
+    if (!latest || resource.error || document.hidden || !stick.current || latest <= Math.max(data?.myReadId ?? 0, lastRead.current)) return;
+    lastRead.current = latest;
+    void communityRequest('community/chat/' + room.id + '/read', user, { messageId: latest }, 'PUT')
+      .then(() => window.dispatchEvent(new Event('tasknest:chat-read')))
+      .catch(() => { if (lastRead.current === latest) lastRead.current = 0; });
+  }, [latest, resource.error, data?.myReadId, room.id, user]);
+
+  useEffect(() => {
+    if (stick.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [data, latest]);
+  useEffect(() => {
+    if (visible) markRead();
+  }, [data, visible, markRead]);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 border-b border-line px-3 py-2"><strong className="block truncate text-sm">{title}</strong><span className="text-[10px] text-muted">{resource.data ? kindLabel[resource.data.kind] : 'Đang tải…'}</span></div>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-panel/30 p-3">
-        {resource.error && <p role="alert" className="text-xs text-danger">{resource.error}</p>}
-        {resource.data?.items.map((message) => <p key={message.id} className={'max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs ' + (message.sender_user_id === user ? 'ml-auto bg-tint' : 'bg-field')}>{message.body}</p>)}
-        {!resource.data && !resource.error && <p role="status" className="text-xs text-muted">Đang tải tin nhắn…</p>}
-        {resource.data && !resource.data.items.length && <p className="py-5 text-center text-xs text-muted">Chưa có tin nhắn.</p>}
+    <>
+      <div
+        ref={scroll}
+        onScroll={(event) => {
+          const box = event.currentTarget;
+          stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+          markRead();
+        }}
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-panel/30 p-3"
+        aria-label="Lịch sử tin nhắn"
+      >
+        {resource.error && (
+          <div className="space-y-2 text-sm">
+            <p role="alert" className="text-danger">{resource.error}</p>
+            <button type="button" className={headerActionClass} onClick={() => void resource.reload()}>Thử lại</button>
+          </div>
+        )}
+        {!data && !resource.error && <p role="status" className="text-sm text-muted">Đang tải tin nhắn…</p>}
+        {data && data.items.length === 0 && <p className="p-4 text-center text-sm text-muted">Chưa có tin nhắn.</p>}
+        {data?.items.map((message) => {
+          const own = message.sender_user_id === user;
+          return (
+            <article key={message.id} className={'w-fit max-w-[90%] space-y-1 rounded-2xl px-3 py-2 text-sm ' + (own ? 'ml-auto bg-tint' : 'bg-surface')}>
+              {!own && data.kind !== 'DIRECT' && <p className="text-xs font-semibold text-muted">{message.sender_name}</p>}
+              {message.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>}
+              {!!message.has_image && <ChatMessageImage compact conversationId={room.id} messageId={message.id} userId={user} />}
+            </article>
+          );
+        })}
       </div>
-      {error && <p role="alert" className="px-3 text-[11px] text-danger">{error}</p>}
-      {resource.data?.canSend ? <form onSubmit={(event) => void send(event)} className="flex shrink-0 gap-2 border-t border-line p-3"><label className="sr-only" htmlFor={'popover-chat-' + id}>Tin nhắn</label><input id={'popover-chat-' + id} value={body} onChange={(event) => setBody(event.target.value)} maxLength={4000} disabled={busy} className={inputClass + ' min-w-0 flex-1'} placeholder="Nhập tin nhắn…" /><Button type="submit" icon="arrow" loading={busy} disabled={!body.trim()} aria-label="Gửi tin nhắn" /></form> : <p className="border-t border-line p-3 text-xs text-muted">Cuộc trò chuyện này đang chỉ đọc.</p>}
-    </div>
+      {data?.canSend && !resource.error ? (
+        <ChatComposer
+          compact
+          conversationId={room.id}
+          userId={user}
+          onSent={async () => {
+            stick.current = true;
+            await resource.reload();
+          }}
+        />
+      ) : data && (
+        <p className="border-t border-line p-3 text-xs text-muted">
+          Cuộc trò chuyện này đang chỉ đọc.
+        </p>
+      )}
+    </>
   );
 }
