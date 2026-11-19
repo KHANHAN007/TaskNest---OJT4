@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getSessionSnapshot, subscribeSession } from '../auth/model/session.store';
-import type { ChatDraft } from './messaging.api';
+import type { ChatDraft, ChatReplyTarget } from './messaging.api';
 
 type ComposerState = {
   draft?: ChatDraft;
@@ -53,6 +53,37 @@ export function updateChatComposerState(
   if (state.draft || state.sending || state.error) drafts.set(id, state);
   else drafts.delete(id);
   notify();
+}
+
+export function setChatReplyTarget(
+  userId: string,
+  id: number,
+  target: ChatReplyTarget,
+) {
+  const current = getChatComposerState(userId, id);
+  if (current.sending) return;
+  updateChatComposerState(userId, id, {
+    draft: {
+      ...(current.draft ?? { body: '', clientId: crypto.randomUUID() }),
+      clientId: crypto.randomUUID(),
+      replyTo: {
+        id: target.id,
+        sender_user_id: target.sender_user_id,
+        sender_name: target.sender_name,
+        body: target.body,
+        has_image: target.has_image,
+      },
+    },
+  });
+}
+
+export function clearChatReplyTarget(userId: string, id: number) {
+  const current = getChatComposerState(userId, id);
+  if (current.sending || !current.draft?.replyTo) return;
+  const draft = { ...current.draft };
+  delete draft.replyTo;
+  if (!draft.body && !draft.image) updateChatComposerState(userId, id, {});
+  else updateChatComposerState(userId, id, { draft: { ...draft, clientId: crypto.randomUUID() } });
 }
 
 export function useChatComposerState(userId: string, id: number) {

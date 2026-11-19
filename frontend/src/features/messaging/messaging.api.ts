@@ -10,11 +10,17 @@ export type ChatMessage = {
   body: string;
   created_at: string;
   has_image?: boolean | 0 | 1;
+  reply_to?: ChatReplyTarget | null;
 };
+export type ChatReplyTarget = Pick<
+  ChatMessage,
+  'id' | 'sender_user_id' | 'sender_name' | 'body' | 'has_image'
+>;
 export type ChatDraft = {
   body: string;
   clientId: string;
   image?: File;
+  replyTo?: ChatReplyTarget;
 };
 export type Conversation = {
   id: number;
@@ -59,13 +65,23 @@ export function chatMessagePreview(message: ChatMessage) {
   return message.body;
 }
 
+export function chatMessageInput(draft: ChatDraft) {
+  return {
+    body: draft.body,
+    clientId: draft.clientId,
+    replyToMessageId: draft.replyTo?.id,
+  };
+}
+
 export async function sendChatMessage(id: number, userId: string, draft: ChatDraft) {
   const path = 'community/chat/' + id + '/messages';
-  const { body, clientId, image } = draft;
-  if (!image) return communityRequest<number>(path, userId, { body, clientId }, 'POST');
+  const { image } = draft;
+  const input = chatMessageInput(draft);
+  if (!image) return communityRequest<number>(path, userId, input, 'POST');
   const form = new FormData();
-  form.set('clientId', clientId);
-  if (body.trim()) form.set('body', body);
+  form.set('clientId', input.clientId);
+  if (input.body.trim()) form.set('body', input.body);
+  if (input.replyToMessageId) form.set('replyToMessageId', String(input.replyToMessageId));
   form.set('file', image);
   const token = await authenticatedAccessToken(userId);
   const response = await requestForm<{ data: number }>('/api/work/' + path, form, token);

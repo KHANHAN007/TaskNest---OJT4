@@ -8,6 +8,7 @@ import { ChatComposer } from './ChatComposer';
 import { ChatMessageImage } from './ChatMessageImage';
 import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
 import { chatReceipt } from './chat-receipts';
+import { setChatReplyTarget } from './chat-drafts';
 import {
   chatMessagePreview,
   kindLabel,
@@ -228,7 +229,7 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         {!data && !resource.error && <p role="status" className="text-sm text-muted">Đang tải tin nhắn…</p>}
         {data && data.items.length === 0 && <p className="p-4 text-center text-sm text-muted">Chưa có tin nhắn.</p>}
         {data && (
-          <ChatTimeline messages={data.items} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} renderMessage={(message, own) => (
+          <ChatTimeline messages={data.items} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, room.id, message) : undefined} renderMessage={(message, own) => (
             <article className={'w-fit max-w-[88%] space-y-1 rounded-[1.15rem] px-3.5 py-2.5 text-sm leading-5 shadow-sm transition ' + (own ? 'rounded-br-md bg-accent text-on-accent shadow-accent/15' : 'rounded-bl-md border border-line/80 bg-surface text-ink shadow-black/5')}>
               {!own && data.kind !== 'DIRECT' && <p className="break-words text-xs font-semibold text-muted">{message.sender_name}</p>}
               {message.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>}

@@ -19,12 +19,14 @@ export function ChatTimeline({
   userId,
   unreadAfterId,
   highlightMessageId,
+  onReply,
   renderMessage,
 }: {
   messages: ChatMessage[];
   userId: string;
   unreadAfterId?: number;
   highlightMessageId?: number;
+  onReply?: (message: ChatMessage) => void;
   renderMessage: (message: ChatMessage, own: boolean) => ReactNode;
 }) {
   const [expandedId, setExpandedId] = useState<number>();
@@ -63,8 +65,25 @@ export function ChatTimeline({
         )}
         <div className={'group/message flex items-center gap-0.5 ' + (own ? 'flex-row-reverse' : '')}>
           <div className="min-w-0 max-w-[calc(100%-2.25rem)]" title={timestamp?.exact}>
+            {message.reply_to && (
+              <div className={'mb-1.5 block max-w-full rounded-xl border-l-2 px-2.5 py-1.5 text-[11px] leading-4 opacity-80 ' + (own ? 'border-on-accent/50 bg-on-accent/10 text-on-accent' : 'border-accent/50 bg-tint/70 text-muted')}>
+                <span className="block truncate font-semibold">{message.reply_to.sender_user_id === userId ? 'Bạn' : message.reply_to.sender_name}</span>
+                <span className="block truncate">{message.reply_to.has_image && !message.reply_to.body ? 'Đã gửi ảnh' : message.reply_to.body}</span>
+              </div>
+            )}
             {renderMessage(message, own)}
           </div>
+          {onReply && (
+            <button
+              type="button"
+              aria-label={'Trả lời ' + (own ? 'tin nhắn của bạn' : 'tin nhắn của ' + message.sender_name)}
+              title="Trả lời"
+              onClick={() => onReply(message)}
+              className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-tint hover:text-accent focus-visible:outline-2 focus-visible:outline-accent [@media(hover:none)]:bg-panel/50 [@media(hover:none)]:text-accent [@media(hover:hover)]:opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100"
+            >
+              <span aria-hidden="true" className="-scale-x-100"><Icon name="arrow" size={15} /></span>
+            </button>
+          )}
           {timestamp && (
             <button
               type="button"
