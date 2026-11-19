@@ -80,45 +80,49 @@ export function MessagesPage({ user }: { user: SessionUser }) {
   );
   const now = new Date();
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto max-w-[1440px] space-y-5 pb-8">
       <PageHeader
-        eyebrow="TRAO ĐỔI"
+        eyebrow="KẾT NỐI & PHỐI HỢP"
         title="Tin nhắn"
-        description="Giữ liên lạc với đội ngũ và khách hàng trong từng cuộc trò chuyện."
+        description="Trao đổi với đội ngũ, thành viên và khách hàng ngay trong không gian làm việc."
         actions={
-          <Button icon="plus" onClick={() => setCreating(true)}>
-            Cuộc trò chuyện mới
+          <Button icon="plus" className="shadow-md shadow-accent/15" onClick={() => setCreating(true)}>
+            Tạo cuộc trò chuyện
           </Button>
         }
       />
       {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
+        <div role="alert" className="flex items-start gap-2 rounded-2xl border border-danger/20 bg-danger-soft/60 px-4 py-3 text-sm text-danger">
+          <Icon name="alert" size={17} />
+          <p>{error}</p>
+        </div>
       )}
-      <div className="grid min-h-[min(720px,calc(100dvh-15rem))] min-w-0 overflow-hidden rounded-[1.5rem] border border-line bg-surface shadow-sm md:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid min-h-[min(760px,calc(100dvh-14rem))] min-w-0 overflow-hidden rounded-[1.75rem] border border-line/80 bg-surface shadow-xl shadow-ink/5 md:grid-cols-[340px_minmax(0,1fr)]">
         <aside
           aria-label="Danh sách cuộc trò chuyện"
           className={
-            'min-w-0 border-line bg-panel/35 md:border-r ' +
-            (selected ? 'hidden md:block' : '')
+            'flex min-w-0 flex-col border-line bg-panel/40 md:border-r ' +
+            (selected ? 'hidden md:flex' : '')
           }
         >
-          <div className="border-b border-line bg-surface p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold tracking-tight">Tin nhắn gần đây</h2>
-                <p className="mt-1 text-xs text-muted">
-                  Chọn một cuộc trò chuyện để tiếp tục.
-                </p>
+          <div className="shrink-0 border-b border-line/80 bg-surface/90 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent text-on-accent shadow-md shadow-accent/20">
+                  <Icon name="message" size={19} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-bold tracking-tight">Hộp thư</h2>
+                  <p className="mt-0.5 text-xs text-muted">{inbox.data?.items.length ?? 0} cuộc trò chuyện</p>
+                </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/15 bg-tint px-2.5 py-1 text-[11px] font-semibold text-accent">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/15 bg-tint px-2.5 py-1.5 text-[11px] font-semibold text-accent">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
                 {inbox.data?.unreadCount ?? 0} chưa đọc
               </span>
             </div>
             <label className="sr-only" htmlFor="conversation-filter">
-              Lọc cuộc trò chuyện đang tải
+              Tìm trong danh sách cuộc trò chuyện
             </label>
             <div className="relative mt-4">
               <input
@@ -126,8 +130,8 @@ export function MessagesPage({ user }: { user: SessionUser }) {
                 type="search"
                 value={conversationFilter}
                 onChange={(event) => setConversationFilter(event.target.value)}
-                placeholder="Tìm cuộc trò chuyện…"
-                className={inputClass + ' pl-10'}
+                placeholder="Tìm người hoặc nội dung…"
+                className={inputClass + ' rounded-xl border-line bg-field/80 py-2.5 pl-10 shadow-inner shadow-ink/[0.02] focus:bg-surface'}
               />
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
                 <Icon name="search" size={16} />
@@ -135,19 +139,19 @@ export function MessagesPage({ user }: { user: SessionUser }) {
             </div>
           </div>
           {inbox.error && (
-            <div role="alert" className="p-4 text-sm text-danger">
-              {inbox.error}
-              <Button kind="ghost" onClick={() => void inbox.reload()}>
-                Thử lại
+            <div role="alert" className="m-3 rounded-2xl border border-danger/20 bg-danger-soft/50 p-3 text-sm text-danger">
+              <p>{inbox.error}</p>
+              <Button kind="ghost" size="sm" className="mt-2 !text-danger" onClick={() => void inbox.reload()}>
+                Thử tải lại
               </Button>
             </div>
           )}
           {!inbox.data && !inbox.error && (
-            <p role="status" className="p-4 text-sm text-muted">
-              Đang tải cuộc trò chuyện…
-            </p>
+            <div role="status" className="space-y-3 p-4">
+              {[0, 1, 2].map((item) => <div key={item} className="flex animate-pulse items-center gap-3 rounded-2xl p-3 motion-reduce:animate-none"><span className="size-10 rounded-full bg-line/70" /><span className="flex-1 space-y-2"><span className="block h-3 w-2/3 rounded-full bg-line/70" /><span className="block h-2.5 w-full rounded-full bg-line/50" /></span></div>)}
+            </div>
           )}
-          <div className="max-h-[58dvh] overflow-y-auto p-2 md:max-h-[calc(min(720px,100dvh-15rem)-112px)]">
+          <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
             {conversations.map((room) => (
               <a
                 key={room.id}
@@ -165,30 +169,33 @@ export function MessagesPage({ user }: { user: SessionUser }) {
                 }}
                 aria-current={selected === room.id ? 'page' : undefined}
                 className={
-                  'group relative mb-1 flex items-center gap-3 rounded-2xl border border-transparent p-3 transition hover:bg-surface hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent ' +
-                  (selected === room.id ? 'border-accent/15 bg-surface shadow-sm before:absolute before:bottom-3 before:left-0 before:top-3 before:w-1 before:rounded-full before:bg-accent' : '')
+                  'group relative mb-1.5 flex items-center gap-3 rounded-2xl border border-transparent p-3 transition duration-150 hover:border-line/80 hover:bg-surface hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent ' +
+                  (selected === room.id ? 'border-accent/20 bg-surface shadow-sm shadow-accent/5 before:absolute before:bottom-3 before:left-0 before:top-3 before:w-1 before:rounded-full before:bg-accent' : '')
                 }
               >
-                <Avatar name={room.title} tone={room.kind === 'DIRECT' ? 'blue' : room.kind === 'PROJECT' ? 'purple' : 'neutral'} className="size-10 text-xs" />
+                <span className="relative shrink-0">
+                  <Avatar name={room.title} tone={room.kind === 'DIRECT' ? 'blue' : room.kind === 'PROJECT' ? 'purple' : 'neutral'} className="size-11 text-xs ring-2 ring-surface" />
+                  {room.unread > 0 && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-accent" />}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
-                    <strong className="truncate text-sm">{room.title}</strong>
+                    <strong className={'truncate text-sm ' + (room.unread ? 'font-bold text-ink' : 'font-semibold text-ink/90')}>{room.title}</strong>
                     <ChatInboxTime value={room.lastMessage?.created_at} now={now} />
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
-                    <span className="truncate text-[10px] font-medium uppercase tracking-wide text-accent/80">
+                    <span className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
                       {kindLabel[room.kind]}
                     </span>
                     {room.unread > 0 && (
                       <span
                         aria-label={room.unread + ' tin chưa đọc'}
-                        className="grid size-5 shrink-0 place-items-center rounded-full bg-accent text-[10px] font-bold text-on-accent shadow-sm"
+                        className="grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent shadow-sm shadow-accent/15"
                       >
                         {room.unread > 9 ? '9+' : room.unread}
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 block truncate text-xs text-muted">
+                  <span className={'mt-1 block truncate text-xs ' + (room.unread ? 'font-medium text-ink/80' : 'text-muted')}>
                     {room.lastMessage
                       ? (room.lastMessage.sender_user_id === user.id
                           ? 'Bạn: '
@@ -200,14 +207,17 @@ export function MessagesPage({ user }: { user: SessionUser }) {
               </a>
             ))}
             {inbox.data && !inbox.data.items.length && (
-              <div className="p-5 text-sm text-muted">
-                Chưa có cuộc trò chuyện. Tìm một thành viên hoặc mở phòng đội,
-                dự án để bắt đầu.
+              <div className="m-2 rounded-2xl border border-dashed border-line bg-surface/60 px-5 py-8 text-center">
+                <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-tint text-accent"><Icon name="message" size={20} /></span>
+                <p className="mt-3 text-sm font-semibold text-ink">Hộp thư đang trống</p>
+                <p className="mt-1 text-xs leading-5 text-muted">Tạo cuộc trò chuyện với thành viên, đội hoặc khách hàng.</p>
+                <Button size="sm" kind="secondary" className="mt-4" icon="plus" onClick={() => setCreating(true)}>Bắt đầu</Button>
               </div>
             )}
             {inbox.data?.items.length && !conversations.length ? (
-              <div className="p-5 text-sm text-muted">
-                Không tìm thấy cuộc trò chuyện phù hợp.
+              <div className="m-2 rounded-2xl border border-dashed border-line px-5 py-8 text-center text-sm text-muted">
+                <Icon name="search" size={20} />
+                <p className="mt-2">Không tìm thấy cuộc trò chuyện phù hợp.</p>
               </div>
             ) : null}
           </div>
@@ -343,7 +353,7 @@ function NewConversation({
     >
       <form
         onSubmit={(event) => void find(event)}
-        className="flex items-end gap-2"
+        className="flex items-end gap-2 rounded-2xl border border-line bg-panel/45 p-3"
       >
         <div className="min-w-0 flex-1">
           <TextField
@@ -381,10 +391,11 @@ function NewConversation({
                 disabled={busy}
                 key={person.id}
                 onClick={() => void open('DIRECT', person.id)}
-                className="block w-full rounded-xl border border-line p-3 text-left text-sm hover:bg-tint disabled:opacity-50"
+          className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left text-sm shadow-sm shadow-ink/[0.02] transition hover:border-accent/25 hover:bg-tint disabled:opacity-50"
               >
-                {person.fullName}
-                <span className="float-right text-xs text-accent">
+                <Avatar name={person.fullName} className="size-10 text-xs" />
+                <span className="min-w-0 flex-1 truncate font-semibold">{person.fullName}</span>
+                <span className="text-xs font-semibold text-accent transition group-hover:translate-x-0.5">
                   Nhắn tin →
                 </span>
               </button>
@@ -407,7 +418,7 @@ function NewConversation({
             <h3 className="mb-2 text-sm font-semibold">
               {kind === 'teams' ? 'Đội của bạn' : 'Dự án của bạn'}
             </h3>
-            <div className="max-h-60 space-y-2 overflow-y-auto">
+            <div className="max-h-60 space-y-2 overflow-y-auto rounded-2xl border border-line bg-panel/35 p-2">
               {spaces.data?.[kind].map((space) => (
                 <button
                   disabled={busy}
@@ -418,9 +429,11 @@ function NewConversation({
                       String(space.id),
                     )
                   }
-                  className="block w-full break-words rounded-xl border border-line p-3 text-left text-sm hover:bg-tint disabled:opacity-50"
+                  className="group flex w-full items-center gap-3 break-words rounded-xl border border-transparent bg-surface p-3 text-left text-sm shadow-sm shadow-ink/[0.02] transition hover:border-accent/20 hover:bg-tint disabled:opacity-50"
                 >
-                  {space.name}
+                  <Avatar name={space.name} tone={kind === 'projects' ? 'purple' : 'neutral'} className="size-9 shrink-0 text-[10px]" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{space.name}</span>
+                  <Icon name="arrow" size={15} />
                 </button>
               ))}
               {spaces.data && !spaces.data[kind].length && (
@@ -542,59 +555,65 @@ function Thread({
   return (
     <section
       aria-label="Nội dung cuộc trò chuyện"
-      className="flex h-[74dvh] min-h-[500px] min-w-0 flex-col md:h-[min(720px,calc(100dvh-15rem))]"
+      className="flex min-h-[520px] min-w-0 flex-col bg-surface md:h-full md:min-h-0"
     >
-      <header className="shrink-0 border-b border-line bg-surface p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={data?.title ?? 'Cuộc trò chuyện'} tone={data?.kind === 'PROJECT' ? 'purple' : 'blue'} className="hidden size-11 text-sm sm:inline-flex" />
-            <div className="min-w-0">
+      <header className="z-[1] shrink-0 border-b border-line/80 bg-surface/95 px-3 py-3 shadow-sm shadow-ink/[0.02] backdrop-blur sm:px-5 sm:py-4">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <a
               href={areaHref("/messages")}
               onClick={(event) => {
                 event.preventDefault();
                 navigateTo('/messages');
               }}
-              className="mb-2 block text-xs text-accent md:hidden"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-panel text-accent transition hover:border-accent/25 hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent md:hidden"
+              aria-label="Về danh sách tin nhắn"
+              title="Về danh sách"
             >
-              ← Cuộc trò chuyện
+              <Icon name="arrow" size={17} />
             </a>
-            <h2 className="break-words text-base font-semibold tracking-tight">
-              {data?.title ?? 'Cuộc trò chuyện'}
-            </h2>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
-              {data ? kindLabel[data.kind] : 'Đang tải…'}
-            </p>
+            <Avatar name={data?.title ?? 'Cuộc trò chuyện'} tone={data?.kind === 'PROJECT' ? 'purple' : 'blue'} className="size-10 shrink-0 text-xs sm:size-11" />
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-bold tracking-tight sm:text-base">
+                {data?.title ?? 'Cuộc trò chuyện'}
+              </h2>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted sm:text-xs">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                {data ? kindLabel[data.kind] : 'Đang tải cuộc trò chuyện…'}
+              </p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <Button kind={searchOpen ? 'secondary' : 'ghost'} size="sm" icon="search" aria-label="Tìm trong cuộc trò chuyện" title="Tìm tin nhắn" onClick={() => setSearchOpen((open) => !open)} />
-            <Button kind="ghost" size="sm" onClick={() => void resource.reload()}>
-              Cập nhật
+            <Button kind={searchOpen ? 'secondary' : 'ghost'} size="sm" icon="search" aria-label="Tìm trong cuộc trò chuyện" title="Tìm tin nhắn" onClick={() => setSearchOpen((open) => !open)} className="!size-9 !min-h-9 !px-0 sm:!size-auto sm:!min-h-9 sm:!px-3" />
+            <Button kind="ghost" size="sm" icon="history" aria-label="Cập nhật cuộc trò chuyện" title="Cập nhật" onClick={() => void resource.reload()} className="!size-9 !min-h-9 !px-0 sm:!size-auto sm:!min-h-9 sm:!px-3">
+              <span className="hidden sm:inline">Cập nhật</span>
             </Button>
           </div>
         </div>
         {data && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3 text-xs">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-3 text-[11px] sm:gap-2 sm:text-xs">
             <button
-              className="rounded-full border border-line bg-panel px-3 py-1.5 font-medium text-muted transition hover:border-accent/30 hover:text-accent"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-muted transition hover:border-accent/30 hover:bg-tint hover:text-accent"
               onClick={() => setParticipants((v) => !v)}
             >
+              <Icon name="users" size={14} />
               {data.participants.length} người tham gia
             </button>
             {data.projectId && (
-              <a href={'/projects/' + data.projectId} className="rounded-full border border-line bg-panel px-3 py-1.5 font-medium text-accent transition hover:border-accent/30">
+              <a href={'/projects/' + data.projectId} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-accent transition hover:border-accent/30 hover:bg-tint">
+                <Icon name="folder" size={13} />
                 Mở dự án ↗
               </a>
             )}
             {data.teamId && (
-              <a href={'/teams/' + data.teamId} className="rounded-full border border-line bg-panel px-3 py-1.5 font-medium text-accent transition hover:border-accent/30">
+              <a href={'/teams/' + data.teamId} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-accent transition hover:border-accent/30 hover:bg-tint">
+                <Icon name="users" size={13} />
                 Hồ sơ đội ↗
               </a>
             )}
             {data.peerId && (
-              <a href={'/members/' + data.peerId} className="rounded-full border border-line bg-panel px-3 py-1.5 font-medium text-accent transition hover:border-accent/30">
+              <a href={'/members/' + data.peerId} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-panel px-3 py-1.5 font-semibold text-accent transition hover:border-accent/30 hover:bg-tint">
+                <Icon name="users" size={13} />
                 Hồ sơ thành viên ↗
               </a>
             )}
@@ -602,7 +621,7 @@ function Thread({
               <button
                 disabled={busy || sending}
                 onClick={() => void block()}
-                className="ml-auto rounded-full px-3 py-1.5 font-medium text-muted transition hover:bg-danger-soft hover:text-danger"
+                className="ml-auto min-h-8 rounded-full px-3 py-1.5 font-semibold text-muted transition hover:bg-danger-soft hover:text-danger disabled:opacity-50"
               >
                 {data.myBlocked ? 'Bỏ chặn' : 'Chặn tin nhắn'}
               </button>
@@ -610,7 +629,7 @@ function Thread({
           </div>
         )}
         {participants && data && (
-          <ul className="mt-3 max-h-28 overflow-y-auto rounded-xl border border-line bg-panel p-3 text-xs text-muted">
+          <ul className="mt-3 max-h-32 overflow-y-auto rounded-2xl border border-line bg-panel p-3 text-xs text-muted">
             {data.participants.map((p) => (
               <li key={p.userId} className="py-1">
                 {p.name}
@@ -620,7 +639,8 @@ function Thread({
           </ul>
         )}
         {data && (
-          <p className="mt-3 rounded-lg bg-panel/60 px-3 py-2 text-[11px] leading-5 text-muted">
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-panel/60 px-3 py-2 text-[10px] leading-4 text-muted sm:text-[11px]">
+            <Icon name="alert" size={13} />
             {data.kind === 'TEAM'
               ? 'Chỉ thành viên hiện tại của đội được xem.'
               : data.kind === 'PROJECT'
@@ -638,7 +658,7 @@ function Thread({
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Tìm nội dung tin nhắn…"
-            className={inputClass + ' w-full'}
+            className={inputClass + ' w-full rounded-xl bg-surface'}
             autoFocus
           />
           {searchQuery.trim().length < 2 ? (
@@ -690,7 +710,7 @@ function Thread({
           const box = event.currentTarget;
           setAtBottom(box.scrollHeight - box.scrollTop - box.clientHeight < 30);
         }}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-panel/50 to-surface p-3 sm:p-5"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-panel/40 via-surface to-surface px-3 py-4 sm:space-y-4 sm:px-5 sm:py-5"
         aria-label="Lịch sử tin nhắn"
       >
         {(before || around) && (
