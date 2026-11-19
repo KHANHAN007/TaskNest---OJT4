@@ -46,6 +46,7 @@ public class WorkNotificationService {
         payload.put("type", "discovery.chat.message");
         payload.put("resourceType", "CONVERSATION");
         payload.put("resourceId", Long.toString(conversationId));
+        payload.put("destinationPath", "/messages?conversation=" + conversationId);
         payload.put("title", "Bạn có tin nhắn mới");
         payload.put("body", "Mở cuộc trò chuyện để xem và trả lời.");
         payload.put("email", false);
@@ -54,7 +55,7 @@ public class WorkNotificationService {
         payload.put("expiresAt", clock.instant().plus(Duration.ofDays(7)).toString());
         db.update("""
             INSERT INTO outbox_events(event_id,aggregate_type,aggregate_id,aggregate_version,event_type,schema_version,occurred_at,payload)
-            VALUES(?,'Notification',?,0,'work.notification.created',1,?,?)
+            VALUES(?,'Notification',?,0,'work.notification.v2.created',1,?,?)
             """, UUID.randomUUID().toString(), recipient, Timestamp.from(clock.instant()), json.writeValueAsString(payload));
     }
     public void task(long project,long task,String actor,Collection<String> recipients,String type,String title){task(project,task,actor,recipients,type,title,"Mở nhiệm vụ để xem nội dung và phản hồi.");}
