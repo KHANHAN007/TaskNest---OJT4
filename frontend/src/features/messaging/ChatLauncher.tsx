@@ -7,6 +7,7 @@ import { communityRequest } from '../community/community.api';
 import { ChatComposer } from './ChatComposer';
 import { ChatMessageImage } from './ChatMessageImage';
 import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
+import { chatReceipt } from './chat-receipts';
 import {
   chatMessagePreview,
   kindLabel,
@@ -95,7 +96,7 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
           }}
           className="fixed bottom-[8.5rem] right-5 z-[35] flex h-[min(31rem,calc(100dvh-9.5rem))] w-[min(24rem,calc(100vw-2.5rem))] min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
         >
-          <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2">
+          <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface/95 px-3 py-2.5 shadow-sm backdrop-blur">
             {room && (
               <button
                 type="button"
@@ -210,7 +211,7 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
           stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
           markRead();
         }}
-        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-panel/30 p-3"
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-gradient-to-b from-panel/50 to-surface p-3"
         aria-label="Lịch sử tin nhắn"
       >
         {resource.error && (
@@ -223,10 +224,11 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         {data && data.items.length === 0 && <p className="p-4 text-center text-sm text-muted">Chưa có tin nhắn.</p>}
         {data && (
           <ChatTimeline messages={data.items} userId={user} renderMessage={(message, own) => (
-            <article className={'space-y-1 rounded-2xl px-3 py-2 text-sm ' + (own ? 'bg-tint' : 'bg-surface')}>
+            <article className={'w-fit max-w-full space-y-1 rounded-2xl px-3 py-2.5 text-sm shadow-sm ' + (own ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
               {!own && data.kind !== 'DIRECT' && <p className="break-words text-xs font-semibold text-muted">{message.sender_name}</p>}
               {message.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>}
               {!!message.has_image && <ChatMessageImage compact conversationId={room.id} messageId={message.id} userId={user} />}
+              {own && <ChatReceiptStatus messageId={message.id} user={user} participants={data.participants} compact={true} />}
             </article>
           )} />
         )}
@@ -247,5 +249,29 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         </p>
       )}
     </>
+  );
+}
+
+function ChatReceiptStatus({
+  messageId,
+  user,
+  participants,
+  compact = false,
+}: {
+  messageId: number;
+  user: string;
+  participants: ChatHistory['participants'];
+  compact?: boolean;
+}) {
+  const receipt = chatReceipt(messageId, user, participants);
+  if (!receipt) return null;
+  return (
+    <p className="text-right text-[10px] font-medium text-on-accent/80">
+      {receipt.status === 'seen'
+        ? compact && receipt.recipients > 1
+          ? `Đã xem · ${receipt.seenBy}`
+          : 'Đã xem'
+        : 'Đã gửi'}
+    </p>
   );
 }
