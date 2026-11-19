@@ -1,0 +1,81 @@
+package vn.tasknest.workservice;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import vn.tasknest.workservice.api.WorkExceptionHandler;
+import vn.tasknest.workservice.api.community.MessagingController;
+import vn.tasknest.workservice.application.community.MessagingService;
+import vn.tasknest.workservice.application.security.IdentitySessionVerifier;
+import vn.tasknest.workservice.application.security.ProjectPermissionService;
+import vn.tasknest.workservice.application.security.WorkActor;
+import vn.tasknest.workservice.application.security.WorkRequestBudget;
+import vn.tasknest.workservice.config.SecurityConfiguration;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(controllers = MessagingController.class, properties = {"spring.config.import=", "spring.cloud.config.enabled=false"})
+@Import({SecurityConfiguration.class, WorkExceptionHandler.class})
+class MessagingControllerTest {
+    private static final String MESSAGES = "/api/work/community/chat/3/messages";
+    private static final String IMAGE = MESSAGES + "/8/image";
+    private static final String CLIENT_ID = "00000000-0000-4000-8000-000000000001";
+    private final WorkActor actor = new WorkActor("00000000-0000-4000-8000-000000000002", true);
+
+    @Autowired MockMvc mvc;
+    @MockitoBean MessagingService chat;
+    @MockitoBean IdentitySessionVerifier verifier;
+    @MockitoBean WorkRequestBudget budget;
+    @MockitoBean ProjectPermissionService permissions;
+
+    @BeforeEach void session() {
+        when(verifier.verify("valid")).thenReturn(actor);
+        when(budget.consume(anyString(), anyString(), anyInt())).thenReturn(true);
+    }
+
+    @Test void multipartAllowsAnImageWithoutACaption() throws Exception {
+        var file = new MockMultipartFile("file", "preview.png", "application/octet-stream", png());
+        when(chat.sendImage(eq(actor), eq(3L), isNull(), eq(CLIENT_ID), any())).thenReturn(8L);
+        mvc.perform(multipart(MESSAGES).file(file).param("clientId", CLIENT_ID).header("Authorization", "Bearer valid"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.data").value(8));
+    }
+
+    @Test void rejectsSpoofedAndMultipleImagesBeforePersistence() throws Exception {
+        var invalid = new MockMultipartFile("file", "preview.png", "image/png", "not an image".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        mvc.perform(multipart(MESSAGES).file(invalid).param("clientId", CLIENT_ID).header("Authorization", "Bearer valid"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FILE"));
+        var png = new MockMultipartFile("file", "preview.png", "image/png", png());
+        mvc.perform(multipart(MESSAGES).file(png).file(png).param("clientId", CLIENT_ID).header("Authorization", "Bearer valid"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FILE"));
+        verifyNoInteractions(chat);
+    }
+
+    @Test void returnsPrivateImageBytesOnlyThroughAuthenticatedRoute() throws Exception {
+        mvc.perform(get(IMAGE)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(chat);
+        byte[] bytes = png();
+        when(chat.image(actor, 3L, 8L)).thenReturn(new MessagingService.ImageDownload("image/png", bytes));
+        mvc.perform(get(IMAGE).header("Authorization", "Bearer valid"))
+            .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+            .andExpect(header().string("Cache-Control", "private, no-store"))
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(content().bytes(bytes));
+    }
+
+    private byte[] png() throws Exception {
+        var buffer = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "PNG", buffer);
+        return buffer.toByteArray();
+    }
+}

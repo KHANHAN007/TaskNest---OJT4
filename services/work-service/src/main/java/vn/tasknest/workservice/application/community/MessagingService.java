@@ -1,5 +1,7 @@
 package vn.tasknest.workservice.application.community;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Statement;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import vn.tasknest.workservice.api.ApiValues;
 import vn.tasknest.workservice.application.WorkException;
+import vn.tasknest.workservice.application.collaboration.FileValidation;
 import vn.tasknest.workservice.application.security.*;
 import vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient;
 import vn.tasknest.workservice.application.workspace.WorkNotificationService;
@@ -28,6 +31,34 @@ public class MessagingService {
         (c.kind='PROJECT' AND (EXISTS(SELECT 1 FROM project_memberships m WHERE m.project_id=c.project_id AND m.user_id=? AND m.status='ACTIVE') OR
           EXISTS(SELECT 1 FROM team_engagements e WHERE e.project_id=c.project_id AND e.customer_user_id=? AND e.status IN('ACTIVE','COMPLETED'))))
         """;
+
+    public static final int MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+    public static final class ImageUpload {
+        private final String mime;
+        private final byte[] bytes;
+        private final byte[] digest;
+
+        private ImageUpload(String mime, byte[] bytes, byte[] digest) {
+            this.mime = mime;
+            this.bytes = bytes;
+            this.digest = digest;
+        }
+
+        public static ImageUpload validate(String filename, byte[] bytes) {
+            if (bytes.length > MAX_IMAGE_BYTES) {
+                throw new WorkException(HttpStatus.PAYLOAD_TOO_LARGE, "CHAT_IMAGE_TOO_LARGE", "Ảnh tối đa 5 MiB.");
+            }
+            String mime = FileValidation.validate(filename, bytes, true);
+            try {
+                return new ImageUpload(mime, bytes, MessageDigest.getInstance("SHA-256").digest(bytes));
+            } catch (NoSuchAlgorithmException exception) {
+                throw new IllegalStateException("SHA-256 is required by the Java platform", exception);
+            }
+        }
+    }
+
+    public record ImageDownload(String mime, byte[] bytes) {}
     @Transactional(readOnly=true)
     public Map<String,Object> list(WorkActor actor,int page){
         permissions.requireVerified(actor); if(page<0||page>10000)throw invalid("Trang không hợp lệ.");
@@ -68,7 +99,7 @@ public class MessagingService {
     @Transactional(readOnly=true)
     public Map<String,Object> history(WorkActor actor,long id,Long before){
         var room=access(actor,id,false);if(before!=null&&before<1)throw invalid("Mốc tin nhắn không hợp lệ.");
-        var items=rows("SELECT id,sender_user_id,sender_name,body,created_at FROM chat_messages WHERE conversation_id=? AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT 41",id,before,before);
+        var items=messageRows("AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT 41",id,before,before);
         boolean more=items.size()>40;if(more)items.removeLast();Collections.reverse(items);
         var participants=participants(room);var names=directory.names(new HashSet<>(participants));
         var result=summary(room,actor.userId(),names);result.put("items",items);result.put("nextBefore",more?items.getFirst().get("id"):null);
@@ -79,15 +110,77 @@ public class MessagingService {
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public long send(WorkActor actor,long id,String body,String clientId){
-        var room=access(actor,id,true);String text=body.strip();if(text.isEmpty()||text.length()>4000)throw invalid("Nhập tin nhắn từ 1 đến 4000 ký tự.");
-        var previous=rows("SELECT id,body FROM chat_messages WHERE conversation_id=? AND sender_user_id=? AND client_message_id=?",id,actor.userId(),clientId);
-        if(!previous.isEmpty()){if(!text.equals(previous.getFirst().get("body")))throw conflict("Mã gửi đã được dùng cho nội dung khác.");return ((Number)previous.getFirst().get("id")).longValue();}
-        if(!canSend(room))throw conflict("Cuộc trò chuyện hiện không thể nhận tin nhắn mới.");
-        String name=directory.names(Set.of(actor.userId())).get(actor.userId());if(name==null)throw conflict("Không thể tải tên tài khoản. Vui lòng thử lại.");
-        var key=new GeneratedKeyHolder();db.update(connection->{var st=connection.prepareStatement("INSERT INTO chat_messages(conversation_id,sender_user_id,sender_name,body,client_message_id) VALUES(?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS);Object[] values={id,actor.userId(),name,text,clientId};for(int i=0;i<values.length;i++)st.setObject(i+1,values[i]);return st;},key);
-        long message=Objects.requireNonNull(key.getKey()).longValue();db.update("UPDATE chat_conversations SET updated_at=UTC_TIMESTAMP(6) WHERE id=?",id);
-        for(String recipient:participants(room))if (!recipient.equals(actor.userId())) notifications.chat(id, actor.userId(), recipient);
+        return saveMessage(actor, id, body, clientId, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public long sendImage(WorkActor actor, long id, String body, String clientId, ImageUpload image) {
+        return saveMessage(actor, id, body, clientId, Objects.requireNonNull(image));
+    }
+
+    private long saveMessage(WorkActor actor, long id, String body, String clientId, ImageUpload image) {
+        var room = access(actor, id, true);
+        String text = body == null ? "" : body.strip();
+        if (text.length() > 4000 || (text.isEmpty() && image == null)) {
+            throw invalid("Nhập nội dung tối đa 4000 ký tự hoặc chọn một ảnh.");
+        }
+        var previous = rows("""
+            SELECT m.id, m.body, i.content_sha256
+            FROM chat_messages m LEFT JOIN chat_message_images i ON i.id=m.image_id
+            WHERE m.conversation_id=? AND m.sender_user_id=? AND m.client_message_id=?
+            """, id, actor.userId(), clientId);
+        if (!previous.isEmpty()) {
+            var existing = previous.getFirst();
+            if (!text.equals(existing.get("body")) ||
+                !Arrays.equals((byte[]) existing.get("content_sha256"), image == null ? null : image.digest)) {
+                throw conflict("Mã gửi đã được dùng cho nội dung khác.");
+            }
+            return ((Number) existing.get("id")).longValue();
+        }
+        if (!canSend(room)) throw conflict("Cuộc trò chuyện hiện không thể nhận tin nhắn mới.");
+        String name = directory.names(Set.of(actor.userId())).get(actor.userId());
+        if (name == null) throw conflict("Không thể tải tên tài khoản. Vui lòng thử lại.");
+        Long imageId = image == null ? null : insertKey(
+            "INSERT INTO chat_message_images(mime_type, content_sha256, image_data) VALUES(?,?,?)",
+            image.mime, image.digest, image.bytes);
+        long message = insertKey("""
+            INSERT INTO chat_messages(conversation_id,sender_user_id,sender_name,body,client_message_id,image_id)
+            VALUES(?,?,?,?,?,?)
+            """, id, actor.userId(), name, text, clientId, imageId);
+        db.update("UPDATE chat_conversations SET updated_at=UTC_TIMESTAMP(6) WHERE id=?", id);
+        for (String recipient : participants(room)) {
+            if (!recipient.equals(actor.userId())) notifications.chat(id, actor.userId(), recipient);
+        }
         return message;
+    }
+
+    @Transactional(readOnly = true)
+    public ImageDownload image(WorkActor actor, long conversationId, long messageId) {
+        access(actor, conversationId, false);
+        var images = db.query("""
+            SELECT i.mime_type, i.image_data
+            FROM chat_messages m JOIN chat_message_images i ON i.id=m.image_id
+            WHERE m.conversation_id=? AND m.id=?
+            """, (rs, row) -> new ImageDownload(rs.getString("mime_type"), rs.getBytes("image_data")),
+            conversationId, messageId);
+        if (images.isEmpty()) throw new WorkException(HttpStatus.NOT_FOUND, "CHAT_IMAGE_NOT_FOUND", "Không tìm thấy ảnh.");
+        return images.getFirst();
+    }
+
+    private long insertKey(String sql, Object... values) {
+        var key = new GeneratedKeyHolder();
+        db.update(connection -> {
+            var statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            for (int i = 0; i < values.length; i++) statement.setObject(i + 1, values[i]);
+            return statement;
+        }, key);
+        return Objects.requireNonNull(key.getKey()).longValue();
+    }
+
+    private List<Map<String,Object>> messageRows(String suffix, Object... args) {
+        var messages = rows("SELECT id,sender_user_id,sender_name,body,created_at,image_id FROM chat_messages WHERE conversation_id=? " + suffix, args);
+        messages.forEach(message -> message.put("has_image", message.remove("image_id") != null));
+        return messages;
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void read(WorkActor actor,long id,long message){access(actor,id,true);if(count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?",id,message)!=1)throw invalid("Tin nhắn không thuộc cuộc trò chuyện.");db.update("INSERT INTO chat_reads(conversation_id,user_id,last_message_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE last_message_id=GREATEST(last_message_id,?),read_at=UTC_TIMESTAMP(6)",id,actor.userId(),message,message);}
@@ -102,7 +195,7 @@ public class MessagingService {
     private List<String> participants(Map<String,Object> room){if("DIRECT".equals(room.get("kind")))return List.of(room.get("user_low").toString(),room.get("user_high").toString());if("TEAM".equals(room.get("kind")))return db.queryForList("SELECT user_id FROM dev_team_members WHERE team_id=?",String.class,room.get("team_id"));return db.queryForList("SELECT user_id FROM project_memberships WHERE project_id=? AND status='ACTIVE' UNION SELECT customer_user_id FROM team_engagements WHERE project_id=? AND status IN('ACTIVE','COMPLETED')",String.class,room.get("project_id"),room.get("project_id"));}
     private Map<String,Object> summary(Map<String,Object> room,String u,Map<String,String> names){long id=((Number)room.get("id")).longValue();var result=new LinkedHashMap<String,Object>();result.put("id",id);result.put("kind",room.get("kind"));result.put("teamId",room.get("team_id"));result.put("projectId",room.get("project_id"));
         String title;if("DIRECT".equals(room.get("kind"))){String other=peer(room,u);title=names.getOrDefault(other,"Thành viên");result.put("peerId",other);}else title=db.queryForObject("TEAM".equals(room.get("kind"))?"SELECT name FROM dev_teams WHERE id=?":"SELECT name FROM projects WHERE id=?",String.class,"TEAM".equals(room.get("kind"))?room.get("team_id"):room.get("project_id"));
-        result.put("title",title);result.put("updatedAt",room.get("updated_at"));var last=rows("SELECT id,sender_user_id,sender_name,body,created_at FROM chat_messages WHERE conversation_id=? ORDER BY id DESC LIMIT 1",id);result.put("lastMessage",last.isEmpty()?null:last.getFirst());result.put("unread",count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id>? AND sender_user_id<>?",id,readId(id,u),u));return result;}
+        result.put("title",title);result.put("updatedAt",room.get("updated_at"));var last=messageRows("ORDER BY id DESC LIMIT 1",id);result.put("lastMessage",last.isEmpty()?null:last.getFirst());result.put("unread",count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id>? AND sender_user_id<>?",id,readId(id,u),u));return result;}
     private boolean canSend(Map<String,Object> room){if("DIRECT".equals(room.get("kind")))return !blocked(room.get("user_low").toString(),room.get("user_high").toString())&&!blocked(room.get("user_high").toString(),room.get("user_low").toString());if("PROJECT".equals(room.get("kind")))return count("SELECT COUNT(*) FROM projects WHERE id=? AND status='ACTIVE'",room.get("project_id"))==1;return true;}
     private String peer(Map<String,Object> room,String u){return room.get(u.equals(room.get("user_low"))?"user_high":"user_low").toString();}
     private boolean blocked(String u,String other){return count("SELECT COUNT(*) FROM chat_blocks WHERE blocker_user_id=? AND blocked_user_id=?",u,other)>0;}

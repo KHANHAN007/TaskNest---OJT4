@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chatLaunch,
+  chatMessagePreview,
   chatQuery,
   filterConversations,
   type Conversation,
@@ -75,5 +76,22 @@ describe('messaging destinations', () => {
     ]);
     expect(filterConversations(conversations, 'không có')).toEqual([]);
     expect(filterConversations(conversations, '  ')).toBe(conversations);
+  });
+  it('labels image-only messages in previews without losing accompanying text', () => {
+    const message = {
+      id: 1,
+      sender_user_id: 'user',
+      sender_name: 'An',
+      body: '',
+      created_at: '2026-11-19T09:00:00Z',
+      has_image: true,
+    };
+    expect(chatMessagePreview(message)).toBe('Đã gửi ảnh');
+    expect(chatMessagePreview({ ...message, body: 'Đã xong', has_image: 1 })).toBe(
+      '📷 Đã xong',
+    );
+    expect(
+      chatMessagePreview({ ...message, body: 'Tin nhắn', has_image: false }),
+    ).toBe('Tin nhắn');
   });
 });
