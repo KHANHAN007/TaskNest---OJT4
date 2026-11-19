@@ -1,5 +1,7 @@
+import { Icon } from '../../../../shared/ui/Icon';
 import { ConfirmDialog, type Confirmation } from '../../../../shared/ui/ConfirmDialog';
 import { Pagination } from '../../../../shared/ui/Pagination';
+import { areaHref } from '../../../../app/router/location';
 import { RoleBadge } from '../../../../shared/ui/RoleBadge';
 import { UserAvatar } from '../../../profile/components/UserAvatar';
 import { SectionHeader } from '../../../../shared/ui/SectionHeader';
@@ -151,7 +153,7 @@ function Members({
                   <UserAvatar name={item.name} userId={item.userId} projectId={project.id} className="size-10" />
                   <div className="min-w-0">
                     <p className="break-words text-sm font-semibold text-ink">
-                      {item.name}
+                      <a href={`/members/${encodeURIComponent(item.userId)}`} className="hover:text-accent">{item.name}</a>
                       {item.userId === userId && (
                         <span className="ml-2 text-xs text-accent">Bạn</span>
                       )}
@@ -179,6 +181,16 @@ function Members({
                 <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
                   {tab === 'members' ? (
                     <>
+                      {item.userId !== userId && (
+                        <a
+                          href={areaHref('/messages?user=' + item.userId)}
+                          aria-label={`Nhắn tin cho ${item.name}`}
+                          className="button secondary sm"
+                        >
+                          <Icon name="message" size={16} />
+                          Nhắn tin
+                        </a>
+                      )}
                       {owner && item.role !== 'Owner' ? (
                         <label className="text-xs text-muted">
                           Vai trò

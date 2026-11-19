@@ -1,3 +1,4 @@
+import { Icon } from '../../shared/ui/Icon';
 import { TeamMembersPanel } from './TeamMembersPanel';
 import { DraftButton } from './DraftButton';
 import { composerDraftStorageKey } from './draftStorage';
@@ -10,7 +11,7 @@ import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { useSession } from '../auth';
-import { navigateTo } from '../../app/router/location';
+import { areaHref, navigateTo } from '../../app/router/location';
 import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
 import {
   communityRequest,
@@ -521,6 +522,28 @@ function TeamDetails({ id }: { id: string }) {
                   : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count} đánh giá`}
               </span>
             </div>
+            {resource.user && (
+              <div className="flex flex-wrap gap-3">
+                {resource.user !== team.owner_user_id && (
+                  <a
+                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+                    href={areaHref('/messages?user=' + team.owner_user_id)}
+                  >
+                    Nhắn cho trưởng đội
+                  </a>
+                )}
+                {team.members.some(
+                  (member) => member.user_id === resource.user,
+                ) && (
+                  <a
+                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+                    href={areaHref('/messages?team=' + id)}
+                  >
+                    Trò chuyện nội bộ đội
+                  </a>
+                )}
+              </div>
+            )}
             {team.isOwner && (
               <DraftButton
                 storageKey={
@@ -562,29 +585,38 @@ function TeamDetails({ id }: { id: string }) {
             <h2 className="mb-3 text-xl font-semibold">Thành viên</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {team.members.map((member) => (
-                <a
+                <div
                   key={member.user_id}
-                  href={'/members/' + member.user_id}
                   className={panelClass + ' hover:border-accent'}
                 >
-                  <div className="flex items-center gap-3">
-                    <UserAvatar
-                      userId={member.user_id}
-                      name={member.display_name}
-                      publicProfile
-                    />
-                    <h3 className="font-semibold">{member.display_name}</h3>
-                  </div>
-                  {member.specialty && (
-                    <p className="mt-1 break-words text-sm text-accent">
-                      {member.specialty}
+                  <a href={'/members/' + member.user_id} className="block">
+                    <div className="flex items-center gap-3">
+                      <UserAvatar
+                        userId={member.user_id}
+                        name={member.display_name}
+                        publicProfile
+                      />
+                      <h3 className="font-semibold">{member.display_name}</h3>
+                    </div>
+                    {member.specialty && (
+                      <p className="mt-1 break-words text-sm text-accent">
+                        {member.specialty}
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-muted">
+                      {member.likes} lượt thích · {member.recognitions} ghi nhận
+                      từ khách hàng
                     </p>
+                  </a>
+                  {resource.user && resource.user !== member.user_id && (
+                    <a
+                      href={areaHref('/messages?user=' + member.user_id)}
+                      className="mt-3 inline-flex rounded-xl border border-line px-3 py-2 text-xs font-semibold text-accent hover:bg-tint"
+                    >
+                      Nhắn tin
+                    </a>
                   )}
-                  <p className="mt-2 text-xs text-muted">
-                    {member.likes} lượt thích · {member.recognitions} ghi nhận
-                    từ khách hàng
-                  </p>
-                </a>
+                </div>
               ))}
             </div>
           </section>
@@ -662,13 +694,24 @@ function MemberDetails({ id }: { id: string }) {
                 {member.recognitionCount} ghi nhận từ khách hàng
               </p>
             </div>
-            <LikeButton
-              type="MEMBER"
-              id={id}
-              count={member.likes}
-              liked={member.liked}
-              onChanged={resource.reload}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {resource.user && resource.user !== id && (
+                <a
+                  className="button primary"
+                  href={areaHref('/messages?user=' + id)}
+                >
+                  <Icon name="message" size={16} />
+                  Nhắn tin
+                </a>
+              )}
+              <LikeButton
+                type="MEMBER"
+                id={id}
+                count={member.likes}
+                liked={member.liked}
+                onChanged={resource.reload}
+              />
+            </div>
           </section>
           {resource.user === id && (
             <a

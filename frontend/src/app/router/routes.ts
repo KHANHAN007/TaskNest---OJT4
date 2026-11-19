@@ -9,6 +9,7 @@ const workspacePages: Record<string, string> = {
   '/invitations': 'Lời mời và yêu cầu',
   '/notifications': 'Thông báo',
   '/tasks/new': 'Tạo nhiệm vụ',
+  '/messages': 'Tin nhắn',
   '/setup': 'Thiết lập tài khoản',
 };
 
@@ -96,4 +97,24 @@ export function safeReturnTo(value: string | null) {
     route.kind !== 'not-found'
     ? value
     : '/dashboard';
+}
+
+const sharedAreaPages = new Set(['/messages', '/notifications', '/profile']);
+
+export function navigationArea(pathname: string, search = '') {
+  return resolveRoute(pathname).kind === 'community' ||
+    (sharedAreaPages.has(pathname) && new URLSearchParams(search).get('area') === 'discovery')
+    ? 'discovery'
+    : 'work';
+}
+
+export function withNavigationArea(destination: URL, current: Pick<URL, 'pathname' | 'search'>) {
+  if (
+    sharedAreaPages.has(destination.pathname) &&
+    !destination.searchParams.has('area') &&
+    navigationArea(current.pathname, current.search) === 'discovery'
+  ) {
+    destination.searchParams.set('area', 'discovery');
+  }
+  return destination;
 }

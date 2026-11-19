@@ -1,4 +1,5 @@
 import { RoleBadge } from '../../../shared/ui/RoleBadge';
+import { areaHref } from '../../../app/router/location';
 import { ProjectSettings } from '../components/ProjectSettings';
 import { ProjectResources } from '../../collaboration';
 import { ProjectReputation } from '../../community/ProjectReputation';
@@ -171,6 +172,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           </div>
           {members.length > 3 && <span>+{members.length - 3}</span>}
           {archived && <Badge>Đã lưu trữ</Badge>}
+          <a href={areaHref('/messages?project='+project.id)} className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-accent">Trao đổi dự án</a>
           <Button kind="secondary" icon="users" onClick={() => setTab('members')}>Thành viên</Button>
         </div>
       </header>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { areaHref } from '../../router/location';
 import { usePathname } from '../../router/usePathname';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
@@ -30,7 +31,7 @@ export function Navbar({
   const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const notificationsActive = pathname === '/notifications';
-  const discovery = navigationArea(pathname) === 'discovery';
+  const discovery = navigationArea(pathname, window.location.search) === 'discovery';
   const pageTitle =
     /^\/projects\/[^/]+$/.test(pathname) && title !== 'Không gian cá nhân'
       ? title
@@ -81,7 +82,7 @@ export function Navbar({
         {!guest && (
           <>
             <a
-              href="/notifications"
+              href={areaHref("/notifications")}
               aria-current={notificationsActive ? 'page' : undefined}
               aria-label={
                 unreadCount === undefined
@@ -111,7 +112,7 @@ export function Navbar({
               )}
             </a>
             <a
-              href="/profile"
+              href={areaHref("/profile")}
               aria-label={`Hồ sơ của ${user.name}`}
               className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent"
             >
