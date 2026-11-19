@@ -35,15 +35,9 @@ import {
 } from './messaging.api';
 import { ChatComposer } from './ChatComposer';
 import { ChatMessageImage } from './ChatMessageImage';
+import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
 import { useChatComposerState } from './chat-drafts';
 const path = (id: number) => areaHref('/messages?conversation=' + id);
-const time = (value: string) =>
-  new Date(value).toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
 export function MessagesPage({ user }: { user: SessionUser }) {
   const search = useSyncExternalStore(
@@ -79,6 +73,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
     inbox.data?.items ?? [],
     conversationFilter,
   );
+  const now = new Date();
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <PageHeader
@@ -169,22 +164,17 @@ export function MessagesPage({ user }: { user: SessionUser }) {
                 <p className="mt-1 text-[11px] text-accent">
                   {kindLabel[room.kind]}
                 </p>
-                <p className="mt-2 truncate text-xs text-muted">
-                  {room.lastMessage
-                    ? (room.lastMessage.sender_user_id === user.id
-                        ? 'Bạn: '
-                        : room.lastMessage.sender_name + ': ') +
-                      chatMessagePreview(room.lastMessage)
-                    : 'Bắt đầu cuộc trò chuyện'}
-                </p>
-                {room.lastMessage && (
-                  <time
-                    className="mt-1 block text-[10px] text-muted"
-                    dateTime={room.lastMessage.created_at}
-                  >
-                    {time(room.lastMessage.created_at)}
-                  </time>
-                )}
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <p className="min-w-0 truncate text-xs text-muted">
+                    {room.lastMessage
+                      ? (room.lastMessage.sender_user_id === user.id
+                          ? 'Bạn: '
+                          : room.lastMessage.sender_name + ': ') +
+                        chatMessagePreview(room.lastMessage)
+                      : 'Bắt đầu cuộc trò chuyện'}
+                  </p>
+                  <ChatInboxTime value={room.lastMessage?.created_at} now={now} />
+                </div>
               </a>
             ))}
             {inbox.data && !inbox.data.items.length && (
@@ -634,47 +624,37 @@ function Thread({
             Chưa có tin nhắn. Gửi lời chào để bắt đầu trao đổi.
           </p>
         )}
-        {data?.items.map((message) => {
-          const own = message.sender_user_id === user;
-          const read = data.participants.filter(
-            (p) => p.userId !== user && p.readId >= message.id,
-          );
-          return (
-            <article
-              key={message.id}
-              className={
-                'w-fit max-w-[90%] rounded-2xl border p-3 ' +
-                (own
-                  ? 'ml-auto border-accent/20 bg-tint'
-                  : 'mr-auto border-line bg-surface')
-              }
-            >
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
-                <strong>{own ? 'Bạn' : message.sender_name}</strong>
-                <time dateTime={message.created_at}>
-                  {time(message.created_at)}
-                </time>
-              </div>
-              {message.body && (
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
-                  {message.body}
-                </p>
-              )}
-              {!!message.has_image && (
-                <ChatMessageImage conversationId={id} messageId={message.id} userId={user} />
-              )}
-              {own && (
-                <p className="mt-1 text-right text-[10px] text-muted">
-                  {read.length
-                    ? data.kind === 'DIRECT'
-                      ? 'Đã đọc'
-                      : read.length + ' người đã đọc'
-                    : 'Đã gửi'}
-                </p>
-              )}
-            </article>
-          );
-        })}
+        {data && (
+          <ChatTimeline
+            messages={data.items}
+            userId={user}
+            renderMessage={(message, own) => {
+              const read = own ? data.participants.filter(
+                (p) => p.userId !== user && p.readId >= message.id,
+              ).length : 0;
+              return (
+                <article className={'space-y-1 rounded-2xl border p-3 ' + (own ? 'border-accent/20 bg-tint' : 'border-line bg-surface')}>
+                  <strong className="block break-words text-[11px] text-muted">
+                    {own ? 'Bạn' : message.sender_name}
+                  </strong>
+                  {message.body && (
+                    <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
+                      {message.body}
+                    </p>
+                  )}
+                  {!!message.has_image && (
+                    <ChatMessageImage conversationId={id} messageId={message.id} userId={user} />
+                  )}
+                  {own && (
+                    <p className="text-right text-[10px] text-muted">
+                      {read ? data.kind === 'DIRECT' ? 'Đã đọc' : read + ' người đã đọc' : 'Đã gửi'}
+                    </p>
+                  )}
+                </article>
+              );
+            }}
+          />
+        )}
       </div>
       {!atBottom && !before && (
         <Button kind="ghost" size="sm" onClick={() => setAtBottom(true)}>

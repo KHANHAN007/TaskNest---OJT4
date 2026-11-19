@@ -6,6 +6,8 @@ Bấm biểu tượng ở góc dưới bên phải để mở cửa sổ chat nh
 
 Trong cả hai giao diện, bấm biểu tượng đính kèm để chọn một ảnh PNG hoặc JPEG tối đa 5 MiB. Xem trước, bỏ ảnh hoặc thêm lời nhắn trước khi gửi. Tin có thể chỉ chứa ảnh. Bấm vào ảnh đã gửi để xem lớn hoặc tải xuống.
 
+Mỗi tin hiển thị giờ theo múi giờ Việt Nam. Các tin trong cùng một khoảng 15 phút được gom thành một cụm; khi sang ngày mới hoặc cách nhau từ 15 phút, giao diện đặt mốc như **Hôm nay, 09:30** hoặc **Hôm qua, 18:10**. Danh sách phòng hiển thị giờ ngắn gọn. Trên máy tính, đưa chuột lên biểu tượng đồng hồ của tin; trên điện thoại, bấm biểu tượng đó để xem ngày và giờ gửi đầy đủ.
+
 - **Trò chuyện riêng:** chỉ hai tài khoản được xem. Một cặp tài khoản có duy nhất một cuộc trò chuyện. Mỗi bên có thể chặn/bỏ chặn tin nhắn riêng; không bên nào bỏ chặn thay người còn lại.
 - **Nội bộ đội:** chỉ thành viên hiện tại của đội được xem và gửi tin.
 - **Trao đổi dự án:** thành viên hiện tại của dự án và khách hàng đã xác nhận hợp tác (ACTIVE hoặc COMPLETED) được xem. Dự án lưu trữ chỉ xem lại lịch sử.
