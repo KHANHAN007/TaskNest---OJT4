@@ -26,7 +26,7 @@ export function ProfilePage() {
       <section className="my-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
         <div>
           <h2 className="text-sm font-semibold">
-            Mục đích sử dụng ·{' '}
+            Nhu cầu sử dụng ·{' '}
             {purposeLabels[session.user.accountPurpose ?? 'UNDECIDED']}
           </h2>
           <p className="mt-1 text-xs text-muted">
@@ -40,7 +40,7 @@ export function ProfilePage() {
           href="/setup?returnTo=%2Fprofile"
         >
           {session.user.onboardingStatus === 'COMPLETED'
-            ? 'Cập nhật mục đích sử dụng'
+            ? 'Cập nhật nhu cầu sử dụng'
             : 'Tiếp tục thiết lập'}
         </a>
       </section>

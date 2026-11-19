@@ -67,6 +67,7 @@ export type MemberProfile = {
   completedProjects?: number;
 };
 export type MyTeams = {
+  activity?: { isDeveloper: boolean; isCustomer: boolean };
   teams: Team[];
   invitations: { team_id: number; name: string }[];
 };

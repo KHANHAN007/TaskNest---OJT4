@@ -1,3 +1,4 @@
+import type { MyTeams } from '../../community/community.api';
 import type { SessionUser } from '../../auth';
 import type { ProfessionalProfile } from './professional-profile';
 export type OnboardingDraft = {
@@ -51,10 +52,29 @@ export function draftFrom(
   }
   return draft;
 }
+export function suggestedPurpose(
+  saved: string | undefined,
+  context?: MyTeams,
+  profile?: ProfessionalProfile,
+) {
+  if (saved && ['CLIENT', 'DEVELOPER', 'BOTH'].includes(saved)) return saved;
+  const developer =
+    !!context?.teams.length ||
+    !!context?.activity?.isDeveloper ||
+    !!profile?.configured;
+  const customer = !!context?.activity?.isCustomer;
+  return developer && customer
+    ? 'BOTH'
+    : developer
+      ? 'DEVELOPER'
+      : customer
+        ? 'CLIENT'
+        : 'UNDECIDED';
+}
 export function setupError(purpose: string, draft: OnboardingDraft) {
   if (!['CLIENT', 'DEVELOPER', 'BOTH'].includes(purpose))
     return 'Chọn mục đích sử dụng trước khi hoàn tất.';
-  if (isClient(purpose) && draft.goals.trim().length < 20)
+  if (isClient(purpose) && draft.goals.trim() && draft.goals.trim().length < 20)
     return 'Mô tả nhu cầu hợp tác ít nhất 20 ký tự.';
   if (
     isDeveloper(purpose) &&

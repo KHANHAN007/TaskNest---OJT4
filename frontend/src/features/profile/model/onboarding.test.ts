@@ -5,6 +5,7 @@ import {
   professionalSetupInput,
   setupDestination,
   setupError,
+  suggestedPurpose,
 } from './onboarding';
 const user = {
   id: 'u',
@@ -84,5 +85,18 @@ describe('account onboarding', () => {
     expect(input.experienceYears).toBe(4);
     expect(input.version).toBe(7);
     expect(setupError('DEVELOPER', draft)).toBeUndefined();
+  });
+  it('suggests needs from current activity without overwriting an explicit preference', () => {
+    const context = { teams: [], invitations: [], activity: { isDeveloper: true, isCustomer: false } };
+    expect(suggestedPurpose('UNDECIDED', context)).toBe('DEVELOPER');
+    context.activity.isCustomer = true;
+    expect(suggestedPurpose(undefined, context)).toBe('BOTH');
+    expect(suggestedPurpose('CLIENT', context)).toBe('CLIENT');
+    expect(suggestedPurpose('UNDECIDED')).toBe('UNDECIDED');
+  });
+  it('does not require a project brief simply to enable hiring as another need', () => {
+    const draft = draftFrom({ user, draft: { headline: 'Developer', about: 'Build software and cooperate with other teams', skills: ['React'] } });
+    expect(setupError('BOTH', draft)).toBeUndefined();
+    expect(setupError('CLIENT', draft)).toBeUndefined();
   });
 });

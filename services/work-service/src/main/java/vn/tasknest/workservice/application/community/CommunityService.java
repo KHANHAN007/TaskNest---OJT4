@@ -103,7 +103,9 @@ public class CommunityService {
     public Map<String, Object> mine(WorkActor actor) {
         permissions.requireVerified(actor);
         return Map.of("teams", rows("SELECT t.* FROM dev_teams t JOIN dev_team_members m ON m.team_id=t.id WHERE m.user_id=? ORDER BY t.id", actor.userId()),
-            "invitations", rows("SELECT i.team_id,t.name FROM dev_team_invitations i JOIN dev_teams t ON t.id=i.team_id WHERE i.user_id=? AND i.status='PENDING' AND i.created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY) ORDER BY i.created_at DESC", actor.userId()));
+            "invitations", rows("SELECT i.team_id,t.name FROM dev_team_invitations i JOIN dev_teams t ON t.id=i.team_id WHERE i.user_id=? AND i.status='PENDING' AND i.created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY) ORDER BY i.created_at DESC", actor.userId()),
+            "activity",Map.of("isDeveloper",count("SELECT COUNT(*) FROM dev_team_members WHERE user_id=?",actor.userId())>0,
+                "isCustomer",count("SELECT COUNT(*) FROM customer_project_requests WHERE customer_user_id=?",actor.userId())>0 || count("SELECT COUNT(*) FROM team_engagements WHERE customer_user_id=?",actor.userId())>0));
     }
 
     @Transactional

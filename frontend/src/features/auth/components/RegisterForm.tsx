@@ -68,7 +68,7 @@ export function RegisterForm({
         disabled={pending}
         onClick={() => setStep('purpose')}
       >
-        ← Thay đổi mục đích sử dụng
+        ← Thay đổi nhu cầu sử dụng
       </Button>
       <fieldset disabled={pending} className="space-y-5">
         <legend className="sr-only">Thông tin tạo tài khoản</legend>

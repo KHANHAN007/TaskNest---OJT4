@@ -505,6 +505,9 @@ def main():
             types={event['type'] for event in discovery_events}
             assert {'discovery.application.created','discovery.application.accepted','discovery.application.rejected','discovery.application.withdrawn','discovery.opening.status','discovery.proposal.created','discovery.proposal.updated','discovery.discussion.message','discovery.review.created','discovery.review.replied','discovery.member.recognized','discovery.profile.liked'}.issubset(types), types
             assert all(event['userId']!=event['actorId'] and event['destinationPath'].startswith('/') and event['projectId'] is None and event['email'] is False for event in discovery_events)
+            request(public + "/teams",token="valid-other",body={"name":"Đội riêng của khách hàng","description":"Tài khoản này vừa thuê đội khác, vừa quản lý một đội phát triển riêng.","skills":"React","acceptingWork":True},expected=201)
+            assert request(public + "/me",token="valid-other")["activity"] == {"isDeveloper":True,"isCustomer":True}
+            print("PASS one account can be a customer in one engagement and own a separate developer team.")
             print("PASS discovery notifications: transactional recipients, idempotent retries, precise destinations and private application filters.")
             print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:

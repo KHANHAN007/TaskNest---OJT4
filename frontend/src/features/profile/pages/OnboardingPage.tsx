@@ -14,6 +14,7 @@ import {
   errorMessage,
   inputClass,
   panelClass,
+  type MyTeams,
 } from '../../community/community.api';
 import { ProfileForm } from '../components/ProfileForm';
 import {
@@ -22,6 +23,7 @@ import {
 } from '../model/professional-profile';
 import {
   draftFrom,
+  suggestedPurpose,
   isClient,
   isDeveloper,
   professionalSetupInput,
@@ -45,6 +47,7 @@ export function OnboardingPage({ user }: { user: SessionUser }) {
   const [loaded, setLoaded] = useState<{
     state: OnboardingState;
     profile?: ProfessionalProfile;
+    context?: MyTeams;
     revision: number;
   }>();
   const [error, setError] = useState('');
@@ -56,10 +59,11 @@ export function OnboardingPage({ user }: { user: SessionUser }) {
       communityRequest<ProfessionalProfile>('community/profile', user.id).catch(
         () => undefined,
       ),
+      communityRequest<MyTeams>('community/me', user.id).catch(() => undefined),
     ])
-      .then(([state, profile]) => {
+      .then(([state, profile, context]) => {
         if (active) {
-          setLoaded({ state, profile, revision });
+          setLoaded({ state, profile, context, revision });
           setError('');
         }
       })
@@ -87,6 +91,7 @@ export function OnboardingPage({ user }: { user: SessionUser }) {
       user={user}
       initial={loaded.state}
       profile={loaded.profile}
+      context={loaded.context}
       onReload={() => setRevision((value) => value + 1)}
     />
   );
@@ -96,15 +101,17 @@ function OnboardingWizard({
   user,
   initial,
   profile,
+  context,
   onReload,
 }: {
   user: SessionUser;
   initial: OnboardingState;
   profile?: ProfessionalProfile;
+  context?: MyTeams;
   onReload: () => void;
 }) {
   const [purpose, setPurpose] = useState(
-    initial.user.accountPurpose ?? 'UNDECIDED',
+    suggestedPurpose(initial.user.accountPurpose, context, profile),
   );
   const [step, setStep] = useState(
     initial.user.onboardingStatus === 'COMPLETED'
@@ -199,7 +206,7 @@ function OnboardingWizard({
     }
     void persist(3, 'IN_PROGRESS');
   }
-  const steps = ['Mục đích', 'Thông tin cá nhân', 'Giới thiệu', 'Hoàn tất'];
+  const steps = ['Nhu cầu', 'Thông tin cá nhân', 'Giới thiệu', 'Hoàn tất'];
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -255,6 +262,27 @@ function OnboardingWizard({
       )}
       {step === 0 && (
         <section className={panelClass + ' space-y-5'}>
+          {context?.teams.length || context?.activity?.isCustomer ? (
+            <div className="space-y-2 rounded-xl bg-tint p-4 text-sm">
+              <h2 className="font-semibold">Hoạt động hiện tại của bạn</h2>
+              {!!context?.teams.length && (
+                <p>
+                  Bạn đang tham gia {context.teams.length} đội dev. Bạn vẫn có
+                  thể thuê một đội khác cho dự án của mình.
+                </p>
+              )}
+              {context?.activity?.isCustomer && (
+                <p>
+                  Bạn đã có hoạt động thuê đội hoặc đăng yêu cầu dự án. Bạn vẫn
+                  có thể tham gia đội dev và nhận công việc.
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                Vai trò được xác định theo từng đội và dự án, không phải cố định
+                cho cả tài khoản.
+              </p>
+            </div>
+          ) : null}
           <AccountPurposePicker
             value={purpose}
             disabled={busy}
@@ -300,7 +328,7 @@ function OnboardingWizard({
             />
             {isClient(purpose) && (
               <>
-                <h2 className="font-semibold">Nhu cầu của khách hàng</h2>
+                <h2 className="font-semibold">Nhu cầu thuê đội</h2>
                 <TextField
                   label="Cá nhân / Doanh nghiệp"
                   maxLength={100}
@@ -309,14 +337,17 @@ function OnboardingWizard({
                   placeholder="Tên doanh nghiệp hoặc để trống nếu bạn là cá nhân"
                 />
                 <label className="block text-sm font-medium">
-                  Bạn đang cần đội hỗ trợ điều gì?
+                  Bạn dự định thuê đội hỗ trợ điều gì?
                   <textarea
                     className={inputClass}
                     maxLength={1000}
                     rows={4}
-                    value={draft.goals}
+                    value={
+                      draft.goals ||
+                      'Bạn có thể mô tả yêu cầu khi đăng dự án sau.'
+                    }
                     onChange={(event) => field('goals', event.target.value)}
-                    placeholder="Mô tả nhu cầu, loại sản phẩm hoặc cách hợp tác bạn mong muốn…"
+                    placeholder="Có thể để trống nếu bạn chưa có dự án cần thuê đội ngay."
                   />
                 </label>
               </>
@@ -370,7 +401,7 @@ function OnboardingWizard({
           {isClient(purpose) && (
             <div className="space-y-2 rounded-xl bg-panel p-4">
               <h3 className="font-semibold">
-                {draft.company || 'Khách hàng cá nhân'}
+                {draft.company || 'Thuê đội cho dự án của bạn'}
               </h3>
               <p className="whitespace-pre-wrap break-words text-sm">
                 {draft.goals}
@@ -416,7 +447,7 @@ function OnboardingWizard({
             </span>
           </label>
           <p className="text-xs text-muted">
-            Bạn có thể cập nhật mục đích, nội dung và quyền hiển thị trong Hồ sơ
+            Bạn có thể cập nhật nhu cầu, nội dung và quyền hiển thị trong Hồ sơ
             cá nhân bất cứ lúc nào.
           </p>
           <Button loading={busy} onClick={() => void persist(3, 'COMPLETED')}>
