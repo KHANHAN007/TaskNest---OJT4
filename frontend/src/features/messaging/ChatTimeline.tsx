@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Icon } from '../../shared/ui/Icon';
+import { incomingUnread } from './chat-unread';
 import { getChatTimestamp, startsChatTimeGroup } from './chat-time';
 import type { ChatMessage } from './messaging.api';
 
@@ -16,14 +17,19 @@ export function ChatInboxTime({ value, now }: { value?: string; now: Date }) {
 export function ChatTimeline({
   messages,
   userId,
+  unreadAfterId,
   renderMessage,
 }: {
   messages: ChatMessage[];
   userId: string;
+  unreadAfterId?: number;
   renderMessage: (message: ChatMessage, own: boolean) => ReactNode;
 }) {
   const [expandedId, setExpandedId] = useState<number>();
   const now = new Date();
+  const unread = unreadAfterId === undefined
+    ? { count: 0, firstMessageId: null }
+    : incomingUnread(messages, userId, unreadAfterId);
 
   return messages.map((message, index) => {
     const own = message.sender_user_id === userId;
@@ -33,6 +39,13 @@ export function ChatTimeline({
 
     return (
       <div key={message.id}>
+        {message.id === unread.firstMessageId && (
+          <div className="mb-3 flex items-center gap-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-accent">
+            <span aria-hidden="true" className="h-px flex-1 bg-accent/25" />
+            Tin nhắn mới{unread.count > 1 ? ` · ${unread.count}` : ''}
+            <span aria-hidden="true" className="h-px flex-1 bg-accent/25" />
+          </div>
+        )}
         {startsGroup && (
           <div className="mb-2 flex items-center gap-2 px-1 py-1 text-[11px] font-medium text-muted">
             <span aria-hidden="true" className="h-px flex-1 bg-line" />

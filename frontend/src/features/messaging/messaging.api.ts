@@ -97,16 +97,24 @@ export function useChatResource<T>(
   interval = 10000,
 ) {
   const key = user + '/' + path;
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>(
-    { key: '' },
-  );
+  const [state, setState] = useState<{
+    key: string;
+    data?: T;
+    initialData?: T;
+    error?: string;
+  }>({ key: '' });
   const sequence = useRef(0);
   const reload = useCallback(async () => {
     if (!path || !user) return;
     const revision = ++sequence.current;
     try {
       const data = await communityRequest<T>('community/chat' + path, user);
-      if (sequence.current === revision) setState({ key, data });
+      if (sequence.current === revision)
+        setState((previous) => ({
+          key,
+          data,
+          initialData: previous.key === key ? previous.initialData ?? data : data,
+        }));
     } catch (error) {
       if (sequence.current === revision)
         setState((previous) => ({
@@ -117,6 +125,7 @@ export function useChatResource<T>(
               : previous.key === key
                 ? previous.data
                 : undefined,
+          initialData: previous.key === key ? previous.initialData : undefined,
           error: errorMessage(error),
         }));
     }
@@ -147,6 +156,7 @@ export function useChatResource<T>(
   }, [reload, interval]);
   return {
     data: state.key === key ? state.data : undefined,
+    initialData: state.key === key ? state.initialData : undefined,
     error: state.key === key ? state.error : undefined,
     reload,
   };

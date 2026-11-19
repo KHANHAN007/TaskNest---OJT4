@@ -449,6 +449,7 @@ function Thread({
     8000,
   );
   const data = resource.data;
+  const unreadAfterId = resource.initialData?.myReadId ?? data?.myReadId;
   const { sending } = useChatComposerState(user, id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -658,6 +659,7 @@ function Thread({
           <ChatTimeline
             messages={data.items}
             userId={user}
+            unreadAfterId={!before ? unreadAfterId : undefined}
             renderMessage={(message, own) => {
               const receipt = own ? chatReceipt(message.id, user, data.participants) : undefined;
               return (
