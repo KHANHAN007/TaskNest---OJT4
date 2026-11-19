@@ -9,6 +9,7 @@ import { Button } from '../../shared/ui/Button';
 import { Icon } from '../../shared/ui/Icon';
 import { errorMessage } from '../community/community.api';
 import {
+  clearChatReplyTarget,
   getChatComposerState,
   updateChatComposerState,
   useChatComposerState,
@@ -37,6 +38,7 @@ export function ChatComposer({
   const { draft, sending = false, error } = useChatComposerState(userId, conversationId);
   const body = draft?.body ?? '';
   const image = draft?.image;
+  const replyTo = draft?.replyTo;
   const [preview, setPreview] = useState<{ image: File; url: string }>();
   useEffect(() => {
     active.current = true;
@@ -57,10 +59,13 @@ export function ChatComposer({
 
   function edit(text: string, file?: File) {
     if (disabled || getChatComposerState(userId, conversationId).sending) return;
+    const reply = getChatComposerState(userId, conversationId).draft?.replyTo;
     updateChatComposerState(
       userId,
       conversationId,
-      text || file ? { draft: { body: text, clientId: crypto.randomUUID(), image: file } } : {},
+      text || file || reply
+        ? { draft: { body: text, clientId: crypto.randomUUID(), image: file, replyTo: reply } }
+        : {},
     );
   }
 
@@ -131,6 +136,24 @@ export function ChatComposer({
             <p className="mt-0.5 text-[11px] text-muted">Sẵn sàng gửi ảnh đính kèm</p>
           </div>
           <Button kind="ghost" size="sm" icon="close" disabled={locked} aria-label="Bỏ ảnh trước khi gửi" title="Bỏ ảnh" onClick={() => edit(body)} />
+        </div>
+      )}
+      {replyTo && (
+        <div className="mb-2 flex items-center gap-2 rounded-2xl border border-accent/20 border-l-4 bg-tint/60 px-3 py-2.5 shadow-sm">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wide text-accent">Đang trả lời {replyTo.sender_user_id === userId ? 'tin nhắn của bạn' : replyTo.sender_name}</span>
+            <span className="mt-0.5 block truncate text-xs text-muted">{replyTo.has_image && !replyTo.body ? 'Đã gửi ảnh' : replyTo.body}</span>
+          </span>
+          <Button
+            kind="ghost"
+            icon="close"
+            size="sm"
+            disabled={locked}
+            aria-label="Bỏ trả lời tin nhắn"
+            title="Bỏ trả lời"
+            className="size-9 !min-h-9 !p-0"
+            onClick={() => clearChatReplyTarget(userId, conversationId)}
+          />
         </div>
       )}
       <div className="rounded-[1.25rem] border border-line bg-field p-1.5 shadow-sm transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/10">

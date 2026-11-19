@@ -41,7 +41,7 @@ import { ChatComposer } from './ChatComposer';
 import { ChatMessageImage } from './ChatMessageImage';
 import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
 import { chatReceipt } from './chat-receipts';
-import { useChatComposerState } from './chat-drafts';
+import { setChatReplyTarget, useChatComposerState } from './chat-drafts';
 const path = (id: number) => areaHref('/messages?conversation=' + id);
 
 export function MessagesPage({ user }: { user: SessionUser }) {
@@ -756,6 +756,7 @@ function Thread({
             userId={user}
             unreadAfterId={!before && !around ? unreadAfterId : undefined}
             highlightMessageId={highlightMessageId}
+            onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, id, message) : undefined}
             renderMessage={(message, own) => {
               const receipt = own ? chatReceipt(message.id, user, data.participants) : undefined;
               return (

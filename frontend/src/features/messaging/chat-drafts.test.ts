@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { publishSession } from '../auth/model/session.store';
 import {
+  clearChatReplyTarget,
   getChatComposerState,
+  setChatReplyTarget,
   updateChatComposerState,
 } from './chat-drafts';
 
@@ -53,6 +55,42 @@ describe('private chat drafts', () => {
     updateChatComposerState('alice', 10, {});
     expect(getChatComposerState('alice', 10)).toEqual({});
     expect(getChatComposerState('alice', 20).draft?.body).toBe('Một cuộc trò chuyện khác');
+  });
+
+  it('keeps reply context with the draft and clears only the reply metadata', () => {
+    const pending = draft();
+    updateChatComposerState('alice', 10, { draft: pending });
+    const target = {
+      id: 42,
+      sender_user_id: 'bob',
+      sender_name: 'Bob',
+      body: 'Xem giúp mình nhé',
+    };
+    setChatReplyTarget('alice', 10, target);
+
+    const replying = getChatComposerState('alice', 10).draft;
+    expect(replying?.replyTo).toEqual(target);
+    expect(replying?.body).toBe(pending.body);
+    expect(replying?.image).toBe(pending.image);
+    expect(replying?.clientId).not.toBe(pending.clientId);
+
+    clearChatReplyTarget('alice', 10);
+    const cleared = getChatComposerState('alice', 10).draft;
+    expect(cleared?.replyTo).toBeUndefined();
+    expect(cleared?.body).toBe(pending.body);
+    expect(cleared?.image).toBe(pending.image);
+  });
+
+  it('keeps an empty reply-only draft while removing it when the target is cleared', () => {
+    setChatReplyTarget('alice', 10, {
+      id: 42,
+      sender_user_id: 'bob',
+      sender_name: 'Bob',
+      body: 'Câu hỏi',
+    });
+    expect(getChatComposerState('alice', 10).draft?.body).toBe('');
+    clearChatReplyTarget('alice', 10);
+    expect(getChatComposerState('alice', 10)).toEqual({});
   });
 
   it('clears private drafts on account switch and does not restore them when switching back', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chatLaunch,
+  chatMessageInput,
   chatMessagePreview,
   chatSearchPath,
   chatQuery,
@@ -13,6 +14,28 @@ import {
   safeReturnTo,
 } from '../../app/router/routes';
 describe('messaging destinations', () => {
+  it('includes the reply target in message submissions when selected', () => {
+    const draft = {
+      body: 'Đã rõ',
+      clientId: 'message-key',
+      replyTo: {
+        id: 42,
+        sender_user_id: 'peer',
+        sender_name: 'Minh',
+        body: 'Bạn xem giúp file này nhé',
+      },
+    };
+    expect(chatMessageInput(draft)).toEqual({
+      body: 'Đã rõ',
+      clientId: 'message-key',
+      replyToMessageId: 42,
+    });
+    expect(chatMessageInput({ body: 'Chào', clientId: 'plain-message' })).toEqual({
+      body: 'Chào',
+      clientId: 'plain-message',
+      replyToMessageId: undefined,
+    });
+  });
   it('encodes message search terms without changing conversation scope', () => {
     expect(chatSearchPath(12, '  bản vẽ & kế hoạch  ')).toBe(
       '/12/messages/search?q=b%E1%BA%A3n%20v%E1%BA%BD%20%26%20k%E1%BA%BF%20ho%E1%BA%A1ch',
