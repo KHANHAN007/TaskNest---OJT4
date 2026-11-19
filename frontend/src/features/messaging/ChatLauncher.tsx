@@ -17,8 +17,8 @@ import {
   type Conversation,
 } from './messaging.api';
 
-const launcherClass = 'fixed bottom-20 right-5 z-30 grid size-12 place-items-center rounded-full border border-accent/20 bg-accent text-on-accent shadow-lg hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
-const headerActionClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-2 text-xs font-semibold text-accent hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent';
+const launcherClass = 'fixed bottom-20 right-5 z-30 grid size-14 place-items-center rounded-full border-2 border-surface bg-accent text-on-accent shadow-[0_12px_30px_rgba(37,99,235,0.28)] transition duration-200 hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-[0_16px_36px_rgba(37,99,235,0.34)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
+const headerActionClass = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-accent transition hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent';
 
 export function ChatLauncher({
   guest = false,
@@ -83,7 +83,9 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
       {open && (
         <section
           id="quick-chat"
-          aria-label="Cửa sổ tin nhắn"
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="quick-chat-title"
           onKeyDown={(event) => {
             if (
               event.key === 'Escape' &&
@@ -94,9 +96,9 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
               close();
             }
           }}
-          className="fixed bottom-[8.5rem] right-5 z-[35] flex h-[min(31rem,calc(100dvh-9.5rem))] w-[min(24rem,calc(100vw-2.5rem))] min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+          className="fixed inset-x-0 bottom-0 z-[35] flex h-[min(88dvh,44rem)] w-full min-w-0 flex-col overflow-hidden rounded-t-[1.5rem] border border-line/80 bg-surface/95 shadow-[0_24px_70px_rgba(15,23,42,0.22)] backdrop-blur sm:inset-x-auto sm:bottom-[8.5rem] sm:right-5 sm:h-[min(33rem,calc(100dvh-9.5rem))] sm:w-[min(25rem,calc(100vw-2.5rem))] sm:rounded-[1.4rem]"
         >
-          <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface/95 px-3 py-2.5 shadow-sm backdrop-blur">
+          <header className="flex shrink-0 items-center gap-2 border-b border-line/80 bg-gradient-to-br from-surface via-surface to-tint/40 px-3.5 py-3 shadow-sm backdrop-blur">
             {room && (
               <button
                 type="button"
@@ -108,26 +110,26 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
                 <span className="rotate-180"><Icon name="arrow" size={17} /></span>
               </button>
             )}
-            {room && <Avatar name={room.title} />}
+            {room && <Avatar name={room.title} tone={room.kind === 'PROJECT' ? 'purple' : room.kind === 'DIRECT' ? 'blue' : 'neutral'} className="size-9 text-xs" />}
             <div className="min-w-0 flex-1">
-              <h2 ref={heading} tabIndex={-1} className="truncate text-sm font-semibold focus:outline-none">
+              <h2 id="quick-chat-title" ref={heading} tabIndex={-1} className="truncate text-sm font-semibold focus:outline-none">
                 {room?.title ?? 'Tin nhắn'}
               </h2>
               <p className="truncate text-xs text-muted">
                 {room ? kindLabel[room.kind] : 'Cuộc trò chuyện gần đây'}
               </p>
             </div>
-            <a href={fullHref} className={headerActionClass} onClick={(event) => {
+            <a href={fullHref} aria-label="Mở toàn trang" className={headerActionClass + ' gap-1'} onClick={(event) => {
               if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setOpen(false);
             }}>
-              Mở toàn trang
+              <span className="hidden sm:inline">Mở toàn trang</span><Icon name="arrow" size={15} />
             </a>
             <button type="button" onClick={close} aria-label="Thu gọn cửa sổ tin nhắn" title="Thu gọn" className={headerActionClass}>
               <Icon name="close" size={17} />
             </button>
           </header>
           {room ? <QuickThread key={room.id} room={room} user={user} /> : (
-            <div className="min-h-0 flex-1 overflow-y-auto p-2" aria-label="Cuộc trò chuyện gần đây">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-gradient-to-b from-panel/30 to-surface p-2.5" aria-label="Cuộc trò chuyện gần đây">
               {inbox.error && (
                 <div className="space-y-2 p-3 text-sm">
                   <p role="alert" className="text-danger">{inbox.error}</p>
@@ -139,30 +141,32 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
                 <button
                   key={item.id}
                   type="button"
-                  className="flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent"
+                  className="group flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border border-transparent p-3 text-left transition hover:border-line hover:bg-surface hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent"
                   onClick={() => setRoom(item)}
                 >
-                  <Avatar name={item.title} tone={item.kind === 'DIRECT' ? 'blue' : 'neutral'} />
+                  <Avatar name={item.title} tone={item.kind === 'DIRECT' ? 'blue' : item.kind === 'PROJECT' ? 'purple' : 'neutral'} className="size-10 text-xs" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <strong className="truncate text-sm">{item.title}</strong>
                       <ChatInboxTime value={item.lastMessage?.created_at} now={now} />
                     </span>
-                    <span className="block truncate text-xs text-muted">
-                      {item.lastMessage ? chatMessagePreview(item.lastMessage) : kindLabel[item.kind]}
+                    <span className="mt-1 block truncate text-xs text-muted">
+                      {item.lastMessage ? (item.lastMessage.sender_user_id === user ? 'Bạn: ' : '') + chatMessagePreview(item.lastMessage) : kindLabel[item.kind]}
                     </span>
                   </span>
                   {item.unread > 0 && (
-                    <span aria-label={item.unread + ' tin chưa đọc'} className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent">
+                    <span aria-label={item.unread + ' tin chưa đọc'} className="grid size-5 shrink-0 place-items-center rounded-full bg-accent text-[10px] font-bold text-on-accent shadow-sm">
                       {item.unread}
                     </span>
                   )}
                 </button>
               ))}
               {inbox.data && !inbox.data.items.length && (
-                <p className="p-4 text-sm text-muted">
-                  Chưa có cuộc trò chuyện. Mở trang Tin nhắn để bắt đầu trao đổi với thành viên, đội hoặc dự án.
-                </p>
+                <div className="m-2 rounded-2xl border border-dashed border-line bg-surface/70 p-5 text-center">
+                  <span className="mx-auto mb-2 grid size-10 place-items-center rounded-2xl bg-tint text-accent"><Icon name="message" size={19} /></span>
+                  <p className="text-sm font-semibold text-ink">Chưa có cuộc trò chuyện</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">Mở trang Tin nhắn để trao đổi với thành viên, đội hoặc dự án.</p>
+                </div>
               )}
             </div>
           )}
@@ -212,7 +216,7 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
           stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
           markRead();
         }}
-        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-gradient-to-b from-panel/50 to-surface p-3"
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-gradient-to-b from-panel/50 via-surface to-tint/20 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]"
         aria-label="Lịch sử tin nhắn"
       >
         {resource.error && (
@@ -225,7 +229,7 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         {data && data.items.length === 0 && <p className="p-4 text-center text-sm text-muted">Chưa có tin nhắn.</p>}
         {data && (
           <ChatTimeline messages={data.items} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} renderMessage={(message, own) => (
-            <article className={'w-fit max-w-full space-y-1 rounded-2xl px-3 py-2.5 text-sm shadow-sm ' + (own ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
+            <article className={'w-fit max-w-[88%] space-y-1 rounded-[1.15rem] px-3.5 py-2.5 text-sm leading-5 shadow-sm transition ' + (own ? 'rounded-br-md bg-accent text-on-accent shadow-accent/15' : 'rounded-bl-md border border-line/80 bg-surface text-ink shadow-black/5')}>
               {!own && data.kind !== 'DIRECT' && <p className="break-words text-xs font-semibold text-muted">{message.sender_name}</p>}
               {message.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>}
               {!!message.has_image && <ChatMessageImage compact conversationId={room.id} messageId={message.id} userId={user} />}
@@ -245,7 +249,7 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
           }}
         />
       ) : data && (
-        <p className="border-t border-line p-3 text-xs text-muted">
+        <p className="border-t border-line/80 bg-panel/30 p-3.5 text-xs text-muted">
           Cuộc trò chuyện này đang chỉ đọc.
         </p>
       )}

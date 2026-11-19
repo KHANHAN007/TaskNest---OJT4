@@ -111,19 +111,20 @@ export function ChatComposer({
     <form
       ref={form}
       onSubmit={(event) => void send(event)}
-      className={'shrink-0 border-t border-line bg-surface ' + (compact ? 'p-2.5' : 'p-4')}
+      className={'shrink-0 border-t border-line/80 bg-gradient-to-t from-surface to-panel/25 ' + (compact ? 'p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'p-4')}
       aria-busy={sending || undefined}
     >
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
           {sending ? 'Đang gửi tin nhắn' : 'Trao đổi trong TaskNest'}
         </p>
         {!compact && <span className="text-[11px] text-muted">Tin nhắn riêng tư</span>}
       </div>
       {image && (
-        <div className="mb-2 flex items-center gap-2 rounded-xl border border-accent/20 bg-tint/60 p-2">
+        <div className="mb-2 flex items-center gap-2 rounded-2xl border border-accent/20 bg-tint/60 p-2.5 shadow-sm">
           {preview && preview.image === image ? (
-            <img src={preview.url} alt="Xem trước ảnh đính kèm" className="size-14 shrink-0 rounded-lg border border-line object-cover" />
+            <img src={preview.url} alt="Xem trước ảnh đính kèm" className="size-14 shrink-0 rounded-xl border border-line object-cover shadow-sm" />
           ) : <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-lg bg-panel text-muted"><Icon name="paperclip" size={18} /></span>}
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-ink" title={image.name}>{image.name}</p>
@@ -132,11 +133,11 @@ export function ChatComposer({
           <Button kind="ghost" size="sm" icon="close" disabled={locked} aria-label="Bỏ ảnh trước khi gửi" title="Bỏ ảnh" onClick={() => edit(body)} />
         </div>
       )}
-      <div className="rounded-2xl border border-line bg-field p-1.5 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+      <div className="rounded-[1.25rem] border border-line bg-field p-1.5 shadow-sm transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/10">
         <label className="sr-only" htmlFor={inputId}>Tin nhắn</label>
         <textarea
           id={inputId}
-          className={'block w-full border-0 bg-transparent px-2.5 py-1.5 text-sm leading-6 text-ink placeholder:text-muted/70 focus:outline-none ' + (compact ? 'max-h-24 resize-none' : 'max-h-36 resize-y')}
+          className={'block w-full border-0 bg-transparent px-2.5 py-1.5 text-sm leading-6 text-ink placeholder:text-muted/70 focus:outline-none ' + (compact ? 'max-h-24 min-h-11 resize-none' : 'max-h-36 min-h-16 resize-y')}
           rows={compact ? 1 : 2}
           maxLength={4000}
           disabled={locked}
@@ -165,12 +166,12 @@ export function ChatComposer({
                 if (file) chooseImage(file);
               }}
             />
-            <Button kind="ghost" icon="paperclip" size="sm" title="Đính kèm ảnh PNG/JPG tối đa 5 MB" aria-label="Đính kèm ảnh" disabled={locked} onClick={() => input.current?.click()} className="size-8 !min-h-8 !p-0" />
+            <Button kind="ghost" icon="paperclip" size="sm" title="Đính kèm ảnh PNG/JPG tối đa 5 MB" aria-label="Đính kèm ảnh" disabled={locked} onClick={() => input.current?.click()} className="size-11 !min-h-11 !rounded-full !p-0" />
             {!compact && <span className="hidden text-[11px] text-muted sm:inline">PNG/JPG · tối đa 5 MB</span>}
           </div>
           <div className="flex items-center gap-2">
             {!compact && body.length > 0 && <span className="text-[10px] tabular-nums text-muted">{body.length}/4000</span>}
-            <Button type="submit" size="sm" loading={sending} disabled={disabled || (!body.trim() && !image)} aria-label={sending ? 'Đang gửi tin nhắn' : 'Gửi tin nhắn'} className={compact ? 'size-8 !min-h-8 !p-0' : ''}>
+            <Button type="submit" size="sm" loading={sending} disabled={disabled || (!body.trim() && !image)} aria-label={sending ? 'Đang gửi tin nhắn' : 'Gửi tin nhắn'} className={compact ? 'size-11 !min-h-11 !rounded-full !p-0' : ''}>
               {compact && !sending ? <Icon name="arrow" size={16} /> : sending ? 'Đang gửi…' : 'Gửi tin nhắn'}
             </Button>
           </div>
