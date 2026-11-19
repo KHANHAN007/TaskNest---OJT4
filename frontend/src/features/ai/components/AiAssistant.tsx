@@ -47,9 +47,7 @@ function Assistant({ userId }: { userId: string }) {
     } finally { inFlight.current = false; setBusy(false); }
   }
   return <>
-    <div className="fixed bottom-5 right-5 z-30">
-      <Button onClick={() => setOpen(true)} aria-haspopup="dialog" className="shadow-lg">✦ Trợ lý AI</Button>
-    </div>
+    <Button onClick={() => setOpen(true)} aria-haspopup="dialog" className="shadow-lg">✦ Trợ lý AI</Button>
     <Modal open={open} onClose={() => { setOpen(false); setPreview(null); }} title="Trợ lý TaskNest" description="Gợi ý từ AI · Không tự thay đổi dữ liệu" maxWidth="xl">
       {preview ? (
         <div className="space-y-3">

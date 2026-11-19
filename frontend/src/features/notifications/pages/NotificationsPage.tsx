@@ -10,6 +10,7 @@ import { notificationDestination } from '../model/notification-destination';
 
 function category(item: NotificationItem) {
   const type = item.eventType ?? '';
+  if (type === 'discovery.chat.message') return 'comment';
   if (/comment/.test(type)) return 'comment';
   if (/invitation|join|member/.test(type)) return 'invite';
   if (/warning|deadline|estimate|overdue|alert|due_soon/.test(type)) return 'warning';

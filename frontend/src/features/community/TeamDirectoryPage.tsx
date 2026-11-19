@@ -1,3 +1,5 @@
+import { Icon } from '../../shared/ui/Icon';
+import { TeamMembersPanel } from './TeamMembersPanel';
 import { DraftButton } from './DraftButton';
 import { composerDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
@@ -9,7 +11,7 @@ import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { useSession } from '../auth';
-import { navigateTo } from '../../app/router/location';
+import { areaHref, navigateTo } from '../../app/router/location';
 import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
 import {
   communityRequest,
@@ -481,28 +483,6 @@ function TeamDetails({ id }: { id: string }) {
     `community/teams/${id}?page=${page}`,
   );
   const [editing, setEditing] = useState(false);
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function invite(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage('');
-    try {
-      await communityRequest(
-        `community/teams/${id}/invitations`,
-        resource.user,
-        { email },
-        'POST',
-      );
-      setEmail('');
-      setMessage('Đã gửi lời mời. Người nhận xem trong Đội của tôi.');
-    } catch (error) {
-      setMessage(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
   const team = resource.data;
   return (
     <Status error={resource.error} loading={!team} retry={resource.reload}>
@@ -542,6 +522,28 @@ function TeamDetails({ id }: { id: string }) {
                   : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count} đánh giá`}
               </span>
             </div>
+            {resource.user && (
+              <div className="flex flex-wrap gap-3">
+                {resource.user !== team.owner_user_id && (
+                  <a
+                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+                    href={areaHref('/messages?user=' + team.owner_user_id)}
+                  >
+                    Nhắn cho trưởng đội
+                  </a>
+                )}
+                {team.members.some(
+                  (member) => member.user_id === resource.user,
+                ) && (
+                  <a
+                    className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent"
+                    href={areaHref('/messages?team=' + id)}
+                  >
+                    Trò chuyện nội bộ đội
+                  </a>
+                )}
+              </div>
+            )}
             {team.isOwner && (
               <DraftButton
                 storageKey={
@@ -583,58 +585,47 @@ function TeamDetails({ id }: { id: string }) {
             <h2 className="mb-3 text-xl font-semibold">Thành viên</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {team.members.map((member) => (
-                <a
+                <div
                   key={member.user_id}
-                  href={'/members/' + member.user_id}
                   className={panelClass + ' hover:border-accent'}
                 >
-                  <div className="flex items-center gap-3">
-                    <UserAvatar
-                      userId={member.user_id}
-                      name={member.display_name}
-                      publicProfile
-                    />
-                    <h3 className="font-semibold">{member.display_name}</h3>
-                  </div>
-                  {member.specialty && (
-                    <p className="mt-1 break-words text-sm text-accent">
-                      {member.specialty}
+                  <a href={'/members/' + member.user_id} className="block">
+                    <div className="flex items-center gap-3">
+                      <UserAvatar
+                        userId={member.user_id}
+                        name={member.display_name}
+                        publicProfile
+                      />
+                      <h3 className="font-semibold">{member.display_name}</h3>
+                    </div>
+                    {member.specialty && (
+                      <p className="mt-1 break-words text-sm text-accent">
+                        {member.specialty}
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-muted">
+                      {member.likes} lượt thích · {member.recognitions} ghi nhận
+                      từ khách hàng
                     </p>
+                  </a>
+                  {resource.user && resource.user !== member.user_id && (
+                    <a
+                      href={areaHref('/messages?user=' + member.user_id)}
+                      className="mt-3 inline-flex rounded-xl border border-line px-3 py-2 text-xs font-semibold text-accent hover:bg-tint"
+                    >
+                      Nhắn tin
+                    </a>
                   )}
-                  <p className="mt-2 text-xs text-muted">
-                    {member.likes} lượt thích · {member.recognitions} ghi nhận
-                    từ khách hàng
-                  </p>
-                </a>
+                </div>
               ))}
             </div>
           </section>
-          {team.isOwner && (
-            <form
-              onSubmit={(event) => void invite(event)}
-              className={panelClass + ' space-y-3'}
-            >
-              <h2 className="font-semibold">Mời thành viên</h2>
-              <label className="block text-sm">
-                Email tài khoản đã xác minh
-                <input
-                  type="email"
-                  required
-                  maxLength={254}
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <Button type="submit" loading={busy}>
-                Gửi lời mời
-              </Button>
-              {message && (
-                <p role="status" className="text-sm">
-                  {message}
-                </p>
-              )}
-            </form>
+          {team.isOwner && resource.user && (
+            <TeamMembersPanel
+              team={team}
+              user={resource.user}
+              onChanged={resource.reload}
+            />
           )}
           <RecruitmentBoard
             team={id}
@@ -703,13 +694,24 @@ function MemberDetails({ id }: { id: string }) {
                 {member.recognitionCount} ghi nhận từ khách hàng
               </p>
             </div>
-            <LikeButton
-              type="MEMBER"
-              id={id}
-              count={member.likes}
-              liked={member.liked}
-              onChanged={resource.reload}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {resource.user && resource.user !== id && (
+                <a
+                  className="button primary"
+                  href={areaHref('/messages?user=' + id)}
+                >
+                  <Icon name="message" size={16} />
+                  Nhắn tin
+                </a>
+              )}
+              <LikeButton
+                type="MEMBER"
+                id={id}
+                count={member.likes}
+                liked={member.liked}
+                onChanged={resource.reload}
+              />
+            </div>
           </section>
           {resource.user === id && (
             <a

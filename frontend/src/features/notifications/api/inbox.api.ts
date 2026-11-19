@@ -3,6 +3,7 @@ import { requestJson } from '../../../shared/api/client';
 export type NotificationItem = {
   id: number;
   eventType?: string;
+  conversationId?: string | null;
   projectId: number | null;
   taskId: number | null;
   title: string;

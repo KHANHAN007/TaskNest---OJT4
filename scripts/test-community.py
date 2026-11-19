@@ -25,6 +25,15 @@ spec.loader.exec_module(base)
 
 class Identity(base.IdentityStub):
     def do_GET(self):
+        if self.path.startswith("/internal/identity/invitation-users?"):
+            return self.reply([{"id": base.MEMBER, "fullName": "Lập trình viên"}, {"id": base.OUTSIDER, "fullName": "Thành viên mới"}])
+        if self.path.startswith("/internal/identity/invitation-users/"):
+            user = self.path.rsplit("/", 1)[1]
+            if user not in (base.OWNER, base.OTHER, base.MEMBER, base.OUTSIDER):
+                self.send_response(404)
+                self.end_headers()
+                return
+            return self.reply({"id": user, "fullName": {base.MEMBER: "Lập trình viên", base.OUTSIDER: "Thành viên mới", base.OTHER: "Khách hàng"}.get(user, "Trưởng đội")})
         if self.path.startswith("/internal/identity/profiles?"):
             ids = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("ids", [""])[0].split(",")
             return self.reply([{"id": user, "fullName": {base.OWNER: "Trưởng đội", base.OTHER: "Khách hàng", base.MEMBER: "Lập trình viên"}.get(user, "Người xem")} for user in ids])
@@ -37,6 +46,85 @@ class Identity(base.IdentityStub):
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps(body).encode())
+
+
+def check_messaging(request, sql, project, team):
+    chat = '/api/work/community/chat'
+    request(chat, token=None, expected=401)
+    request(chat, token='unverified', expected=403)
+    request(chat + '?page=-1', expected=400)
+    request(chat + '/people?search=x', expected=400)
+    assert request(chat + '/people?search=dev')
+    for target in (base.OWNER, 'bad', '00000000-0000-4000-8000-000000000099'):
+        request(chat, body={'kind': 'DIRECT', 'target': target}, expected=400)
+    direct = request(chat, body={'kind': 'DIRECT', 'target': base.MEMBER}, expected=201)
+    room = f'{chat}/{direct}'
+    assert request(chat, token='valid-member', body={'kind': 'DIRECT', 'target': base.OWNER}, expected=201) == direct
+    request(room, token='valid-outsider', expected=404)
+    request(room + '/messages', token='valid-outsider', body={'body': 'Không được đọc hoặc gửi.', 'clientId': str(uuid.uuid4())}, expected=404)
+    request(room + '/read', token='valid-outsider', body={'messageId': 1}, method='PUT', expected=404)
+    message = {'body': 'Chào bạn, cùng trao đổi về dự án nhé! <script>alert(1)</script>', 'clientId': str(uuid.uuid4())}
+    first = request(room + '/messages', body=message, expected=201)
+    assert request(room + '/messages', body=message, expected=201) == first
+    request(room + '/messages', body={**message, 'body': 'Nội dung khác'}, expected=409)
+    request(room + '/messages', body={'body': '   ', 'clientId': str(uuid.uuid4())}, expected=400)
+    request(room + '/messages', body={'body': 'x' * 4001, 'clientId': str(uuid.uuid4())}, expected=400)
+    assert request(chat + '/unread', token='valid-member') == 1
+    assert request(chat, token='valid-member')['items'][0]['unread'] == 1
+    assert request(chat, token='valid-outsider')['items'] == []
+    request(room + '/read', token='valid-member', body={'messageId': first}, method='PUT')
+    assert request(chat + '/unread', token='valid-member') == 0
+    assert next(p for p in request(room)['participants'] if p['userId'] == base.MEMBER)['readId'] == first
+    request(room + '/block', token='valid-member', body={'blocked': True}, method='PUT')
+    assert request(room, token='valid-member')['myBlocked'] is True
+    assert request(room)['canSend'] is False
+    request(room + '/messages', body={'body': 'Không được gửi khi đã chặn.', 'clientId': str(uuid.uuid4())}, expected=409)
+    assert request(chat, body={'kind': 'DIRECT', 'target': base.MEMBER}, expected=201) == direct
+    request(room + '/block', body={'blocked': False}, method='PUT')
+    assert request(room)['canSend'] is False  # cannot remove the peer's block
+    request(room + '/block', token='valid-member', body={'blocked': False}, method='PUT')
+    assert request(room)['canSend'] is True
+    duplicate = {'body': 'Chỉ lưu một lần khi gửi lại do mất mạng.', 'clientId': str(uuid.uuid4())}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        ids = list(pool.map(lambda _: request(room + '/messages', body=duplicate, expected=201), range(3)))
+    assert len(set(ids)) == 1
+    for index in range(41):
+        request(room + '/messages', body={'body': f'Tin nhắn lịch sử số {index}', 'clientId': str(uuid.uuid4())}, expected=201)
+    history = request(room)
+    assert len(history['items']) == 40 and history['nextBefore']
+    older = request(room + '?before=' + str(history['nextBefore']))
+    assert len(older['items']) == 3 and older['nextBefore'] is None
+    assert not set(m['id'] for m in history['items']) & set(m['id'] for m in older['items'])
+    request(room + '/read', token='valid-member', body={'messageId': history['items'][-1]['id']}, method='PUT')
+    request(room + '/read', token='valid-member', body={'messageId': first}, method='PUT')
+    assert request(chat + '/unread', token='valid-member') == 0
+    team_room = request(chat, body={'kind': 'TEAM', 'target': str(team)}, expected=201)
+    team_path = f'{chat}/{team_room}'
+    request(team_path, token='valid-other', expected=404)
+    request(chat, token='valid-other', body={'kind': 'TEAM', 'target': str(team)}, expected=404)
+    team_message = request(team_path + '/messages', body={'body': 'Trao đổi nội bộ của đội.', 'clientId': str(uuid.uuid4())}, expected=201)
+    request(room + '/read', token='valid-member', body={'messageId': team_message}, method='PUT', expected=400)
+    request(team_path + '/block', body={'blocked': True}, method='PUT', expected=400)
+    assert request(team_path, token='valid-member')['items'][-1]['id'] == team_message
+    sql(f"DELETE FROM dev_team_members WHERE team_id={team} AND user_id='{base.MEMBER}';")
+    request(team_path, token='valid-member', expected=404)
+    request(team_path + '/messages', token='valid-member', body={'body': 'Đã rời đội', 'clientId': str(uuid.uuid4())}, expected=404)
+    assert all(c['id'] != team_room for c in request(chat, token='valid-member')['items'])
+    project_room = request(chat, body={'kind': 'PROJECT', 'target': str(project)}, expected=201)
+    project_path = f'{chat}/{project_room}'
+    assert request(project_path, token='valid-other')['canSend'] is True  # confirmed customer retains collaboration access
+    request(project_path, token='valid-outsider', expected=404)
+    request(project_path + '/messages', token='valid-other', body={'body': 'Khách hàng trao đổi với đội triển khai.', 'clientId': str(uuid.uuid4())}, expected=201)
+    sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.MEMBER}';")
+    request(project_path, token='valid-member', expected=404)
+    assert all(p['id'] != project for p in request(chat + '/spaces', token='valid-member')['projects'])
+    assert any(p['id'] == project for p in request(chat + '/spaces', token='valid-other')['projects'])
+    sql(f"UPDATE projects SET status='ARCHIVED',archived_at=UTC_TIMESTAMP(6),archived_by='{base.OWNER}' WHERE id={project};")
+    assert request(project_path)['canSend'] is False
+    request(project_path + '/messages', body={'body': 'Dự án lưu trữ', 'clientId': str(uuid.uuid4())}, expected=409)
+    events = json.loads(bytes.fromhex(sql("SELECT HEX(JSON_ARRAYAGG(payload)) FROM outbox_events WHERE payload->>'$.type'='discovery.chat.message';")).decode('utf-8'))
+    assert events and all(e['resourceType'] == 'CONVERSATION' and e['resourceId'].isdigit() and '<script>' not in e['body'] and 'Chào bạn' not in e['body'] and not e['email'] and e['userId'] != e['actorId'] for e in events)
+    print('PASS messaging: private direct/team/project chat, current access, customer collaboration, retries, block/unblock, unread/read receipts, history pagination and transactional private notifications.')
 
 
 def main():
@@ -159,7 +247,17 @@ def main():
             profile = public + "/teams/" + str(team)
             assert request(profile, token=None)["members"][0]["display_name"] == "Trưởng đội"
             request(profile, body={"name": "Giả mạo", "description": "Không có quyền sửa hồ sơ đội.", "skills": "", "acceptingWork": True, "version": 0}, method="PUT", token="valid-outsider", expected=403)
+            request(profile + "/people?search=dev", token=None, expected=401)
+            request(profile + "/people?search=dev", token="valid-outsider", expected=403)
+            assert len(request(profile + "/people?search=dev")) == 2
+            request(profile + "/invitations/by-user", body={"userId": base.MEMBER}, token="valid-outsider", expected=403)
+            request(profile + "/invitations/by-user", body={"userId": "00000000-0000-4000-8000-000000000099"}, expected=400)
             request(profile + "/invitations", body={"email": "member@example.test"})
+            request(profile + "/invitations/by-user", body={"userId": base.MEMBER})
+            assert len(request(profile + "/invitations")) == 1
+            assert sql("SELECT COUNT(*) FROM outbox_events WHERE payload->>'$.type'='team.invitation.created';") == '1'
+            assert len(request(profile, token=None)["members"]) == 1
+
             request(profile + "/invitation", token="valid-member", body={"value": True}, method="PUT")
             request(profile + "/invitation", token="valid-member", body={"value": True}, method="PUT")
             assert len(request(profile, token=None)["members"]) == 2
@@ -189,6 +287,26 @@ def main():
             request(reputation + "/review", token="valid-other", body=review, method="PUT", expected=409)
             request(reputation + "/accept", token="valid-outsider", body={}, method="PUT", expected=404)
             request(reputation + "/accept", token="valid-other", body={}, method="PUT")
+            assert request(profile + "/projects")[0]["id"] == project
+            request(profile + "/projects", token="valid-member", expected=403)
+            assignment = profile + f"/projects/{project}/members"
+            request(assignment, body={"userIds": [base.OUTSIDER]}, expected=409)
+            request(profile + "/invitations/by-user", body={"userId": base.OTHER}, expected=409)
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            sql(f"UPDATE dev_team_invitations SET created_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 8 DAY) WHERE team_id={team} AND user_id='{base.OUTSIDER}';")
+            request(profile + "/invitation", token="valid-outsider", body={"value": True}, method="PUT", expected=409)
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            request(profile + "/invitation", token="valid-outsider", body={"value": False}, method="PUT")
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            request(profile + "/invitation", token="valid-outsider", body={"value": True}, method="PUT")
+            request(assignment, token="valid-member", body={"userIds": [base.OUTSIDER]}, expected=403)
+            request(assignment, body={"userIds": [base.OUTSIDER]})
+            request(assignment, body={"userIds": [base.OUTSIDER]})
+            assert sql(f"SELECT COUNT(*) FROM project_memberships WHERE project_id={project} AND user_id='{base.OUTSIDER}' AND status='ACTIVE';") == '1'
+            assert sql(f"SELECT COUNT(*) FROM activity_logs WHERE project_id={project} AND action='TEAM_MEMBER_ASSIGNED';") == '1'
+            assert any(item["user_id"] == base.OUTSIDER for item in request(profile)["members"])
+            # Restore the outsider fixture after verifying team/project membership transitions.
+            sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OUTSIDER}'; DELETE FROM dev_team_members WHERE team_id={team} AND user_id='{base.OUTSIDER}';")
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT", expected=409)
             tasks = f"/api/work/projects/{project}/tasks"
             task = request(tasks, body={"title": "Bàn giao website lịch hẹn", "description": "Hoàn thiện và kiểm thử sản phẩm.", "assigneeId": base.MEMBER, "priority": "HIGH", "startsOn": str(fixture_day), "deadlineOn": str(fixture_day + timedelta(days=14)), "estimatedSeconds": 3600}, expected=201)
@@ -454,6 +572,7 @@ def main():
             # A customer's removed project membership must revoke review access immediately.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
+            check_messaging(request, sql, project, team)
             print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:
             for log in logs:

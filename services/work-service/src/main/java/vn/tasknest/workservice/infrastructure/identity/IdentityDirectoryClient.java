@@ -45,6 +45,31 @@ public class IdentityDirectoryClient {
             throw new WorkException(HttpStatus.SERVICE_UNAVAILABLE, "DIRECTORY_UNAVAILABLE", "Không thể kiểm tra tài khoản nhận lời mời. Vui lòng thử lại.");
         }
     }
+    public List<InvitationUser> invitationUsers(String search) {
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        try {
+            var result = client.get().uri(uri -> uri.path("/internal/identity/invitation-users").queryParam("search", "{search}").build(search))
+                .header("Authorization", request.getHeader("Authorization")).retrieve().body(InvitationUser[].class);
+            if (result == null) throw new IllegalStateException();
+            return List.of(result);
+        } catch (RestClientException | IllegalStateException ex) {
+            throw new WorkException(HttpStatus.SERVICE_UNAVAILABLE, "DIRECTORY_UNAVAILABLE", "Không thể tìm tài khoản. Vui lòng thử lại.");
+        }
+    }
+    public InvitationUser invitationUser(String id) {
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        try {
+            var result = client.get().uri("/internal/identity/invitation-users/{id}", id)
+                .header("Authorization", request.getHeader("Authorization")).retrieve().body(InvitationUser.class);
+            if (result == null) throw new IllegalStateException();
+            return result;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new WorkException(HttpStatus.BAD_REQUEST, "INVITEE_NOT_ELIGIBLE", "Chỉ mời được tài khoản đã đăng ký và xác nhận email.");
+        } catch (RestClientException | IllegalStateException ex) {
+            throw new WorkException(HttpStatus.SERVICE_UNAVAILABLE, "DIRECTORY_UNAVAILABLE", "Không thể kiểm tra tài khoản. Vui lòng thử lại.");
+        }
+    }
+    public record InvitationUser(String id, String fullName) {}
     public record Recipient(String id, String email) {}
     public byte[] avatar(String id) {
         HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
