@@ -43,7 +43,7 @@ import {
   MyTimePage,
 } from '../features/time-tracking';
 import { WorkspaceProvider, useWorkspace } from '../features/workspace';
-import { useInbox, NotificationsPage } from '../features/notifications';
+import { useInbox, NotificationPopups, NotificationsPage } from '../features/notifications';
 import { AppLayout } from './layouts/AppLayout';
 import { RouteNoticePage } from './pages/RouteNoticePage';
 import ServiceStatusPage from './pages/ServiceStatusPage';
@@ -395,9 +395,11 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
             </button>
           </p>
         )}
-      {route.kind !== 'community' && pathname !== '/setup' && (
-        <RealtimeBridge userId={sessionUser?.id} />
-      )}
+      <RealtimeBridge
+        userId={sessionUser?.id}
+        showStatus={route.kind !== 'community' && pathname !== '/setup'}
+      />
+      <NotificationPopups key={sessionUser?.id} inbox={inbox} />
       {content}
     </AppLayout>
   );
