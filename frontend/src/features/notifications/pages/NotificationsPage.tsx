@@ -6,6 +6,7 @@ import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Pagination } from '../../../shared/ui/Pagination';
 import type { NotificationItem } from '../api/inbox.api';
 import type { useInbox } from '../hooks/useInbox';
+import { notificationDestination } from '../model/notification-destination';
 
 function category(item: NotificationItem) {
   const type = item.eventType ?? '';
@@ -16,17 +17,6 @@ function category(item: NotificationItem) {
   return 'task';
 }
 const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check' };
-
-function destination(item: NotificationItem) {
-  if (item.eventType === 'discovery.chat.message' && /^[1-9][0-9]*$/.test(item.conversationId ?? ''))
-    return `/messages?conversation=${item.conversationId}`;
-  if (item.eventType?.startsWith('team.invitation.')) return '/teams?view=mine';
-  if (item.eventType === 'work.project-invitation.created') return '/invitations?tab=invitations';
-  if (['work.member_removed', 'work.join_request_rejected'].includes(item.eventType ?? '')) return '/invitations?tab=requests';
-  if (item.taskId) return `/tasks/${item.taskId}`;
-  if (item.projectId) return `/projects/${item.projectId}`;
-  return undefined;
-}
 
 export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -41,7 +31,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
     setPending(true);
     try {
       if (!item.readAt && !(await inbox.read(item.id))) return;
-      const href = destination(item);
+      const href = notificationDestination(item);
       if (href) navigateTo(href);
     } finally { setPending(false); }
   }
