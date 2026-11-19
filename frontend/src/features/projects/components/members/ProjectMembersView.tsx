@@ -1,7 +1,6 @@
-import { Icon } from '../../../../shared/ui/Icon';
+import { ChatLink } from '../../../messaging/ChatLink';
 import { ConfirmDialog, type Confirmation } from '../../../../shared/ui/ConfirmDialog';
 import { Pagination } from '../../../../shared/ui/Pagination';
-import { areaHref } from '../../../../app/router/location';
 import { RoleBadge } from '../../../../shared/ui/RoleBadge';
 import { UserAvatar } from '../../../profile/components/UserAvatar';
 import { SectionHeader } from '../../../../shared/ui/SectionHeader';
@@ -182,14 +181,13 @@ function Members({
                   {tab === 'members' ? (
                     <>
                       {item.userId !== userId && (
-                        <a
-                          href={areaHref('/messages?user=' + item.userId)}
+                        <ChatLink
+                          destination={{ kind: 'user', id: item.userId }}
                           aria-label={`Nhắn tin cho ${item.name}`}
-                          className="button secondary sm"
+                          className="!min-h-9 !px-3 !py-1.5"
                         >
-                          <Icon name="message" size={16} />
                           Nhắn tin
-                        </a>
+                        </ChatLink>
                       )}
                       {owner && item.role !== 'Owner' ? (
                         <label className="text-xs text-muted">
