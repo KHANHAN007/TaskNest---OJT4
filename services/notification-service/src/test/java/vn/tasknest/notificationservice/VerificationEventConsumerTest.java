@@ -80,6 +80,23 @@ class VerificationEventConsumerTest {
             """).formatted(Instant.now().plusSeconds(3600)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         new VerificationEventConsumer(jdbc,tx).ingest(event);
         verify(jdbc,times(2)).update(anyString(),any(Object[].class));
-        verify(jdbc).update(startsWith("INSERT INTO notifications"),eq("00000000-0000-4000-8000-000000000002"),anyString(),eq("team.invitation.created"),isNull(),isNull(),isNull(),eq("TEAM"),eq("4"),anyString(),anyString(),anyString(),eq("ACCOUNT_ONLY"));
+        verify(jdbc).update(startsWith("INSERT INTO notifications"),eq("00000000-0000-4000-8000-000000000002"),anyString(),eq("team.invitation.created"),isNull(),isNull(),isNull(),eq("TEAM"),eq("4"),anyString(),anyString(),anyString(),eq("ACCOUNT_ONLY"),isNull());
+    }
+    @Test void discoveryDiscussionIsPrivateAndDeduplicated() {
+        transaction();when(jdbc.queryForObject(anyString(),eq(Long.class),any(),any())).thenReturn(12L);
+        byte[] event=("""
+            {"eventType":"work.notification.v2.created","eventId":"00000000-0000-4000-8000-000000000011",
+             "payload":{"userId":"00000000-0000-4000-8000-000000000002","projectId":null,"taskId":null,
+             "resourceType":"REQUEST","resourceId":"8","destinationPath":"/requests/8?proposal=12&discussion=1",
+             "actorId":null,"type":"discovery.discussion.message","title":"Có trao đổi mới","body":"Mở đề xuất để xem.",
+             "email":false,"allowNonMember":true,"reasons":[],"expiresAt":"%s"}}
+            """).formatted(Instant.now().plusSeconds(3600)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var consumer=new VerificationEventConsumer(jdbc,tx);consumer.ingest(event);
+        verify(jdbc,times(2)).update(anyString(),any(Object[].class));
+        verify(jdbc).update(startsWith("INSERT INTO notifications"),eq("00000000-0000-4000-8000-000000000002"),anyString(),eq("discovery.discussion.message"),isNull(),isNull(),isNull(),eq("REQUEST"),eq("8"),anyString(),anyString(),anyString(),eq("ACCOUNT_ONLY"),eq("/requests/8?proposal=12&discussion=1"));
+        reset(jdbc);when(jdbc.update(startsWith("INSERT IGNORE INTO processed_events"),any(Object[].class))).thenReturn(0);
+        consumer.ingest(event);verify(jdbc,times(1)).update(anyString(),any(Object[].class));verifyNoMoreInteractions(jdbc);
+        String invalid=new String(event,java.nio.charset.StandardCharsets.UTF_8).replace("/requests/8?proposal=12&discussion=1","https://evil.test");
+        assertThrows(IllegalArgumentException.class,()->consumer.ingest(invalid.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 }

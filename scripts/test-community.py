@@ -188,6 +188,7 @@ def main():
             with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
                 list(pool.map(like, range(6)))
             assert request(profile, token=None)["likes"] == 1
+            assert sql(f"SELECT COUNT(*) FROM outbox_events WHERE payload->>'$.type'='discovery.profile.liked' AND payload->>'$.resourceType'='TEAM' AND payload->>'$.resourceId'='{team}';") == '1'
             request(public + "/likes/TEAM/" + str(team), token="valid-outsider", body={"value": False}, method="PUT")
             assert request(profile, token=None)["likes"] == 0
             request(public + "/likes/MEMBER/" + base.MEMBER, token="valid-other", body={"value": True}, method="PUT")
@@ -342,6 +343,9 @@ def main():
             assert len(customer_offers) == 2
             first_offer = next(item for item in customer_offers if item["team_id"] == team)["id"]
             second_offer = next(item for item in customer_offers if item["team_id"] == second_team)["id"]
+            assert request(offers + f"?proposalId={first_offer}",token="valid-other")["items"][0]["id"] == first_offer
+            assert request(offers + f"?proposalId={first_offer}",token="valid-outsider")["total"] == 0
+            assert request(offers + f"?proposalId={second_offer}")["total"] == 0
             # Proposal discussions are scoped to the customer and the owning team's representative.
             discussion = offers + "/" + str(first_offer) + "/messages"
             other_discussion = offers + "/" + str(second_offer) + "/messages"
@@ -446,6 +450,10 @@ def main():
             request(opening_path + "/applications", token=None, expected=401)
             request(opening_path + "/applications", token="valid-member", expected=403)
             assert request(opening_path + "/applications")["total"] == 2
+            assert request(opening_path + f"/applications?applicationId={candidate}")["items"][0]["id"] == candidate
+            assert request(public + f"/applications/mine?applicationId={candidate}",token="valid-outsider")["total"] == 0
+            assert request(openings + f"?openingId={opening}")["items"][0]["id"] == opening
+            assert sql("SELECT COUNT(*) FROM outbox_events WHERE payload->>'$.type'='discovery.application.created';") == '2'
             assert request(public + "/applications/mine", token="valid-other")["total"] == 0
             assert request(public + "/applications/mine", token="valid-member")["items"][0]["id"] == candidate
             candidate_path = opening_path + "/applications/" + str(candidate)
@@ -493,6 +501,11 @@ def main():
             # A customer's removed project membership must revoke review access immediately.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
+            discovery_events=json.loads(bytes.fromhex(sql("SELECT HEX(COALESCE(JSON_ARRAYAGG(payload),JSON_ARRAY())) FROM outbox_events WHERE payload->>'$.type' LIKE 'discovery.%';")).decode("utf-8"))
+            types={event['type'] for event in discovery_events}
+            assert {'discovery.application.created','discovery.application.accepted','discovery.application.rejected','discovery.application.withdrawn','discovery.opening.status','discovery.proposal.created','discovery.proposal.updated','discovery.discussion.message','discovery.review.created','discovery.review.replied','discovery.member.recognized','discovery.profile.liked'}.issubset(types), types
+            assert all(event['userId']!=event['actorId'] and event['destinationPath'].startswith('/') and event['projectId'] is None and event['email'] is False for event in discovery_events)
+            print("PASS discovery notifications: transactional recipients, idempotent retries, precise destinations and private application filters.")
             print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:
             for log in logs:

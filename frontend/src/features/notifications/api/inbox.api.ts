@@ -3,6 +3,7 @@ import { requestJson } from '../../../shared/api/client';
 export type NotificationItem = {
   id: number;
   eventType?: string;
+  destinationPath?: string | null;
   projectId: number | null;
   taskId: number | null;
   title: string;
@@ -14,12 +15,14 @@ export type Inbox = {
   items: NotificationItem[];
   total: number;
   unreadCount: number;
+  matchingTotal?: number;
+  matchingUnreadCount?: number;
   page: number;
   size: number;
 };
-export async function getInbox(userId: string, page: number, size=20) {
+export async function getInbox(userId: string, page: number, size=20, category='all', unreadOnly=false) {
   const accessToken = await authenticatedAccessToken(userId);
-  return requestJson<Inbox>(`/api/notifications/inbox?page=${page}&size=${size}`, {
+  return requestJson<Inbox>(`/api/notifications/inbox?page=${page}&size=${size}${category !== 'all' ? '&category='+encodeURIComponent(category) : ''}${unreadOnly ? '&unreadOnly=true' : ''}`, {
     accessToken,
   });
 }

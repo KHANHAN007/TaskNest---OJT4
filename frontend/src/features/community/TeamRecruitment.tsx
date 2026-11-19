@@ -5,6 +5,7 @@ import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import {
   communityRequest,
+  communityQueryId,
   dateLabel,
   errorMessage,
   inputClass,
@@ -94,13 +95,21 @@ export function RecruitmentBoard({
   const [query, setQuery] = useState('');
   const resource = useCommunityResource<Page<Opening>>(
     team
-      ? `community/teams/${team}/openings?page=${page}`
+      ? `community/teams/${team}/openings?page=${page}${communityQueryId('opening') ? '&openingId=' + communityQueryId('opening') : ''}`
       : `community/openings?search=${encodeURIComponent(query)}&page=${page}`,
   );
   if (resource.error)
     return <ResourceError message={resource.error} reload={resource.reload} />;
   return (
     <section className="space-y-4">
+      {team && communityQueryId('opening') && (
+        <a
+          href={'/teams/' + team}
+          className="text-sm font-semibold text-accent"
+        >
+          Xem tất cả vị trí của đội →
+        </a>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold">
@@ -340,7 +349,11 @@ function OpeningCard({
   onChanged: () => Promise<void>;
   onJoined?: () => Promise<void>;
 }) {
-  const [viewing, setViewing] = useState(false);
+  const [viewing, setViewing] = useState(
+    () =>
+      communityQueryId('opening') === String(opening.id) &&
+      communityQueryId('application') !== null,
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const full = opening.filled_slots >= opening.slots;
@@ -604,7 +617,12 @@ function Applications({
 }) {
   const [page, setPage] = useState(0);
   const resource = useCommunityResource<Page<Application>>(
-    basePath(opening) + '/applications?page=' + page,
+    basePath(opening) +
+      '/applications?page=' +
+      page +
+      (communityQueryId('application')
+        ? '&applicationId=' + communityQueryId('application')
+        : ''),
   );
   if (resource.error)
     return <ResourceError message={resource.error} reload={resource.reload} />;
@@ -760,7 +778,11 @@ export function MyApplications() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const resource = useCommunityResource<Page<Application>>(
-    'community/applications/mine?page=' + page,
+    'community/applications/mine?page=' +
+      page +
+      (communityQueryId('application')
+        ? '&applicationId=' + communityQueryId('application')
+        : ''),
   );
   async function withdraw(application: Application) {
     if (busy) return;
@@ -790,6 +812,14 @@ export function MyApplications() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap justify-between gap-3">
+        {communityQueryId('application') && (
+          <a
+            href="/teams?view=applications"
+            className="text-sm font-semibold text-accent"
+          >
+            Xem tất cả đơn ứng tuyển →
+          </a>
+        )}
         <h2 className="text-2xl font-bold">Đơn ứng tuyển của tôi</h2>
         <Button kind="ghost" onClick={() => void resource.reload()}>
           Cập nhật kết quả

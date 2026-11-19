@@ -36,8 +36,8 @@ public class RecruitmentController {
         if(search.length()>100)throw new WorkException(HttpStatus.BAD_REQUEST,"INVALID_SEARCH","Nội dung tìm kiếm quá dài.");
         return WorkResponse.read(recruitment.board(actor,null,search.strip(),page));
     }
-    @GetMapping("/teams/{team}/openings") public WorkResponse<Map<String,Object>> team(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@RequestParam(defaultValue="0") int page){
-        return WorkResponse.read(recruitment.board(actor,team,"",page));
+    @GetMapping("/teams/{team}/openings") public WorkResponse<Map<String,Object>> team(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@RequestParam(defaultValue="0") int page,@RequestParam(required=false) @Positive Long openingId){
+        return WorkResponse.read(openingId==null?recruitment.board(actor,team,"",page):recruitment.board(actor,team,"",page,openingId));
     }
     @PostMapping("/teams/{team}/openings") @ResponseStatus(HttpStatus.CREATED) public WorkResponse<Long> create(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@Valid @RequestBody Opening input){
         write(actor);return WorkResponse.created("Đã đăng tin tuyển thành viên.",recruitment.create(actor,team,input.value()));
@@ -48,10 +48,10 @@ public class RecruitmentController {
     @PostMapping("/teams/{team}/openings/{opening}/applications") @ResponseStatus(HttpStatus.CREATED) public WorkResponse<Long> apply(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@PathVariable long opening,@Valid @RequestBody Application input){
         write(actor);return WorkResponse.created("Đã gửi đơn ứng tuyển.",recruitment.apply(actor,team,opening,input.value()));
     }
-    @GetMapping("/teams/{team}/openings/{opening}/applications") public WorkResponse<Map<String,Object>> applications(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@PathVariable long opening,@RequestParam(defaultValue="0") int page){
-        return WorkResponse.read(recruitment.applications(actor,team,opening,page));
+    @GetMapping("/teams/{team}/openings/{opening}/applications") public WorkResponse<Map<String,Object>> applications(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@PathVariable long opening,@RequestParam(defaultValue="0") int page,@RequestParam(required=false) @Positive Long applicationId){
+        return WorkResponse.read(applicationId==null?recruitment.applications(actor,team,opening,page):recruitment.applications(actor,team,opening,page,applicationId));
     }
-    @GetMapping("/applications/mine") public WorkResponse<Map<String,Object>> mine(@AuthenticationPrincipal WorkActor actor,@RequestParam(defaultValue="0") int page){return WorkResponse.read(recruitment.mine(actor,page));}
+    @GetMapping("/applications/mine") public WorkResponse<Map<String,Object>> mine(@AuthenticationPrincipal WorkActor actor,@RequestParam(defaultValue="0") int page,@RequestParam(required=false) @Positive Long applicationId){return WorkResponse.read(applicationId==null?recruitment.mine(actor,page):recruitment.mine(actor,page,applicationId));}
     @PutMapping("/teams/{team}/openings/{opening}/applications/{application}/withdraw") public WorkResponse<Void> withdraw(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@PathVariable long opening,@PathVariable long application,@Valid @RequestBody Version input){
         write(actor);recruitment.withdraw(actor,team,opening,application,input.version());return WorkResponse.ok("Đã rút đơn ứng tuyển.",null);
     }

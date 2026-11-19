@@ -20,6 +20,7 @@ import { TextField } from '../../shared/ui/TextField';
 import { navigateTo } from '../../app/router/location';
 import {
   communityRequest,
+  communityQueryId,
   errorMessage,
   inputClass,
   panelClass,
@@ -759,7 +760,7 @@ function RequestProposals({
 }) {
   const [page, setPage] = useState(0);
   const proposals = useCommunityResource<MarketplacePageResult<Proposal>>(
-    `community/requests/${request.id}/proposals?page=${page}`,
+    `community/requests/${request.id}/proposals?page=${page}${communityQueryId('proposal') ? '&proposalId=' + communityQueryId('proposal') : ''}`,
   );
   const reloadProposals = proposals.reload;
   useEffect(() => {
@@ -811,6 +812,7 @@ function RequestProposals({
   }
   return (
     <section className="space-y-4">
+      {communityQueryId('proposal') && <a href={'/requests/'+request.id} className="text-sm font-semibold text-accent">Xem tất cả đề xuất →</a>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">
           {request.isOwner ? 'Đề xuất từ các đội' : 'Đề xuất của đội bạn'}

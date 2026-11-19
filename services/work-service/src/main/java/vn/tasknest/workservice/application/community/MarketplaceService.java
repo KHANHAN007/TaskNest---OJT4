@@ -24,6 +24,7 @@ import vn.tasknest.workservice.infrastructure.persistence.*;
 
 @Service
 public class MarketplaceService {
+    private final DiscoveryNotifications discovery;
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final IdentityDirectoryClient directory;
@@ -47,8 +48,8 @@ public class MarketplaceService {
         """;
     public MarketplaceService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory,
             ProjectRepository projects, ProjectMembershipRepository memberships, ProjectStorageRepository storage,
-            ProjectActivityRepository activity, WorkNotificationService notifications, Clock clock) {
-        this.db=db; this.permissions=permissions; this.directory=directory; this.projects=projects;
+            ProjectActivityRepository activity, WorkNotificationService notifications, Clock clock,DiscoveryNotifications discovery) {
+        this.discovery=discovery; this.db=db; this.permissions=permissions; this.directory=directory; this.projects=projects;
         this.memberships=memberships; this.storage=storage; this.activity=activity; this.notifications=notifications; this.clock=clock;
     }
     public Map<String,Object> list(WorkActor actor, boolean mine, String search, int page) {
@@ -116,6 +117,7 @@ public class MarketplaceService {
               reference_url=?,status=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?
             """,input.title().strip(),input.description().strip(),input.skills().strip(),input.budgetMin(),input.budgetMax(),
             input.desiredDelivery(),ProfessionalProfileService.safeUrl(input.referenceUrl()),status,id);
+        notifyProposers(actor,id,"discovery.request.updated",String.valueOf(((Number)request.get("version")).longValue()+1),"Yêu cầu dự án đã được cập nhật","Khách hàng đã thay đổi yêu cầu. Hãy kiểm tra phạm vi và gửi lại đề xuất nếu cần.");
     }
     @Transactional
     public void changeStatus(WorkActor actor,long id,String status,long version) {
@@ -127,8 +129,10 @@ public class MarketplaceService {
         if (status.equals(request.get("status"))) return;
         if ("OPEN".equals(status)) requireFutureDelivery((LocalDate)request.get("desired_delivery"));
         db.update("UPDATE customer_project_requests SET status=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",status,id);
+        notifyProposers(actor,id,"discovery.request.status",String.valueOf(version+1),"Yêu cầu dự án đổi trạng thái","Khách hàng đã cập nhật trạng thái nhận đề xuất. Mở yêu cầu để xem trạng thái hiện tại.");
     }
-    public Map<String,Object> proposals(WorkActor actor,long requestId,int page,Long teamId) {
+    public Map<String,Object> proposals(WorkActor actor,long requestId,int page,Long teamId) {return proposals(actor,requestId,page,teamId,null);}
+    public Map<String,Object> proposals(WorkActor actor,long requestId,int page,Long teamId,Long proposalId) {
         permissions.requireVerified(actor);
         if(page<0 || page>10000) throw invalid("Trang không hợp lệ.");
         var request=detail(actor,requestId);
@@ -141,6 +145,7 @@ public class MarketplaceService {
             condition+=" AND p.team_id=?";
             parameters.add(teamId);
         }
+        if(proposalId!=null){if(proposalId<1)throw invalid("Đề xuất không hợp lệ.");condition+=" AND p.id=?";parameters.add(proposalId);}
         long total=db.queryForObject("SELECT COUNT(*) FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=?"+condition,Long.class,parameters.toArray());
         parameters.add(page*20);
         parameters.add(0,actor.userId());
@@ -184,6 +189,9 @@ public class MarketplaceService {
                   version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?
                 """,input.requestVersion(),input.plan().strip(),input.amount(),input.startsOn(),input.endsOn(),prior.getFirst().get("id"));
         }
+        var saved=one("SELECT id,version FROM team_project_proposals WHERE request_id=? AND team_id=?",requestId,input.teamId());
+        discovery.request(actor.userId(),requestId,request.get("customer_user_id").toString(),prior.isEmpty()?"discovery.proposal.created":"discovery.proposal.updated",saved.get("id")+":"+saved.get("version"),prior.isEmpty()?"Có đội gửi đề xuất thực hiện":"Đội đã cập nhật đề xuất","Mở yêu cầu dự án để xem kế hoạch, chi phí và trao đổi với đội.","/requests/"+requestId+"?proposal="+saved.get("id"));
+
     }
     @Transactional
     public void withdraw(WorkActor actor,long requestId,long proposalId,long version) {
@@ -194,6 +202,7 @@ public class MarketplaceService {
         requireVersion(proposal,version);
         if (!"SUBMITTED".equals(proposal.get("status"))) throw conflict("Đề xuất không còn chờ xét.");
         db.update("UPDATE team_project_proposals SET status='WITHDRAWN',version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",proposalId);
+        discovery.request(actor.userId(),requestId,one("SELECT customer_user_id FROM customer_project_requests WHERE id=?",requestId).get("customer_user_id").toString(),"discovery.proposal.withdrawn",proposalId+":"+(version+1),"Đội đã rút đề xuất","Một đội đã rút đề xuất thực hiện. Mở yêu cầu dự án để xem danh sách cập nhật.","/requests/"+requestId+"?proposal="+proposalId);
     }
     @Transactional
     public long award(WorkActor actor,long requestId,long proposalId,long version) {
@@ -226,11 +235,17 @@ public class MarketplaceService {
         activity.recordCreated(project,actor.userId());
         db.update("INSERT INTO team_engagements(project_id,team_id,customer_user_id,customer_name,status,accepted_at) VALUES(?,?,?,?,'ACTIVE',?)",
             project.getId(),teamId,actor.userId(),request.get("customer_name"),java.sql.Timestamp.from(now));
+        for(var other:rows("SELECT p.id,t.owner_user_id FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=? AND p.id<>? AND p.status='SUBMITTED'",requestId,proposalId))
+            discovery.request(actor.userId(),requestId,other.get("owner_user_id").toString(),"discovery.proposal.declined",other.get("id")+":"+project.getId(),"Yêu cầu đã chọn đội thực hiện","Khách hàng đã chọn một đội khác. Mở đề xuất của bạn để xem kết quả.","/requests/"+requestId+"?proposal="+other.get("id"));
         db.update("UPDATE team_project_proposals SET status=CASE WHEN id=? THEN 'ACCEPTED' ELSE 'DECLINED' END,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE request_id=? AND status='SUBMITTED'",proposalId,requestId);
         db.update("UPDATE customer_project_requests SET status='AWARDED',project_id=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",project.getId(),requestId);
         for(String user:users) notifications.send(project.getId(),null,actor.userId(),user,"work.project-awarded",
             "Dự án hợp tác đã được tạo","Khách hàng đã chọn đội thực hiện. Mở dự án để xem và bắt đầu công việc.",false,List.of(),false);
         return project.getId();
+    }
+    private void notifyProposers(WorkActor actor,long request,String type,String version,String title,String body) {
+        for(var row:rows("SELECT p.id,t.owner_user_id FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=? AND p.status='SUBMITTED'",request))
+            discovery.request(actor.userId(),request,row.get("owner_user_id").toString(),type,version+":"+row.get("id"),title,body,"/requests/"+request+"?proposal="+row.get("id"));
     }
     private Map<String,Object> owned(WorkActor actor,long id) {
         permissions.requireVerified(actor);

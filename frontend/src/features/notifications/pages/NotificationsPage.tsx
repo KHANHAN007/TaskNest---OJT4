@@ -1,37 +1,19 @@
-import { useMemo, useState } from 'react';
+import { notificationCategory as category, notificationDestination as destination } from '../model/notification-navigation';
+import type { NotificationItem } from '../api/inbox.api';
+import { useState } from 'react';
 import { navigateTo } from '../../../app/router/location';
 import { Button } from '../../../shared/ui/Button';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Pagination } from '../../../shared/ui/Pagination';
-import type { NotificationItem } from '../api/inbox.api';
 import type { useInbox } from '../hooks/useInbox';
 
-function category(item: NotificationItem) {
-  const type = item.eventType ?? '';
-  if (/comment/.test(type)) return 'comment';
-  if (/invitation|join|member/.test(type)) return 'invite';
-  if (/warning|deadline|estimate|overdue|alert|due_soon/.test(type)) return 'warning';
-  return 'task';
-}
-const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check' };
-
-function destination(item: NotificationItem) {
-  if (item.eventType?.startsWith('team.invitation.')) return '/teams?view=mine';
-  if (item.eventType === 'work.project-invitation.created') return '/invitations?tab=invitations';
-  if (['work.member_removed', 'work.join_request_rejected'].includes(item.eventType ?? '')) return '/invitations?tab=requests';
-  if (item.taskId) return `/tasks/${item.taskId}`;
-  if (item.projectId) return `/projects/${item.projectId}`;
-  return undefined;
-}
+const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check', discovery: 'users' };
 
 export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const [filter, setFilter] = useState('all');
+  const { unreadOnly, setUnreadOnly, category: filter, setCategory: setFilter } = inbox;
   const [pending, setPending] = useState(false);
-  const items = useMemo(() => (inbox.data?.items ?? []).filter(item =>
-    (!unreadOnly || !item.readAt) && (filter === 'all' || category(item) === filter)
-  ), [inbox.data?.items, unreadOnly, filter]);
+  const items = inbox.data?.items ?? [];
 
   async function open(item: NotificationItem) {
     if (pending) return;
@@ -46,7 +28,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
   return (
     <main className="notifications-page space-y-6">
       <PageHeader eyebrow="KHÔNG GIAN CÁ NHÂN" title="Thông báo"
-        description="Cập nhật từ nhiệm vụ, dự án và yêu cầu tham gia."
+        description="Theo dõi nhiệm vụ, tuyển dụng, đề xuất và hoạt động hợp tác."
         actions={<Button kind="secondary" loading={pending} disabled={!inbox.data?.unreadCount}
           onClick={async () => {
             setPending(true);
@@ -54,13 +36,13 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
           }}>Đánh dấu tất cả đã đọc</Button>} />
       <div className="notification-toolbar">
         <div className="segmented" role="group" aria-label="Trạng thái thông báo">
-          <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Tất cả <span>{inbox.data?.total ?? 0}</span></button>
-          <button type="button" className={unreadOnly ? 'active' : ''} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Chưa đọc <span>{inbox.data?.unreadCount ?? 0}</span></button>
+          <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Tất cả <span>{inbox.data?.matchingTotal ?? inbox.data?.total ?? 0}</span></button>
+          <button type="button" className={unreadOnly ? 'active' : ''} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Chưa đọc <span>{inbox.data?.matchingUnreadCount ?? inbox.data?.unreadCount ?? 0}</span></button>
         </div>
         <label className="button secondary">
           <Icon name="filter" />
           <select aria-label="Loại thông báo" className="bg-surface text-ink outline-none" value={filter} onChange={event => setFilter(event.target.value)}>
-            <option value="all">Loại thông báo</option><option value="task">Nhiệm vụ</option>
+            <option value="all">Loại thông báo</option><option value="discovery">Khám phá & hợp tác</option><option value="task">Nhiệm vụ</option>
             <option value="comment">Bình luận</option><option value="invite">Lời mời & thành viên</option><option value="warning">Cảnh báo</option>
           </select>
         </label>

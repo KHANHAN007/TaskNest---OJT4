@@ -9,6 +9,7 @@ import type { MyProjectItem } from '../projects/model/project.types';
 import type { Task } from '../tasks';
 import {
   communityRequest,
+  communityQueryId,
   dateLabel,
   errorMessage,
   inputClass,
@@ -33,7 +34,11 @@ export function ProjectMilestones({
   tasks: Task[];
 }) {
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(() =>
+    communityQueryId('milestone')
+      ? Number(communityQueryId('milestone'))
+      : null,
+  );
   const resource = useCommunityResource<MilestonePage>(
     `projects/${project.id}/milestones?page=${page}`,
   );

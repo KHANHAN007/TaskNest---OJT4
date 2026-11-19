@@ -14,10 +14,11 @@ import vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient;
 
 @Service
 public class ProposalDiscussionService {
+    private final DiscoveryNotifications discovery;
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final IdentityDirectoryClient directory;
-    public ProposalDiscussionService(JdbcTemplate db,ProjectPermissionService permissions,IdentityDirectoryClient directory){this.db=db;this.permissions=permissions;this.directory=directory;}
+    public ProposalDiscussionService(JdbcTemplate db,ProjectPermissionService permissions,IdentityDirectoryClient directory,DiscoveryNotifications discovery){this.discovery=discovery; this.db=db;this.permissions=permissions;this.directory=directory;}
 
     @Transactional(readOnly=true)
     public Map<String,Object> messages(WorkActor actor,long request,long proposal,Long before) {
@@ -57,7 +58,10 @@ public class ProposalDiscussionService {
             for(int i=0;i<values.length;i++)statement.setObject(i+1,values[i]);
             return statement;
         },key);
-        return Objects.requireNonNull(key.getKey()).longValue();
+        long message=Objects.requireNonNull(key.getKey()).longValue();
+        String recipient=actor.userId().equals(access.get("customer_user_id"))?access.get("owner_user_id").toString():access.get("customer_user_id").toString();
+        discovery.request(actor.userId(),request,recipient,"discovery.discussion.message",String.valueOf(message),"Có trao đổi mới về đề xuất","Cuộc trao đổi riêng của bạn có tin nhắn mới. Mở đề xuất để xem và trả lời.","/requests/"+request+"?proposal="+proposal+"&discussion=1");
+        return message;
     }
 
     @Transactional

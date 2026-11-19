@@ -27,7 +27,7 @@ public class VerificationEventConsumer {
         try {
             ingest(message.getBody());
             var event=json.readTree(message.getBody());
-            if(realtime!=null && java.util.Set.of("work.project-invitation.created","work.notification.created").contains(event.path("eventType").asText()))
+            if(realtime!=null && java.util.Set.of("work.project-invitation.created","work.notification.created","work.notification.v2.created").contains(event.path("eventType").asText()))
                 realtime.convertAndSend("tasknest.events","notification.inbox.changed",json.writeValueAsBytes(java.util.Map.of("userId",event.path("payload").path("userId").asText())));
             // Container ACKs only after BOTH dedupe marker and job commit.
         } catch (IllegalArgumentException ex) {
@@ -70,13 +70,18 @@ public class VerificationEventConsumer {
         String type=data.path("type").asText(),title=data.path("title").asText(),body=data.path("body").asText();
         long team=data.path("teamId").asLong();
         boolean teamEvent=java.util.Set.of("team.invitation.created","team.invitation.accepted","team.invitation.rejected").contains(type);
+        boolean discoveryEvent=java.util.Set.of("discovery.engagement.proposed","discovery.engagement.accepted","discovery.engagement.declined","discovery.engagement.completed","discovery.application.created","discovery.application.withdrawn","discovery.application.accepted","discovery.application.rejected","discovery.opening.status","discovery.proposal.created","discovery.proposal.updated","discovery.proposal.withdrawn","discovery.proposal.declined","discovery.request.updated","discovery.request.status","discovery.discussion.message","discovery.review.created","discovery.review.replied","discovery.member.recognized","discovery.profile.liked").contains(type);
+        String resource=data.path("resourceType").asText(),resourceId=data.path("resourceId").asText();
+        String destination=data.path("destinationPath").isMissingNode()||data.path("destinationPath").isNull()?null:data.path("destinationPath").asText();
+        if(!NotificationDestination.valid(destination))throw new IllegalArgumentException("Invalid notification destination");
+        if(discoveryEvent && (!data.path("projectId").isNull() || task!=null || !data.path("allowNonMember").asBoolean() || data.path("email").asBoolean() || destination==null || !java.util.Set.of("TEAM","REQUEST","MEMBER").contains(resource) || !(resource.equals("MEMBER")?resourceId.matches("[0-9a-f-]{36}"):resourceId.matches("[1-9][0-9]*"))))throw new IllegalArgumentException("Invalid discovery notification");
         if(teamEvent && (team<=0 || !data.path("projectId").isNull() || task!=null || !data.path("allowNonMember").asBoolean() || data.path("email").asBoolean()))throw new IllegalArgumentException("Invalid team notification");
-        if((!teamEvent && project<=0)||title.isBlank()||title.length()>255||body.length()>4000||!type.matches("[a-zA-Z0-9._-]{1,120}"))throw new IllegalArgumentException("Invalid notification event");
+        if((!teamEvent && !discoveryEvent && project<=0)||title.isBlank()||title.length()>255||body.length()>4000||!type.matches("[a-zA-Z0-9._-]{1,120}"))throw new IllegalArgumentException("Invalid notification event");
         java.time.Instant expiry=java.time.Instant.parse(data.path("expiresAt").asText());
         tx.executeWithoutResult(status->{
             if(jdbc.update("INSERT IGNORE INTO processed_events(consumer_name,event_id,event_type) VALUES('work-notification',?,?)",id,type)==0||!expiry.isAfter(java.time.Instant.now()))return;
             String reasons=json.writeValueAsString(data.path("reasons"));
-            jdbc.update("INSERT INTO notifications(recipient_user_id,event_id,event_type,actor_user_id,project_id,task_id,resource_type,resource_id,title,body,recipient_reasons,access_scope) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",user,id,type,data.path("actorId").isNull()?null:data.path("actorId").asText(),teamEvent?null:project,task,teamEvent?"TEAM":"WORK_EVENT",teamEvent?String.valueOf(team):task==null?String.valueOf(project):String.valueOf(task),title,body,reasons,data.path("allowNonMember").asBoolean()?"ACCOUNT_ONLY":"PROJECT_MEMBER");
+            jdbc.update("INSERT INTO notifications(recipient_user_id,event_id,event_type,actor_user_id,project_id,task_id,resource_type,resource_id,title,body,recipient_reasons,access_scope,destination_path) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",user,id,type,data.path("actorId").isNull()?null:data.path("actorId").asText(),teamEvent||discoveryEvent?null:project,task,discoveryEvent?resource:teamEvent?"TEAM":"WORK_EVENT",discoveryEvent?resourceId:teamEvent?String.valueOf(team):task==null?String.valueOf(project):String.valueOf(task),title,body,reasons,data.path("allowNonMember").asBoolean()?"ACCOUNT_ONLY":"PROJECT_MEMBER",destination);
             Long notification=jdbc.queryForObject("SELECT id FROM notifications WHERE recipient_user_id=? AND event_id=?",Long.class,user,id);
             if(data.path("email").asBoolean())jdbc.update("INSERT INTO email_jobs(event_id,recipient_user_id,recipient_email,event_type,purpose,notification_id,template_key,template_data,expires_at,recipient_reasons) VALUES(?,?,'',?,?,?,?,?,?,?)",id,user,type,type.startsWith("task.comment.")?"TASK_EVENT":"PROJECT_EVENT",notification,"work-event",json.writeValueAsString(data),java.sql.Timestamp.from(expiry),reasons);
         });
@@ -85,7 +90,7 @@ public class VerificationEventConsumer {
     public void ingest(byte[] body) {
         var event=json.readTree(body);
         String type=event.path("eventType").asText();
-        if ("work.notification.created".equals(type)) { notification(event); return; }
+        if ("work.notification.created".equals(type)||"work.notification.v2.created".equals(type)) { notification(event); return; }
         if ("work.project-invitation.created".equals(type)) { invitation(event); return; }
         boolean reset="identity.password-reset.requested".equals(type);
         if (!reset && !"identity.email-verification.requested".equals(type)) return;

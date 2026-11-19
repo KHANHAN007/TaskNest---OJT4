@@ -6,6 +6,8 @@ export function useInbox(userId?: string) {
     data?: Inbox;
     error?: string;
   }>({});
+  const [category, setCategory] = useState('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [size,setSize] = useState(20);
   const generation = useRef(0);
@@ -15,7 +17,7 @@ export function useInbox(userId?: string) {
     if (!userId || activeUser.current !== userId) return;
     const request = ++generation.current;
     try {
-      const data = await getInbox(userId, page, size);
+      const data = await getInbox(userId, page, size, category, unreadOnly);
       if (generation.current === request && activeUser.current === userId)
         setState({ userId, data });
     } catch (error) {
@@ -26,7 +28,7 @@ export function useInbox(userId?: string) {
             error instanceof Error ? error.message : 'Không thể tải thông báo.',
         });
     }
-  }, [userId, page, size]);
+  }, [userId, page, size, category, unreadOnly]);
   useEffect(() => {
     activeUser.current = userId;
     void refresh();
@@ -103,6 +105,10 @@ export function useInbox(userId?: string) {
     ...(state.userId === userId ? state : {}),
     page,
     setPage,
+    category,
+    setCategory: (value: string) => { setCategory(value); setPage(0); },
+    unreadOnly,
+    setUnreadOnly: (value: boolean) => { setUnreadOnly(value); setPage(0); },
     size,
     setSize: (value: number) => { setSize(value);setPage(0); },
     refresh,

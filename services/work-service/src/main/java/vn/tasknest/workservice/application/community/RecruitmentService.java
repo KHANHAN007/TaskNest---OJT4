@@ -20,12 +20,13 @@ import vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient;
 
 @Service
 public class RecruitmentService {
+    private final DiscoveryNotifications discovery;
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final IdentityDirectoryClient directory;
     private final JsonMapper json=new JsonMapper();
-    public RecruitmentService(JdbcTemplate db,ProjectPermissionService permissions,IdentityDirectoryClient directory) {
-        this.db=db;this.permissions=permissions;this.directory=directory;
+    public RecruitmentService(JdbcTemplate db,ProjectPermissionService permissions,IdentityDirectoryClient directory,DiscoveryNotifications discovery) {
+        this.discovery=discovery; this.db=db;this.permissions=permissions;this.directory=directory;
     }
     public record Opening(String title,String description,String skills,String workMode,int weeklyHours,int slots,LocalDate closesOn,String requestId) {}
     public record Application(String introduction,String skills,int weeklyHours) {}
@@ -35,7 +36,8 @@ public class RecruitmentService {
         FROM team_openings o JOIN dev_teams t ON t.id=o.team_id
         """;
 
-    public Map<String,Object> board(WorkActor actor,Long team,String search,int page) {
+    public Map<String,Object> board(WorkActor actor,Long team,String search,int page) {return board(actor,team,search,page,null);}
+    public Map<String,Object> board(WorkActor actor,Long team,String search,int page,Long openingId) {
         page(page);
         boolean owner=false;
         if(team!=null) {
@@ -45,7 +47,10 @@ public class RecruitmentService {
         String condition=" WHERE (? IS NULL OR o.team_id=?) AND LOCATE(LOWER(?),LOWER(CONCAT(o.title,' ',o.skills,' ',t.name)))>0";
         // Owners see paused/expired posts on their own profile; the public board lists vacancies only.
         if(!owner) condition+=" AND o.status='OPEN' AND o.closes_on>=UTC_DATE() AND (SELECT COUNT(*) FROM team_applications a WHERE a.opening_id=o.id AND a.status='ACCEPTED')<o.slots";
-        var items=rows(SUMMARY+condition+" ORDER BY o.id DESC LIMIT 12 OFFSET ?",team,team,search,page*12);
+        var parameters=new ArrayList<Object>(Arrays.asList(team,team,search));
+        if(openingId!=null){if(openingId<1)throw invalid("Tin tuyển dụng không hợp lệ.");condition+=" AND o.id=?";parameters.add(openingId);}
+        var itemParameters=new ArrayList<Object>(parameters);itemParameters.add(page*12);
+        var items=rows(SUMMARY+condition+" ORDER BY o.id DESC LIMIT 12 OFFSET ?",itemParameters.toArray());
         for(var item:items) {
             long opening=((Number)item.get("id")).longValue();
             item.put("isMember",actor!=null&&member(((Number)item.get("team_id")).longValue(),actor.userId()));
@@ -54,7 +59,7 @@ public class RecruitmentService {
                 item.put("myApplication",application.isEmpty()?null:application.getFirst());
             }
         }
-        return Map.of("items",items,"total",count("SELECT COUNT(*) FROM team_openings o JOIN dev_teams t ON t.id=o.team_id"+condition,team,team,search),"page",page);
+        return Map.of("items",items,"total",count("SELECT COUNT(*) FROM team_openings o JOIN dev_teams t ON t.id=o.team_id"+condition,parameters.toArray()),"page",page);
     }
 
     @Transactional
@@ -89,6 +94,8 @@ public class RecruitmentService {
         if("CLOSED".equals(opening.get("status")))throw conflict("Tin đã đóng. Đăng tin mới khi đội cần tuyển thêm.");
         if("OPEN".equals(status)&&((LocalDate)opening.get("closes_on")).isBefore(today()))throw conflict("Tin đã hết hạn. Đăng tin mới với kế hoạch mới.");
         db.update("UPDATE team_openings SET status=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",status,id);
+        for(var application:rows("SELECT id,user_id FROM team_applications WHERE opening_id=? AND status='PENDING'",id))
+            discovery.team(actor.userId(),team,application.get("user_id").toString(),"discovery.opening.status",id+":"+(version+1),"Tin tuyển dụng đã cập nhật trạng thái","Vị trí bạn đã ứng tuyển đã thay đổi trạng thái nhận hồ sơ. Mở đơn ứng tuyển để xem.","/teams?view=applications&application="+application.get("id"));
     }
 
     @Transactional
@@ -117,25 +124,30 @@ public class RecruitmentService {
             for(int i=0;i<values.length;i++)statement.setObject(i+1,values[i]);
             return statement;
         },key);
-        return Objects.requireNonNull(key.getKey()).longValue();
+        long application=Objects.requireNonNull(key.getKey()).longValue();
+        String owner=one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString();
+        discovery.team(actor.userId(),team,owner,"discovery.application.created",String.valueOf(application),"Có đơn ứng tuyển mới","Một thành viên đã gửi hồ sơ cho vị trí đang tuyển. Mở đơn để xem và phản hồi.","/teams/"+team+"?opening="+id+"&application="+application);
+        return application;
     }
 
-    public Map<String,Object> applications(WorkActor actor,long team,long id,int page) {
+    public Map<String,Object> applications(WorkActor actor,long team,long id,int page) {return applications(actor,team,id,page,null);}
+    public Map<String,Object> applications(WorkActor actor,long team,long id,int page,Long applicationId) {
         permissions.requireVerified(actor);page(page);
         var owner=one("SELECT owner_user_id FROM dev_teams WHERE id=?",team);
         if(!actor.userId().equals(owner.get("owner_user_id")))throw forbidden();
         one("SELECT id FROM team_openings WHERE team_id=? AND id=?",team,id);
-        return Map.of("items",rows("SELECT * FROM team_applications WHERE opening_id=? ORDER BY id DESC LIMIT 12 OFFSET ?",id,page*12),
-            "total",count("SELECT COUNT(*) FROM team_applications WHERE opening_id=?",id));
+        return Map.of("items",rows("SELECT * FROM team_applications WHERE opening_id=? AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 12 OFFSET ?",id,applicationId,applicationId,page*12),
+            "total",count("SELECT COUNT(*) FROM team_applications WHERE opening_id=? AND (? IS NULL OR id=?)",id,applicationId,applicationId));
     }
 
-    public Map<String,Object> mine(WorkActor actor,int page) {
+    public Map<String,Object> mine(WorkActor actor,int page) {return mine(actor,page,null);}
+    public Map<String,Object> mine(WorkActor actor,int page,Long applicationId) {
         permissions.requireVerified(actor);page(page);
         return Map.of("items",rows("""
             SELECT a.*,o.team_id,o.title,o.work_mode,o.status AS opening_status,o.closes_on,t.name AS team_name
             FROM team_applications a JOIN team_openings o ON o.id=a.opening_id JOIN dev_teams t ON t.id=o.team_id
-            WHERE a.user_id=? ORDER BY a.id DESC LIMIT 12 OFFSET ?
-            """,actor.userId(),page*12),"total",count("SELECT COUNT(*) FROM team_applications WHERE user_id=?",actor.userId()));
+            WHERE a.user_id=? AND (? IS NULL OR a.id=?) ORDER BY a.id DESC LIMIT 12 OFFSET ?
+            """,actor.userId(),applicationId,applicationId,page*12),"total",count("SELECT COUNT(*) FROM team_applications WHERE user_id=? AND (? IS NULL OR id=?)",actor.userId(),applicationId,applicationId));
     }
 
     @Transactional
@@ -146,6 +158,7 @@ public class RecruitmentService {
         version(row,version);
         if(!"PENDING".equals(row.get("status")))throw conflict("Chỉ rút đơn đang chờ duyệt.");
         db.update("UPDATE team_applications SET status='WITHDRAWN',version=version+1,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?",application);
+        discovery.team(actor.userId(),team,one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString(),"discovery.application.withdrawn",String.valueOf(application),"Ứng viên đã rút đơn","Một ứng viên đã rút hồ sơ. Mở danh sách ứng tuyển để xem trạng thái mới.","/teams/"+team+"?opening="+id+"&application="+application);
     }
 
     @Transactional
@@ -168,6 +181,7 @@ public class RecruitmentService {
             db.update("UPDATE dev_team_invitations SET status='ACCEPTED' WHERE team_id=? AND user_id=? AND status='PENDING'",team,user);
         }
         db.update("UPDATE team_applications SET status=?,feedback=?,version=version+1,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?",desired,note,application);
+        discovery.team(actor.userId(),team,row.get("user_id").toString(),accepted?"discovery.application.accepted":"discovery.application.rejected",application+":"+(version+1),accepted?"Bạn đã được nhận vào đội":"Đơn ứng tuyển đã có phản hồi","Chủ đội đã phản hồi hồ sơ của bạn. Mở đơn ứng tuyển để xem kết quả và nội dung phản hồi.","/teams?view=applications&application="+application);
     }
 
     private void available(Map<String,Object> opening) {
