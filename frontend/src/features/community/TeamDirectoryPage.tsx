@@ -1,3 +1,4 @@
+import { TeamMembersPanel } from './TeamMembersPanel';
 import { DraftButton } from './DraftButton';
 import { composerDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
@@ -481,28 +482,6 @@ function TeamDetails({ id }: { id: string }) {
     `community/teams/${id}?page=${page}`,
   );
   const [editing, setEditing] = useState(false);
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function invite(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage('');
-    try {
-      await communityRequest(
-        `community/teams/${id}/invitations`,
-        resource.user,
-        { email },
-        'POST',
-      );
-      setEmail('');
-      setMessage('Đã gửi lời mời. Người nhận xem trong Đội của tôi.');
-    } catch (error) {
-      setMessage(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
   const team = resource.data;
   return (
     <Status error={resource.error} loading={!team} retry={resource.reload}>
@@ -609,32 +588,12 @@ function TeamDetails({ id }: { id: string }) {
               ))}
             </div>
           </section>
-          {team.isOwner && (
-            <form
-              onSubmit={(event) => void invite(event)}
-              className={panelClass + ' space-y-3'}
-            >
-              <h2 className="font-semibold">Mời thành viên</h2>
-              <label className="block text-sm">
-                Email tài khoản đã xác minh
-                <input
-                  type="email"
-                  required
-                  maxLength={254}
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <Button type="submit" loading={busy}>
-                Gửi lời mời
-              </Button>
-              {message && (
-                <p role="status" className="text-sm">
-                  {message}
-                </p>
-              )}
-            </form>
+          {team.isOwner && resource.user && (
+            <TeamMembersPanel
+              team={team}
+              user={resource.user}
+              onChanged={resource.reload}
+            />
           )}
           <RecruitmentBoard
             team={id}

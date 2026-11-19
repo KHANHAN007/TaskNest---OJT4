@@ -27,6 +27,22 @@ public class InternalDirectoryController {
             .filter(u -> u.isEmailVerified()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return new InvitationRecipient(user.getId(), user.getEmail());
     }
+    @GetMapping("/internal/identity/invitation-users")
+    public List<InvitationUser> invitationUsers(@RequestParam String search) {
+        String query = search.strip();
+        if (query.length() < 2 || query.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return users.findInvitationCandidates(query, org.springframework.data.domain.PageRequest.of(0, 20)).stream()
+            .map(user -> new InvitationUser(user.getId(), user.getFullName())).toList();
+    }
+    @GetMapping("/internal/identity/invitation-users/{id}")
+    public InvitationUser invitationUser(@PathVariable String id) {
+        try { if (!UUID.fromString(id).toString().equals(id)) throw new IllegalArgumentException(); }
+        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST); }
+        var user = users.findById(id).filter(u -> u.isEmailVerified())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new InvitationUser(user.getId(), user.getFullName());
+    }
+    public record InvitationUser(String id, String fullName) {}
     public record InvitationRecipient(String id, String email) {}
     public record DisplayUser(String id, String fullName) {}
 }

@@ -19,6 +19,7 @@ public class CommunityService {
     private final ProjectPermissionService permissions;
     private final IdentityDirectoryClient directory;
     private final ProfessionalProfileService profiles;
+    private final TeamWorkspaceService teamWorkspace;
     private final JsonMapper json = new JsonMapper();
     private static final Set<String> STRENGTHS = Set.of("COMMUNICATION", "PROBLEM_SOLVING", "DESIGN", "SUPPORT", "RELIABILITY");
     private static final String TEAM_SUMMARY = """
@@ -32,11 +33,12 @@ public class CommunityService {
         FROM dev_teams t
         """;
 
-    public CommunityService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory, ProfessionalProfileService profiles) {
+    public CommunityService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory, ProfessionalProfileService profiles, TeamWorkspaceService teamWorkspace) {
         this.db = db;
         this.permissions = permissions;
         this.directory = directory;
         this.profiles = profiles;
+        this.teamWorkspace = teamWorkspace;
     }
     public record TeamInput(String name, String description, String skills, boolean acceptingWork, Long version) {}
     public record ReviewInput(int quality, int schedule, int communication, int support, String comment,
@@ -60,6 +62,11 @@ public class CommunityService {
               (SELECT COUNT(*) FROM member_recognitions r WHERE r.user_id=m.user_id) AS recognitions
             FROM dev_team_members m WHERE m.team_id=? ORDER BY m.joined_at,m.user_id
             """, team));
+        if(actor!=null) {
+            @SuppressWarnings("unchecked") var members=(List<Map<String,Object>>)profile.get("members");
+            var ids=new HashSet<String>(); members.forEach(member -> ids.add(member.get("user_id").toString()));
+            var names=directory.names(ids); members.forEach(member -> member.put("display_name",names.getOrDefault(member.get("user_id"),member.get("display_name").toString())));
+        }
         profile.put("reviews", rows("""
             SELECT r.*, e.customer_name,e.project_public_name,
               (r.quality+r.schedule+r.communication+r.support)/4.0 AS rating
@@ -95,7 +102,7 @@ public class CommunityService {
     public Map<String, Object> mine(WorkActor actor) {
         permissions.requireVerified(actor);
         return Map.of("teams", rows("SELECT t.* FROM dev_teams t JOIN dev_team_members m ON m.team_id=t.id WHERE m.user_id=? ORDER BY t.id", actor.userId()),
-            "invitations", rows("SELECT i.team_id,t.name FROM dev_team_invitations i JOIN dev_teams t ON t.id=i.team_id WHERE i.user_id=? AND i.status='PENDING' ORDER BY i.created_at DESC", actor.userId()));
+            "invitations", rows("SELECT i.team_id,t.name FROM dev_team_invitations i JOIN dev_teams t ON t.id=i.team_id WHERE i.user_id=? AND i.status='PENDING' AND i.created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY) ORDER BY i.created_at DESC", actor.userId()));
     }
 
     @Transactional
@@ -134,28 +141,12 @@ public class CommunityService {
     public void invite(WorkActor actor, long team, String email) {
         owner(team, actor);
         var recipient = directory.recipient(email.strip().toLowerCase(Locale.ROOT));
-        if (memberOf(team, recipient.id())) throw conflict("Tài khoản này đã ở trong đội.");
-        db.update("""
-            INSERT INTO dev_team_invitations(team_id,user_id) VALUES(?,?)
-            ON DUPLICATE KEY UPDATE status='PENDING',created_at=UTC_TIMESTAMP(6)
-            """, team, recipient.id());
+        teamWorkspace.invite(actor,team,recipient.id());
     }
 
     @Transactional
     public void invitation(WorkActor actor, long team, boolean accept) {
-        permissions.requireVerified(actor);
-        lockTeam(team);
-        var invitation = one("SELECT status FROM dev_team_invitations WHERE team_id=? AND user_id=? FOR UPDATE", team, actor.userId());
-        String desired = accept ? "ACCEPTED" : "REJECTED";
-        if (desired.equals(invitation.get("status"))) return;
-        if (!"PENDING".equals(invitation.get("status"))) throw conflict("Lời mời đã được xử lý.");
-        if (accept) {
-            if (count("SELECT COUNT(*) FROM team_engagements WHERE team_id=? AND customer_user_id=?", team, actor.userId()) > 0) {
-                throw conflict("Bạn đang là khách hàng của đội này, hãy dùng đội độc lập để giữ xác thực đánh giá.");
-            }
-            db.update("INSERT INTO dev_team_members(team_id,user_id,display_name) VALUES(?,?,?)", team, actor.userId(), name(actor.userId()));
-        }
-        db.update("UPDATE dev_team_invitations SET status=? WHERE team_id=? AND user_id=?", desired, team, actor.userId());
+        teamWorkspace.respond(actor,team,accept);
     }
 
     @Transactional

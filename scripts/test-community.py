@@ -25,6 +25,15 @@ spec.loader.exec_module(base)
 
 class Identity(base.IdentityStub):
     def do_GET(self):
+        if self.path.startswith("/internal/identity/invitation-users?"):
+            return self.reply([{"id": base.MEMBER, "fullName": "Lập trình viên"}, {"id": base.OUTSIDER, "fullName": "Thành viên mới"}])
+        if self.path.startswith("/internal/identity/invitation-users/"):
+            user = self.path.rsplit("/", 1)[1]
+            if user not in (base.OWNER, base.OTHER, base.MEMBER, base.OUTSIDER):
+                self.send_response(404)
+                self.end_headers()
+                return
+            return self.reply({"id": user, "fullName": {base.MEMBER: "Lập trình viên", base.OUTSIDER: "Thành viên mới", base.OTHER: "Khách hàng"}.get(user, "Trưởng đội")})
         if self.path.startswith("/internal/identity/profiles?"):
             ids = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("ids", [""])[0].split(",")
             return self.reply([{"id": user, "fullName": {base.OWNER: "Trưởng đội", base.OTHER: "Khách hàng", base.MEMBER: "Lập trình viên"}.get(user, "Người xem")} for user in ids])
@@ -159,7 +168,17 @@ def main():
             profile = public + "/teams/" + str(team)
             assert request(profile, token=None)["members"][0]["display_name"] == "Trưởng đội"
             request(profile, body={"name": "Giả mạo", "description": "Không có quyền sửa hồ sơ đội.", "skills": "", "acceptingWork": True, "version": 0}, method="PUT", token="valid-outsider", expected=403)
+            request(profile + "/people?search=dev", token=None, expected=401)
+            request(profile + "/people?search=dev", token="valid-outsider", expected=403)
+            assert len(request(profile + "/people?search=dev")) == 2
+            request(profile + "/invitations/by-user", body={"userId": base.MEMBER}, token="valid-outsider", expected=403)
+            request(profile + "/invitations/by-user", body={"userId": "00000000-0000-4000-8000-000000000099"}, expected=400)
             request(profile + "/invitations", body={"email": "member@example.test"})
+            request(profile + "/invitations/by-user", body={"userId": base.MEMBER})
+            assert len(request(profile + "/invitations")) == 1
+            assert sql("SELECT COUNT(*) FROM outbox_events WHERE payload->>'$.type'='team.invitation.created';") == '1'
+            assert len(request(profile, token=None)["members"]) == 1
+
             request(profile + "/invitation", token="valid-member", body={"value": True}, method="PUT")
             request(profile + "/invitation", token="valid-member", body={"value": True}, method="PUT")
             assert len(request(profile, token=None)["members"]) == 2
@@ -189,6 +208,26 @@ def main():
             request(reputation + "/review", token="valid-other", body=review, method="PUT", expected=409)
             request(reputation + "/accept", token="valid-outsider", body={}, method="PUT", expected=404)
             request(reputation + "/accept", token="valid-other", body={}, method="PUT")
+            assert request(profile + "/projects")[0]["id"] == project
+            request(profile + "/projects", token="valid-member", expected=403)
+            assignment = profile + f"/projects/{project}/members"
+            request(assignment, body={"userIds": [base.OUTSIDER]}, expected=409)
+            request(profile + "/invitations/by-user", body={"userId": base.OTHER}, expected=409)
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            sql(f"UPDATE dev_team_invitations SET created_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 8 DAY) WHERE team_id={team} AND user_id='{base.OUTSIDER}';")
+            request(profile + "/invitation", token="valid-outsider", body={"value": True}, method="PUT", expected=409)
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            request(profile + "/invitation", token="valid-outsider", body={"value": False}, method="PUT")
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            request(profile + "/invitation", token="valid-outsider", body={"value": True}, method="PUT")
+            request(assignment, token="valid-member", body={"userIds": [base.OUTSIDER]}, expected=403)
+            request(assignment, body={"userIds": [base.OUTSIDER]})
+            request(assignment, body={"userIds": [base.OUTSIDER]})
+            assert sql(f"SELECT COUNT(*) FROM project_memberships WHERE project_id={project} AND user_id='{base.OUTSIDER}' AND status='ACTIVE';") == '1'
+            assert sql(f"SELECT COUNT(*) FROM activity_logs WHERE project_id={project} AND action='TEAM_MEMBER_ASSIGNED';") == '1'
+            assert any(item["user_id"] == base.OUTSIDER for item in request(profile)["members"])
+            # Restore the outsider fixture after verifying team/project membership transitions.
+            sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OUTSIDER}'; DELETE FROM dev_team_members WHERE team_id={team} AND user_id='{base.OUTSIDER}';")
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT", expected=409)
             tasks = f"/api/work/projects/{project}/tasks"
             task = request(tasks, body={"title": "Bàn giao website lịch hẹn", "description": "Hoàn thiện và kiểm thử sản phẩm.", "assigneeId": base.MEMBER, "priority": "HIGH", "startsOn": str(fixture_day), "deadlineOn": str(fixture_day + timedelta(days=14)), "estimatedSeconds": 3600}, expected=201)

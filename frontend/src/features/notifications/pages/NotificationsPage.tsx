@@ -17,6 +17,7 @@ function category(item: NotificationItem) {
 const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check' };
 
 function destination(item: NotificationItem) {
+  if (item.eventType?.startsWith('team.invitation.')) return '/teams?view=mine';
   if (item.eventType === 'work.project-invitation.created') return '/invitations?tab=invitations';
   if (['work.member_removed', 'work.join_request_rejected'].includes(item.eventType ?? '')) return '/invitations?tab=requests';
   if (item.taskId) return `/tasks/${item.taskId}`;
