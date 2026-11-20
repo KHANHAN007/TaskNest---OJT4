@@ -13,7 +13,7 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
   return response.json() as Promise<T>;
 }
 
-export async function requestJson<T>(path: string, options: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown; csrf?: boolean; accessToken?: string; timeoutMs?: number } = {}): Promise<T> {
+export async function requestJson<T>(path: string, options: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; csrf?: boolean; accessToken?: string; timeoutMs?: number } = {}): Promise<T> {
   if (!path.startsWith('/api/') || path.includes('..')) throw new Error('Đường dẫn API không hợp lệ.');
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;

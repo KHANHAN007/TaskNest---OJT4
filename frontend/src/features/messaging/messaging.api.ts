@@ -10,7 +10,14 @@ export type ChatMessage = {
   body: string;
   created_at: string;
   has_image?: boolean | 0 | 1;
+  image_count?: number;
+  reactions?: ChatReaction[];
   reply_to?: ChatReplyTarget | null;
+};
+export type ChatReaction = {
+  emoji: string;
+  count: number;
+  reactedByMe: boolean;
 };
 export type ChatReplyTarget = Pick<
   ChatMessage,
@@ -19,7 +26,7 @@ export type ChatReplyTarget = Pick<
 export type ChatDraft = {
   body: string;
   clientId: string;
-  image?: File;
+  images?: File[];
   replyTo?: ChatReplyTarget;
 };
 export type Conversation = {
@@ -55,14 +62,28 @@ export const kindLabel = {
   PROJECT: 'Trao đổi dự án',
 };
 export const chatImageMaxBytes = 5 * 1024 * 1024;
+export const chatImagesMaxCount = 5;
 
 export function chatSearchPath(id: number, query: string) {
   return '/' + id + '/messages/search?q=' + encodeURIComponent(query.trim());
 }
 
 export function chatMessagePreview(message: ChatMessage) {
-  if (message.has_image) return message.body ? '📷 ' + message.body : 'Đã gửi ảnh';
+  if (message.has_image) {
+    const count = chatImageCount(message);
+    const photoLabel = count > 1 ? `Đã gửi ${count} ảnh` : 'Đã gửi ảnh';
+    return message.body ? '📷 ' + message.body : photoLabel;
+  }
   return message.body;
+}
+
+export function chatImageCount(message: ChatMessage) {
+  const count = Number(message.image_count);
+  return Number.isSafeInteger(count) && count > 0
+    ? Math.min(5, count)
+    : message.has_image
+      ? 1
+      : 0;
 }
 
 export function chatMessageInput(draft: ChatDraft) {
@@ -75,26 +96,35 @@ export function chatMessageInput(draft: ChatDraft) {
 
 export async function sendChatMessage(id: number, userId: string, draft: ChatDraft) {
   const path = 'community/chat/' + id + '/messages';
-  const { image } = draft;
+  const images = draft.images ?? [];
   const input = chatMessageInput(draft);
-  if (!image) return communityRequest<number>(path, userId, input, 'POST');
+  if (!images.length) return communityRequest<number>(path, userId, input, 'POST');
   const form = new FormData();
   form.set('clientId', input.clientId);
   if (input.body.trim()) form.set('body', input.body);
   if (input.replyToMessageId) form.set('replyToMessageId', String(input.replyToMessageId));
-  form.set('file', image);
+  images.forEach((image) => form.append('file', image));
   const token = await authenticatedAccessToken(userId);
   const response = await requestForm<{ data: number }>('/api/work/' + path, form, token);
   return response.data;
 }
 
-export async function chatImageBlob(id: number, messageId: number, userId: string) {
+export async function chatImageBlob(id: number, messageId: number, userId: string, slot = 1) {
   const token = await authenticatedAccessToken(userId);
-  const blob = await requestBlob(`/api/work/community/chat/${id}/messages/${messageId}/image`, token);
+  const blob = await requestBlob(`/api/work/community/chat/${id}/messages/${messageId}/images/${slot}`, token);
   if (blob.type !== 'image/jpeg' && blob.type !== 'image/png') {
     throw new Error('Không thể hiển thị định dạng ảnh này.');
   }
   return blob;
+}
+
+export function reactToChatMessage(id: number, messageId: number, userId: string, emoji: string, remove = false) {
+  return communityRequest<void>(
+    `community/chat/${id}/messages/${messageId}/reaction`,
+    userId,
+    { emoji },
+    remove ? 'DELETE' : 'PUT',
+  );
 }
 
 export function filterConversations(items: Conversation[], query: string) {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-export type IconName = "home" | "check" | "folder" | "clock" | "inbox" | "bell" | "sun" | "moon" | "monitor" | "menu" | "search" | "filter" | "plus" | "more" | "arrow" | "calendar" | "users" | "alert" | "pause" | "play" | "list" | "board" | "message" | "history" | "paperclip" | "close" | "chevron"
+export type IconName = "home" | "check" | "folder" | "clock" | "inbox" | "bell" | "sun" | "moon" | "monitor" | "menu" | "search" | "filter" | "plus" | "more" | "arrow" | "calendar" | "users" | "alert" | "pause" | "play" | "list" | "board" | "message" | "history" | "paperclip" | "close" | "chevron" | "smile"
 
 const paths: Record<IconName, ReactNode> = {
   home: (
@@ -105,6 +105,13 @@ const paths: Record<IconName, ReactNode> = {
   paperclip: <path d="m8 12 6-6a4 4 0 0 1 6 6l-8 8a6 6 0 0 1-8-8l8-8" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   chevron: <path d="m9 6 6 6-6 6" />,
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <path d="M9 9h.01M15 9h.01" />
+    </>
+  ),
 }
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

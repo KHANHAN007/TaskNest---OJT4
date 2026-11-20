@@ -62,13 +62,30 @@ export function getChatTimestamp(value: string, now: Date) {
   const localDate = today.year === sent.year ? sent.short : `${sent.short}/${sent.year}`;
   const daysAgo = today.index - sent.index;
   const label = daysAgo === 0 ? 'Hôm nay' : daysAgo === 1 ? 'Hôm qua' : localDate;
+  const minutesAgo = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60000));
+  const relative = minutesAgo < 1
+    ? 'Vừa gửi'
+    : minutesAgo < 60
+      ? `Đã gửi ${minutesAgo} phút trước`
+      : minutesAgo < 24 * 60
+        ? `Đã gửi ${Math.floor(minutesAgo / 60)} giờ trước`
+        : `${label}, ${clock}`;
   return {
     dateTime: date.toISOString(),
     exact: exactFormat.format(date),
     clock,
     timeline: `${label}, ${clock}`,
+    dayLabel: label,
     inbox: daysAgo === 0 ? clock : label,
+    relative,
   };
+}
+
+export function startsChatDayGroup(previous: string | undefined, current: string) {
+  const date = parseTimestamp(current);
+  if (!date) return false;
+  const priorDate = previous === undefined ? undefined : parseTimestamp(previous);
+  return !priorDate || localDay(priorDate).index !== localDay(date).index;
 }
 
 export function startsChatTimeGroup(previous: string | undefined, current: string) {
