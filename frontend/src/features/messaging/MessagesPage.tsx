@@ -80,7 +80,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
   );
   const now = new Date();
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 pb-8">
+    <div className="mx-auto max-w-[1440px] space-y-4 pb-4">
       <PageHeader
         eyebrow="KẾT NỐI & PHỐI HỢP"
         title="Tin nhắn"
@@ -97,11 +97,11 @@ export function MessagesPage({ user }: { user: SessionUser }) {
           <p>{error}</p>
         </div>
       )}
-      <div className="grid min-h-[min(760px,calc(100dvh-14rem))] min-w-0 overflow-hidden rounded-[1.75rem] border border-line/80 bg-surface shadow-xl shadow-ink/5 md:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid h-[calc(100dvh-13.5rem)] min-h-[560px] min-w-0 overflow-hidden rounded-[1.75rem] border border-line/80 bg-surface shadow-xl shadow-ink/5 md:grid-cols-[340px_minmax(0,1fr)]">
         <aside
           aria-label="Danh sách cuộc trò chuyện"
           className={
-            'flex min-w-0 flex-col border-line bg-panel/40 md:border-r ' +
+            'flex h-full min-h-0 min-w-0 flex-col border-line bg-panel/40 md:border-r ' +
             (selected ? 'hidden md:flex' : '')
           }
         >
@@ -250,7 +250,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
             onChanged={inbox.reload}
           />
         ) : (
-          <div className="relative hidden min-h-[550px] items-center justify-center overflow-hidden bg-gradient-to-br from-surface via-surface to-tint/70 p-8 text-center md:flex">
+          <div className="relative hidden h-full min-h-[550px] items-center justify-center overflow-hidden bg-gradient-to-br from-surface via-surface to-tint/70 p-8 text-center md:flex">
             <span aria-hidden="true" className="absolute -right-16 -top-20 size-72 rounded-full bg-accent/5 blur-3xl" />
             <span aria-hidden="true" className="absolute -bottom-24 -left-12 size-64 rounded-full bg-review/10 blur-3xl" />
             <div className="relative max-w-md">
@@ -555,7 +555,7 @@ function Thread({
   return (
     <section
       aria-label="Nội dung cuộc trò chuyện"
-      className="flex min-h-[520px] min-w-0 flex-col bg-surface md:h-full md:min-h-0"
+      className="flex h-full min-h-0 min-w-0 flex-col bg-surface"
     >
       <header className="z-[1] shrink-0 border-b border-line/80 bg-surface/95 px-3 py-3 shadow-sm shadow-ink/[0.02] backdrop-blur sm:px-5 sm:py-4">
         <div className="flex items-center justify-between gap-2 sm:gap-3">
