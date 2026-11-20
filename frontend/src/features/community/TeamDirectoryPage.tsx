@@ -10,6 +10,8 @@ import { DiscoveryNavigation } from './DiscoveryNavigation';
 import { RecruitmentBoard, MyApplications } from './TeamRecruitment';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
+import { TextField } from '../../shared/ui/TextField';
+import { TextAreaField } from '../../shared/ui/TextAreaField';
 import { useSession } from '../auth';
 import { navigateTo } from '../../app/router/location';
 import { PublicProfessionalProfile } from '../profile/components/PublicProfessionalProfile';
@@ -316,10 +318,31 @@ function TeamForm({
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    description?: string;
+  }>({});
   const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const errors: typeof fieldErrors = {};
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      errors.name = 'Vui lòng điền vào trường này.';
+    } else if (trimmedName.length < 3) {
+      errors.name = 'Tên đội phải có ít nhất 3 ký tự.';
+    }
+    const trimmedDesc = description.trim();
+    if (!trimmedDesc) {
+      errors.description = 'Vui lòng điền vào trường này.';
+    } else if (trimmedDesc.length < 10) {
+      errors.description = 'Giới thiệu đội cần tối thiểu 10 ký tự.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -346,45 +369,45 @@ function TeamForm({
   return (
     <form
       id={composer?.formId}
+      noValidate
       onSubmit={(event) => void submit(event)}
       className={(composer ? '' : panelClass) + ' space-y-4'}
     >
       <h2 className="text-lg font-semibold">
         {team ? 'Chỉnh sửa hồ sơ đội' : 'Tạo hồ sơ đội công khai'}
       </h2>
-      <label className="block text-sm font-medium">
-        Tên đội
-        <input
-          required
-          minLength={3}
-          maxLength={100}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className={inputClass}
-        />
-      </label>
-      <label className="block text-sm font-medium">
-        Giới thiệu
-        <textarea
-          required
-          minLength={10}
-          maxLength={1500}
-          rows={4}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          className={inputClass}
-        />
-      </label>
-      <label className="block text-sm font-medium">
-        Chuyên môn
-        <input
-          maxLength={300}
-          value={skills}
-          onChange={(event) => setSkills(event.target.value)}
-          className={inputClass}
-          placeholder="React, Java, thiết kế giao diện…"
-        />
-      </label>
+      <TextField
+        label="Tên đội"
+        required
+        maxLength={100}
+        value={name}
+        error={fieldErrors.name}
+        onChange={(event) => {
+          setName(event.target.value);
+          if (fieldErrors.name)
+            setFieldErrors((prev) => ({ ...prev, name: undefined }));
+        }}
+      />
+      <TextAreaField
+        label="Giới thiệu"
+        required
+        maxLength={1500}
+        rows={4}
+        value={description}
+        error={fieldErrors.description}
+        onChange={(event) => {
+          setDescription(event.target.value);
+          if (fieldErrors.description)
+            setFieldErrors((prev) => ({ ...prev, description: undefined }));
+        }}
+      />
+      <TextField
+        label="Chuyên môn"
+        maxLength={300}
+        value={skills}
+        onChange={(event) => setSkills(event.target.value)}
+        placeholder="React, Java, thiết kế giao diện…"
+      />
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
