@@ -17,6 +17,7 @@ import { useSession } from '../auth';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
+import { TextAreaField } from '../../shared/ui/TextAreaField';
 import { navigateTo } from '../../app/router/location';
 import { ChatLink } from '../messaging/ChatLink';
 import {
@@ -408,6 +409,14 @@ function RequestForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    description?: string;
+    delivery?: string;
+    minimum?: string;
+    maximum?: string;
+    reference?: string;
+  }>({});
   const dirty = Boolean(
     title ||
       description ||
@@ -447,6 +456,58 @@ function RequestForm({
       }
       return;
     }
+
+    const errors: typeof fieldErrors = {};
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      errors.title = 'Vui lòng điền vào trường này.';
+    } else if (trimmedTitle.length < 3) {
+      errors.title = 'Tên yêu cầu phải có ít nhất 3 ký tự.';
+    } else if (trimmedTitle.length > 100) {
+      errors.title = 'Tên yêu cầu không được vượt quá 100 ký tự.';
+    }
+
+    const trimmedDescription = description.trim();
+    if (!trimmedDescription) {
+      errors.description = 'Vui lòng điền vào trường này.';
+    } else if (trimmedDescription.length < 30) {
+      errors.description = 'Mục tiêu và phạm vi mong muốn cần tối thiểu 30 ký tự.';
+    } else if (trimmedDescription.length > 5000) {
+      errors.description = 'Mục tiêu và phạm vi không được vượt quá 5000 ký tự.';
+    }
+
+    if (!delivery) {
+      errors.delivery = 'Vui lòng điền vào trường này.';
+    }
+
+    const minNum = minimum === '' ? null : Number(minimum);
+    const maxNum = maximum === '' ? null : Number(maximum);
+    if (minNum !== null && (isNaN(minNum) || minNum < 0)) {
+      errors.minimum = 'Ngân sách tối thiểu không hợp lệ.';
+    }
+    if (maxNum !== null && (isNaN(maxNum) || maxNum < 0)) {
+      errors.maximum = 'Ngân sách tối đa không hợp lệ.';
+    }
+    if (minNum !== null && maxNum !== null && minNum > maxNum) {
+      errors.maximum = 'Ngân sách tối đa phải lớn hơn hoặc bằng ngân sách tối thiểu.';
+    }
+
+    if (reference.trim()) {
+      try {
+        const parsed = new URL(reference.trim());
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          errors.reference = 'Đường dẫn phải bắt đầu bằng http:// hoặc https://';
+        }
+      } catch {
+        errors.reference = 'Liên kết tài liệu tham khảo không đúng định dạng URL.';
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
     setBusy(true);
     setError('');
     try {
@@ -484,6 +545,7 @@ function RequestForm({
   return (
     <form
       id={formId}
+      noValidate
       className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => void submit(event)}
     >
@@ -497,25 +559,30 @@ function RequestForm({
         <TextField
           label="Tên yêu cầu"
           required
-          minLength={3}
           maxLength={100}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          error={fieldErrors.title}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            if (fieldErrors.title)
+              setFieldErrors((prev) => ({ ...prev, title: undefined }));
+          }}
           placeholder="Ví dụ: Website đặt lịch cho phòng khám"
         />
-        <label className="block text-sm font-medium">
-          Mục tiêu và phạm vi mong muốn
-          <textarea
-            className={inputClass}
-            required
-            minLength={30}
-            maxLength={5000}
-            rows={6}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Sản phẩm phục vụ ai? Những chức năng cần có và kết quả bạn mong nhận được là gì?"
-          />
-        </label>
+        <TextAreaField
+          label="Mục tiêu và phạm vi mong muốn"
+          required
+          rows={6}
+          maxLength={5000}
+          value={description}
+          error={fieldErrors.description}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            if (fieldErrors.description)
+              setFieldErrors((prev) => ({ ...prev, description: undefined }));
+          }}
+          placeholder="Sản phẩm phục vụ ai? Những chức năng cần có và kết quả bạn mong nhận được là gì?"
+        />
         <TextField
           label="Kỹ năng hoặc công nghệ mong muốn"
           maxLength={300}
@@ -531,7 +598,12 @@ function RequestForm({
             max={999999999999}
             step={1}
             value={minimum}
-            onChange={(event) => setMinimum(event.target.value)}
+            error={fieldErrors.minimum}
+            onChange={(event) => {
+              setMinimum(event.target.value);
+              if (fieldErrors.minimum)
+                setFieldErrors((prev) => ({ ...prev, minimum: undefined }));
+            }}
           />
           <TextField
             label="Ngân sách tối đa (VND)"
@@ -540,7 +612,12 @@ function RequestForm({
             max={999999999999}
             step={1}
             value={maximum}
-            onChange={(event) => setMaximum(event.target.value)}
+            error={fieldErrors.maximum}
+            onChange={(event) => {
+              setMaximum(event.target.value);
+              if (fieldErrors.maximum)
+                setFieldErrors((prev) => ({ ...prev, maximum: undefined }));
+            }}
           />
         </div>
         <p className="text-xs text-muted">
@@ -551,14 +628,24 @@ function RequestForm({
           type="date"
           required
           value={delivery}
-          onChange={(event) => setDelivery(event.target.value)}
+          error={fieldErrors.delivery}
+          onChange={(event) => {
+            setDelivery(event.target.value);
+            if (fieldErrors.delivery)
+              setFieldErrors((prev) => ({ ...prev, delivery: undefined }));
+          }}
         />
         <TextField
           label="Liên kết tài liệu tham khảo"
           type="url"
           maxLength={2048}
           value={reference}
-          onChange={(event) => setReference(event.target.value)}
+          error={fieldErrors.reference}
+          onChange={(event) => {
+            setReference(event.target.value);
+            if (fieldErrors.reference)
+              setFieldErrors((prev) => ({ ...prev, reference: undefined }));
+          }}
           placeholder="https://..."
         />
         {!composer && (!request || request.status === 'DRAFT') && (
@@ -1109,10 +1196,41 @@ function ProposalFormFields({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{
+    amount?: string;
+    start?: string;
+    end?: string;
+    plan?: string;
+  }>({});
   const composer = useComposerStatus(busy, error);
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const errors: typeof fieldErrors = {};
+    const amt = Number(amount);
+    if (!amount || isNaN(amt) || amt < 1) {
+      errors.amount = 'Vui lòng nhập chi phí đề xuất hợp lệ (tối thiểu 1 VND).';
+    }
+    if (!start) {
+      errors.start = 'Vui lòng chọn ngày bắt đầu đề xuất.';
+    }
+    if (!end) {
+      errors.end = 'Vui lòng chọn ngày bàn giao đề xuất.';
+    } else if (start && end < start) {
+      errors.end = 'Ngày bàn giao không được trước ngày bắt đầu.';
+    }
+    const trimmedPlan = plan.trim();
+    if (!trimmedPlan) {
+      errors.plan = 'Vui lòng điền vào trường này.';
+    } else if (trimmedPlan.length < 20) {
+      errors.plan = 'Nội dung đề xuất cần tối thiểu 20 ký tự.';
+    } else if (trimmedPlan.length > 4000) {
+      errors.plan = 'Nội dung đề xuất không được vượt quá 4000 ký tự.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -1141,6 +1259,7 @@ function ProposalFormFields({
   return (
     <form
       id={composer?.formId}
+      noValidate
       className={composer ? 'space-y-4' : 'space-y-4 border-t border-line pt-4'}
       onSubmit={(event) => void save(event)}
     >
@@ -1154,7 +1273,12 @@ function ProposalFormFields({
           step={1}
           max={999999999999}
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          error={fieldErrors.amount}
+          onChange={(event) => {
+            setAmount(event.target.value);
+            if (fieldErrors.amount)
+              setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+          }}
         />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
@@ -1162,7 +1286,12 @@ function ProposalFormFields({
             type="date"
             required
             value={start}
-            onChange={(event) => setStart(event.target.value)}
+            error={fieldErrors.start}
+            onChange={(event) => {
+              setStart(event.target.value);
+              if (fieldErrors.start)
+                setFieldErrors((prev) => ({ ...prev, start: undefined }));
+            }}
           />
           <TextField
             label="Ngày bàn giao đề xuất"
@@ -1170,22 +1299,28 @@ function ProposalFormFields({
             required
             min={start}
             value={end}
-            onChange={(event) => setEnd(event.target.value)}
+            error={fieldErrors.end}
+            onChange={(event) => {
+              setEnd(event.target.value);
+              if (fieldErrors.end)
+                setFieldErrors((prev) => ({ ...prev, end: undefined }));
+            }}
           />
         </div>
-        <label className="block text-sm">
-          Phạm vi, cách thực hiện và các mốc bàn giao
-          <textarea
-            className={inputClass}
-            rows={6}
-            required
-            minLength={20}
-            maxLength={4000}
-            value={plan}
-            onChange={(event) => setPlan(event.target.value)}
-            placeholder="Nêu các chức năng cam kết, mốc bàn giao, tiêu chí nghiệm thu và nhân sự dự kiến."
-          />
-        </label>
+        <TextAreaField
+          label="Phạm vi, cách thực hiện và các mốc bàn giao"
+          rows={6}
+          required
+          maxLength={4000}
+          value={plan}
+          error={fieldErrors.plan}
+          onChange={(event) => {
+            setPlan(event.target.value);
+            if (fieldErrors.plan)
+              setFieldErrors((prev) => ({ ...prev, plan: undefined }));
+          }}
+          placeholder="Nêu các chức năng cam kết, mốc bàn giao, tiêu chí nghiệm thu và nhân sự dự kiến."
+        />
         <p className="text-xs text-muted">
           Đề xuất chỉ được khách hàng và chủ đội xem. Bạn có thể cập nhật hoặc
           rút trước khi khách hàng chọn đội.
