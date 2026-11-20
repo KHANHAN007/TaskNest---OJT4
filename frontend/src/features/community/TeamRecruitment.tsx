@@ -3,6 +3,7 @@ import { ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
+import { TextAreaField } from '../../shared/ui/TextAreaField';
 import {
   communityRequest,
   communityQueryId,
@@ -256,10 +257,35 @@ function OpeningForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    description?: string;
+    skills?: string;
+  }>({});
   const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const errors: typeof fieldErrors = {};
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      errors.title = 'Vui lòng điền vào trường này.';
+    } else if (trimmedTitle.length < 3) {
+      errors.title = 'Vị trí cần tuyển phải có ít nhất 3 ký tự.';
+    }
+    const trimmedDesc = description.trim();
+    if (!trimmedDesc) {
+      errors.description = 'Vui lòng điền vào trường này.';
+    } else if (trimmedDesc.length < 20) {
+      errors.description = 'Mô tả công việc cần tối thiểu 20 ký tự.';
+    }
+    if (!skills.trim()) {
+      errors.skills = 'Vui lòng điền vào trường này.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -289,6 +315,7 @@ function OpeningForm({
   return (
     <form
       id={composer?.formId}
+      noValidate
       className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => void submit(event)}
     >
@@ -299,29 +326,39 @@ function OpeningForm({
         <TextField
           label="Vị trí cần tuyển"
           required
-          minLength={3}
           maxLength={100}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          error={fieldErrors.title}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            if (fieldErrors.title)
+              setFieldErrors((prev) => ({ ...prev, title: undefined }));
+          }}
         />
-        <label className="block text-sm font-medium">
-          Công việc và cách hợp tác
-          <textarea
-            className={inputClass}
-            required
-            minLength={20}
-            maxLength={3000}
-            rows={5}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </label>
+        <TextAreaField
+          label="Công việc và cách hợp tác"
+          rows={5}
+          required
+          maxLength={3000}
+          value={description}
+          error={fieldErrors.description}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            if (fieldErrors.description)
+              setFieldErrors((prev) => ({ ...prev, description: undefined }));
+          }}
+        />
         <TextField
           label="Kỹ năng cần có"
           required
           maxLength={300}
           value={skills}
-          onChange={(event) => setSkills(event.target.value)}
+          error={fieldErrors.skills}
+          onChange={(event) => {
+            setSkills(event.target.value);
+            if (fieldErrors.skills)
+              setFieldErrors((prev) => ({ ...prev, skills: undefined }));
+          }}
         />
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium">
@@ -569,10 +606,37 @@ function ApplicationForm({
   const [consent, setConsent] = useComposerField('consent', false, false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{
+    introduction?: string;
+    skills?: string;
+    hours?: string;
+    consent?: string;
+  }>({});
   const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const errors: typeof fieldErrors = {};
+    const trimmedIntro = introduction.trim();
+    if (!trimmedIntro) {
+      errors.introduction = 'Vui lòng điền vào trường này.';
+    } else if (trimmedIntro.length < 20) {
+      errors.introduction = 'Kinh nghiệm và lý do phù hợp cần tối thiểu 20 ký tự.';
+    }
+    if (!skills.trim()) {
+      errors.skills = 'Vui lòng điền vào trường này.';
+    }
+    const numHours = Number(hours);
+    if (!hours || isNaN(numHours) || numHours < 1 || numHours > 80) {
+      errors.hours = 'Số giờ tham gia mỗi tuần từ 1 đến 80 giờ.';
+    }
+    if (!consent) {
+      errors.consent = 'Vui lòng đồng ý chia sẻ thông tin trước khi ứng tuyển.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -593,6 +657,7 @@ function ApplicationForm({
   return (
     <form
       id={composer?.formId}
+      noValidate
       className={composer ? 'space-y-4' : 'space-y-4 border-t border-line pt-4'}
       onSubmit={(event) => void submit(event)}
     >
@@ -600,24 +665,30 @@ function ApplicationForm({
         <legend className="mb-3 font-semibold">
           Ứng tuyển vào {opening.title}
         </legend>
-        <label className="block text-sm font-medium">
-          Kinh nghiệm và lý do phù hợp
-          <textarea
-            className={inputClass}
-            required
-            minLength={20}
-            maxLength={2000}
-            rows={4}
-            value={introduction}
-            onChange={(event) => setIntroduction(event.target.value)}
-          />
-        </label>
+        <TextAreaField
+          label="Kinh nghiệm và lý do phù hợp"
+          rows={4}
+          required
+          maxLength={2000}
+          value={introduction}
+          error={fieldErrors.introduction}
+          onChange={(event) => {
+            setIntroduction(event.target.value);
+            if (fieldErrors.introduction)
+              setFieldErrors((prev) => ({ ...prev, introduction: undefined }));
+          }}
+        />
         <TextField
           label="Kỹ năng của bạn"
           required
           maxLength={300}
           value={skills}
-          onChange={(event) => setSkills(event.target.value)}
+          error={fieldErrors.skills}
+          onChange={(event) => {
+            setSkills(event.target.value);
+            if (fieldErrors.skills)
+              setFieldErrors((prev) => ({ ...prev, skills: undefined }));
+          }}
         />
         <TextField
           label="Số giờ bạn có thể tham gia mỗi tuần"
@@ -626,7 +697,12 @@ function ApplicationForm({
           min={1}
           max={80}
           value={hours}
-          onChange={(event) => setHours(event.target.value)}
+          error={fieldErrors.hours}
+          onChange={(event) => {
+            setHours(event.target.value);
+            if (fieldErrors.hours)
+              setFieldErrors((prev) => ({ ...prev, hours: undefined }));
+          }}
         />
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -634,13 +710,22 @@ function ApplicationForm({
             type="checkbox"
             required
             checked={consent}
-            onChange={(event) => setConsent(event.target.checked)}
+            onChange={(event) => {
+              setConsent(event.target.checked);
+              if (fieldErrors.consent)
+                setFieldErrors((prev) => ({ ...prev, consent: undefined }));
+            }}
           />
           <span>
             Tôi đồng ý gửi thông tin trên cho chủ đội và tham gia đội nếu được
             nhận. Khi tham gia, tên tôi sẽ công khai trên hồ sơ đội.
           </span>
         </label>
+        {fieldErrors.consent && (
+          <p role="alert" className="text-xs text-danger">
+            {fieldErrors.consent}
+          </p>
+        )}
         <p className="text-xs text-muted">
           Đơn chỉ bạn và chủ đội xem được. Mỗi vị trí nhận một đơn của bạn; bạn
           có thể rút trước khi đội duyệt.
