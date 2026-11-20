@@ -25,6 +25,7 @@ public class MessagingController {
     public record Message(@NotBlank @Size(max=4000) String body,@NotBlank @Pattern(regexp=CLIENT_ID) String clientId,@Positive Long replyToMessageId){}
     public record Read(@Positive long messageId){}
     public record Block(boolean blocked){}
+    public record Reaction(@NotBlank @Size(max=8) String emoji){}
     @GetMapping public WorkResponse<Map<String,Object>> list(@AuthenticationPrincipal WorkActor actor,@RequestParam(defaultValue="0") int page){return WorkResponse.read(chat.list(actor,page));}
     @GetMapping("/unread") public WorkResponse<Long> unread(@AuthenticationPrincipal WorkActor actor){return WorkResponse.read(chat.unread(actor));}
     @GetMapping("/spaces") public WorkResponse<Map<String,Object>> spaces(@AuthenticationPrincipal WorkActor actor){return WorkResponse.read(chat.spaces(actor));}
@@ -45,16 +46,21 @@ public class MessagingController {
         if (!clientId.matches(CLIENT_ID) || (body != null && body.length() > 4000)) {
             throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_MESSAGE", "Kiểm tra nội dung hoặc mã gửi tin nhắn.");
         }
-        if (files.size() != 1 || files.getFirst().isEmpty()) {
-            throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_FILE", "Chọn một ảnh JPG hoặc PNG để gửi.");
-        }
-        var file = files.getFirst();
-        if (file.getSize() > MessagingService.MAX_IMAGE_BYTES) {
-            throw new WorkException(HttpStatus.PAYLOAD_TOO_LARGE, "CHAT_IMAGE_TOO_LARGE", "Ảnh tối đa 5 MiB.");
+        if (files.isEmpty() || files.size() > MessagingService.MAX_IMAGES_PER_MESSAGE || files.stream().anyMatch(MultipartFile::isEmpty)) {
+            throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_FILE", "Chọn từ 1 đến 5 ảnh JPG hoặc PNG để gửi.");
         }
         try {
-            var image = MessagingService.ImageUpload.validate(file.getOriginalFilename(), file.getBytes());
-            return WorkResponse.created("Đã gửi tin nhắn.", chat.sendImage(actor, id, body, clientId, image, replyToMessageId));
+            var images = new ArrayList<MessagingService.ImageUpload>(files.size());
+            for (var file : files) {
+                if (file.getSize() > MessagingService.MAX_IMAGE_BYTES) {
+                    throw new WorkException(HttpStatus.PAYLOAD_TOO_LARGE, "CHAT_IMAGE_TOO_LARGE", "Mỗi ảnh tối đa 5 MiB.");
+                }
+                images.add(MessagingService.ImageUpload.validate(file.getOriginalFilename(), file.getBytes()));
+            }
+            long messageId = images.size() == 1
+                ? chat.sendImage(actor, id, body, clientId, images.getFirst(), replyToMessageId)
+                : chat.sendImages(actor, id, body, clientId, images, replyToMessageId);
+            return WorkResponse.created("Đã gửi tin nhắn.", messageId);
         } catch (IOException exception) {
             throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_FILE", "Không thể đọc ảnh đã chọn.");
         }
@@ -63,12 +69,37 @@ public class MessagingController {
     @GetMapping("/{id}/messages/{messageId}/image")
     public ResponseEntity<byte[]> image(@AuthenticationPrincipal WorkActor actor, @PathVariable long id, @PathVariable long messageId) {
         var image = chat.image(actor, id, messageId);
+        return imageResponse(image);
+    }
+
+    @GetMapping("/{id}/messages/{messageId}/images/{slot}")
+    public ResponseEntity<byte[]> imageSlot(@AuthenticationPrincipal WorkActor actor, @PathVariable long id,
+                                            @PathVariable long messageId, @PathVariable @Min(1) @Max(5) int slot) {
+        return imageResponse(chat.image(actor, id, messageId, slot));
+    }
+
+    private ResponseEntity<byte[]> imageResponse(MessagingService.ImageDownload image) {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(image.mime()))
             .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
             .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
             .header("X-Content-Type-Options", "nosniff")
             .body(image.bytes());
+    }
+    @PutMapping("/{id}/messages/{messageId}/reaction")
+    public WorkResponse<Void> react(@AuthenticationPrincipal WorkActor actor, @PathVariable long id,
+                                    @PathVariable long messageId, @Valid @RequestBody Reaction input) {
+        limit(actor, "CHAT_REACTION", 120);
+        chat.react(actor, id, messageId, input.emoji());
+        return WorkResponse.ok("Đã thêm cảm xúc.", null);
+    }
+
+    @DeleteMapping("/{id}/messages/{messageId}/reaction")
+    public WorkResponse<Void> unreact(@AuthenticationPrincipal WorkActor actor, @PathVariable long id,
+                                      @PathVariable long messageId, @Valid @RequestBody Reaction input) {
+        limit(actor, "CHAT_REACTION", 120);
+        chat.unreact(actor, id, messageId, input.emoji());
+        return WorkResponse.ok("Đã gỡ cảm xúc.", null);
     }
     @PutMapping("/{id}/read") public WorkResponse<Void> read(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,@Valid @RequestBody Read input){chat.read(actor,id,input.messageId());return WorkResponse.ok("Đã đọc tin nhắn.",null);}
     @PutMapping("/{id}/block") public WorkResponse<Void> block(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,@Valid @RequestBody Block input){chat.block(actor,id,input.blocked());return WorkResponse.ok("Đã cập nhật cuộc trò chuyện.",null);}

@@ -1,5 +1,6 @@
 export type ChatReceiptParticipant = {
   userId: string;
+  name?: string;
   readId: number;
 };
 
@@ -7,6 +8,7 @@ export type ChatReceipt = {
   status: 'sent' | 'seen';
   seenBy: number;
   recipients: number;
+  readers: string[];
 };
 
 /**
@@ -22,13 +24,15 @@ export function chatReceipt(
   if (!Number.isSafeInteger(messageId) || messageId < 1) return undefined;
 
   const recipients = participants.filter((participant) => participant.userId !== senderId);
-  const seenBy = recipients.filter(
+  const readers = recipients.filter(
     (participant) => Number.isSafeInteger(participant.readId) && participant.readId >= messageId,
-  ).length;
+  );
+  const seenBy = readers.length;
 
   return {
     status: seenBy > 0 ? 'seen' : 'sent',
     seenBy,
     recipients: recipients.length,
+    readers: readers.map((participant) => participant.name?.trim() || 'Thành viên'),
   };
 }

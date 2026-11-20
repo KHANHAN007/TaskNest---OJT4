@@ -5,12 +5,14 @@ import { Avatar } from '../../shared/ui/Avatar';
 import { Icon } from '../../shared/ui/Icon';
 import { communityRequest } from '../community/community.api';
 import { ChatComposer } from './ChatComposer';
-import { ChatMessageImage } from './ChatMessageImage';
+import { ChatMessageImages } from './ChatMessageImages';
 import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
-import { chatReceipt } from './chat-receipts';
+import { ChatReceiptStatus } from './ChatReceiptStatus';
 import { setChatReplyTarget } from './chat-drafts';
 import {
   chatMessagePreview,
+  chatImageCount,
+  reactToChatMessage,
   kindLabel,
   useChatResource,
   type ChatHistory,
@@ -43,7 +45,6 @@ export function ChatLauncher({
     </a>
   ) : null;
 }
-
 function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: number }) {
   const [open, setOpen] = useState(false);
   const [room, setRoom] = useState<Conversation>();
@@ -229,12 +230,14 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         {!data && !resource.error && <p role="status" className="text-sm text-muted">Đang tải tin nhắn…</p>}
         {data && data.items.length === 0 && <p className="p-4 text-center text-sm text-muted">Chưa có tin nhắn.</p>}
         {data && (
-          <ChatTimeline messages={data.items} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, room.id, message) : undefined} renderMessage={(message, own) => (
+          <ChatTimeline messages={data.items} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, room.id, message) : undefined} onReaction={!resource.error ? async (messageId, emoji, remove) => {
+            await reactToChatMessage(room.id, messageId, user, emoji, remove);
+            await resource.reload();
+          } : undefined} renderReceipt={(message) => <ChatReceiptStatus messageId={message.id} user={user} participants={data.participants} compact />} renderMessage={(message, own) => (
             <article className={'w-fit max-w-[88%] space-y-1 rounded-[1.15rem] px-3.5 py-2.5 text-sm leading-5 shadow-sm transition ' + (own ? 'rounded-br-md bg-accent text-on-accent shadow-accent/15' : 'rounded-bl-md border border-line/80 bg-surface text-ink shadow-black/5')}>
               {!own && data.kind !== 'DIRECT' && <p className="break-words text-xs font-semibold text-muted">{message.sender_name}</p>}
               {message.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>}
-              {!!message.has_image && <ChatMessageImage compact conversationId={room.id} messageId={message.id} userId={user} />}
-              {own && <ChatReceiptStatus messageId={message.id} user={user} participants={data.participants} compact={true} />}
+              <ChatMessageImages compact conversationId={room.id} messageId={message.id} userId={user} count={chatImageCount(message)} />
             </article>
           )} />
         )}
@@ -255,29 +258,5 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         </p>
       )}
     </>
-  );
-}
-
-function ChatReceiptStatus({
-  messageId,
-  user,
-  participants,
-  compact = false,
-}: {
-  messageId: number;
-  user: string;
-  participants: ChatHistory['participants'];
-  compact?: boolean;
-}) {
-  const receipt = chatReceipt(messageId, user, participants);
-  if (!receipt) return null;
-  return (
-    <p className="text-right text-[10px] font-medium text-on-accent/80">
-      {receipt.status === 'seen'
-        ? compact && receipt.recipients > 1
-          ? `Đã xem · ${receipt.seenBy}`
-          : 'Đã xem'
-        : 'Đã gửi'}
-    </p>
   );
 }

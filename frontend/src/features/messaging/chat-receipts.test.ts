@@ -3,9 +3,9 @@ import { chatReceipt } from './chat-receipts';
 
 describe('chat message receipts', () => {
   const participants = [
-    { userId: 'sender', readId: 0 },
-    { userId: 'peer-a', readId: 8 },
-    { userId: 'peer-b', readId: 4 },
+    { userId: 'sender', name: 'An', readId: 0 },
+    { userId: 'peer-a', name: 'Bình', readId: 8 },
+    { userId: 'peer-b', name: 'Minh', readId: 4 },
   ];
 
   it('reports sent until a recipient read marker reaches the message', () => {
@@ -13,6 +13,7 @@ describe('chat message receipts', () => {
       status: 'sent',
       seenBy: 0,
       recipients: 2,
+      readers: [],
     });
   });
 
@@ -21,6 +22,7 @@ describe('chat message receipts', () => {
       status: 'seen',
       seenBy: 1,
       recipients: 2,
+      readers: ['Bình'],
     });
   });
 
@@ -29,6 +31,7 @@ describe('chat message receipts', () => {
       status: 'seen',
       seenBy: 2,
       recipients: 2,
+      readers: ['Bình', 'Minh'],
     });
   });
 
@@ -37,6 +40,7 @@ describe('chat message receipts', () => {
       status: 'sent',
       seenBy: 0,
       recipients: 0,
+      readers: [],
     });
   });
 

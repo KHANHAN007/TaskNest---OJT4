@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getChatTimestamp, startsChatTimeGroup } from './chat-time';
+import { getChatTimestamp, startsChatDayGroup, startsChatTimeGroup } from './chat-time';
 
 const now = new Date('2026-11-19T17:30:00Z'); // 00:30 on 20 November in Vietnam.
 
@@ -10,6 +10,7 @@ describe('chat timestamp labels', () => {
       dateTime: '2026-11-19T17:05:07.793Z',
       clock: '00:05',
       timeline: 'Hôm nay, 00:05',
+      dayLabel: 'Hôm nay',
       inbox: '00:05',
     });
     expect(today?.exact).toContain('00:05:07');
@@ -70,5 +71,14 @@ describe('chat timeline grouping', () => {
   it('always starts a new group across midnight in Vietnam', () => {
     expect(startsChatTimeGroup('2026-11-19T16:59:59Z', '2026-11-19T17:00:00Z')).toBe(true);
     expect(startsChatTimeGroup('2026-11-19T23:59:59Z', '2026-11-20T00:00:00Z')).toBe(false);
+  });
+});
+
+describe('chat day separators', () => {
+  it('shows one separator per Vietnam day, not between every nearby message group', () => {
+    expect(startsChatDayGroup(undefined, '2026-11-19T16:30:00Z')).toBe(true);
+    expect(startsChatDayGroup('2026-11-19T16:30:00Z', '2026-11-19T16:45:00Z')).toBe(false);
+    expect(startsChatDayGroup('2026-11-19T16:59:59Z', '2026-11-19T17:00:00Z')).toBe(true);
+    expect(startsChatDayGroup('invalid', '2026-11-19T17:05:00Z')).toBe(true);
   });
 });

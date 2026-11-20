@@ -19,7 +19,10 @@ function signIn(id: string, emailVerified = true) {
 const draft = () => ({
   body: 'Bản thiết kế mới',
   clientId: '00000000-0000-4000-8000-000000000001',
-  image: new File(['image content'], 'design.png', { type: 'image/png' }),
+  images: [
+    new File(['image content'], 'design.png', { type: 'image/png' }),
+    new File(['second image'], 'flow.jpg', { type: 'image/jpeg' }),
+  ],
 });
 
 describe('private chat drafts', () => {
@@ -29,14 +32,14 @@ describe('private chat drafts', () => {
   });
   afterEach(() => publishSession({ status: 'guest' }));
 
-  it('keeps the same text, File, and retry key for one account and room across session refreshes', () => {
+  it('keeps the same text, image files, and retry key for one account and room across session refreshes', () => {
     const pending = draft();
     updateChatComposerState('alice', 10, { draft: pending });
     signIn('alice');
 
     const restored = getChatComposerState('alice', 10);
     expect(restored.draft).toBe(pending);
-    expect(restored.draft?.image).toBe(pending.image);
+    expect(restored.draft?.images).toBe(pending.images);
     expect(restored.draft?.body).toBe('Bản thiết kế mới');
     expect(restored.draft?.clientId).toBe(pending.clientId);
   });
@@ -71,14 +74,14 @@ describe('private chat drafts', () => {
     const replying = getChatComposerState('alice', 10).draft;
     expect(replying?.replyTo).toEqual(target);
     expect(replying?.body).toBe(pending.body);
-    expect(replying?.image).toBe(pending.image);
+    expect(replying?.images).toBe(pending.images);
     expect(replying?.clientId).not.toBe(pending.clientId);
 
     clearChatReplyTarget('alice', 10);
     const cleared = getChatComposerState('alice', 10).draft;
     expect(cleared?.replyTo).toBeUndefined();
     expect(cleared?.body).toBe(pending.body);
-    expect(cleared?.image).toBe(pending.image);
+    expect(cleared?.images).toBe(pending.images);
   });
 
   it('keeps an empty reply-only draft while removing it when the target is cleared', () => {

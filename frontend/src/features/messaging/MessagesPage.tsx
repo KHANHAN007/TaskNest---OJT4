@@ -25,7 +25,9 @@ import {
 } from '../community/community.api';
 import {
   chatLaunch,
+  chatImageCount,
   chatMessagePreview,
+  reactToChatMessage,
   chatSearchPath,
   chatQuery,
   filterConversations,
@@ -38,9 +40,9 @@ import {
   type ChatKind,
 } from './messaging.api';
 import { ChatComposer } from './ChatComposer';
-import { ChatMessageImage } from './ChatMessageImage';
+import { ChatMessageImages } from './ChatMessageImages';
 import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
-import { chatReceipt } from './chat-receipts';
+import { ChatReceiptStatus } from './ChatReceiptStatus';
 import { setChatReplyTarget, useChatComposerState } from './chat-drafts';
 const path = (id: number) => areaHref('/messages?conversation=' + id);
 
@@ -97,11 +99,11 @@ export function MessagesPage({ user }: { user: SessionUser }) {
           <p>{error}</p>
         </div>
       )}
-      <div className="grid min-h-[min(760px,calc(100dvh-14rem))] min-w-0 overflow-hidden rounded-[1.75rem] border border-line/80 bg-surface shadow-xl shadow-ink/5 md:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid min-h-[min(760px,calc(100dvh-14rem))] min-w-0 overflow-hidden rounded-[1.75rem] border border-line/80 bg-surface shadow-xl shadow-ink/5 md:h-[clamp(520px,calc(100dvh-14rem),760px)] md:min-h-0 md:grid-cols-[340px_minmax(0,1fr)]">
         <aside
           aria-label="Danh sách cuộc trò chuyện"
           className={
-            'flex min-w-0 flex-col border-line bg-panel/40 md:border-r ' +
+            'flex min-h-0 min-w-0 flex-col border-line bg-panel/40 md:border-r ' +
             (selected ? 'hidden md:flex' : '')
           }
         >
@@ -250,7 +252,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
             onChanged={inbox.reload}
           />
         ) : (
-          <div className="relative hidden min-h-[550px] items-center justify-center overflow-hidden bg-gradient-to-br from-surface via-surface to-tint/70 p-8 text-center md:flex">
+          <div className="relative hidden min-h-0 items-center justify-center overflow-hidden bg-gradient-to-br from-surface via-surface to-tint/70 p-8 text-center md:flex">
             <span aria-hidden="true" className="absolute -right-16 -top-20 size-72 rounded-full bg-accent/5 blur-3xl" />
             <span aria-hidden="true" className="absolute -bottom-24 -left-12 size-64 rounded-full bg-review/10 blur-3xl" />
             <div className="relative max-w-md">
@@ -757,31 +759,22 @@ function Thread({
             unreadAfterId={!before && !around ? unreadAfterId : undefined}
             highlightMessageId={highlightMessageId}
             onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, id, message) : undefined}
+            onReaction={!resource.error ? async (messageId, emoji, remove) => {
+              await reactToChatMessage(id, messageId, user, emoji, remove);
+              await resource.reload();
+            } : undefined}
+            renderReceipt={(message) => <ChatReceiptStatus messageId={message.id} user={user} participants={data.participants} />}
             renderMessage={(message, own) => {
-              const receipt = own ? chatReceipt(message.id, user, data.participants) : undefined;
+              const imageCount = chatImageCount(message);
               return (
                 <article className={'w-fit max-w-full space-y-1 rounded-2xl px-3.5 py-2.5 shadow-sm ' + (own ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
-                  <strong className={'block break-words text-[11px] ' + (own ? 'text-on-accent/80' : 'text-muted')}>
-                    {own ? 'Bạn' : message.sender_name}
-                  </strong>
+                  {!own && data.kind !== 'DIRECT' && <strong className="block break-words text-[11px] text-muted">{message.sender_name}</strong>}
                   {message.body && (
                     <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
                       {message.body}
                     </p>
                   )}
-                  {!!message.has_image && (
-                    <ChatMessageImage conversationId={id} messageId={message.id} userId={user} />
-                  )}
-                  {receipt && (
-                    <p className={'flex items-center justify-end gap-1 text-right text-[10px] font-medium ' + (own ? 'text-on-accent/80' : 'text-muted')}>
-                      {receipt.status === 'seen' && <Icon name="check" size={12} />}
-                      {receipt.status === 'seen'
-                        ? data.kind === 'DIRECT' || receipt.recipients <= 1
-                          ? 'Đã xem'
-                          : `Đã xem · ${receipt.seenBy}/${receipt.recipients}`
-                        : 'Đã gửi'}
-                    </p>
-                  )}
+                  <ChatMessageImages conversationId={id} messageId={message.id} userId={user} count={imageCount} />
                 </article>
               );
             }}

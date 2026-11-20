@@ -14,7 +14,12 @@ import {
   updateChatComposerState,
   useChatComposerState,
 } from './chat-drafts';
-import { chatImageMaxBytes, sendChatMessage, type ChatDraft } from './messaging.api';
+import {
+  chatImageMaxBytes,
+  chatImagesMaxCount,
+  sendChatMessage,
+  type ChatDraft,
+} from './messaging.api';
 
 type ChatComposerProps = {
   conversationId: number;
@@ -23,6 +28,7 @@ type ChatComposerProps = {
   compact?: boolean;
   disabled?: boolean;
 };
+const noImages: File[] = [];
 
 export function ChatComposer({
   conversationId,
@@ -37,9 +43,9 @@ export function ChatComposer({
   const active = useRef(false);
   const { draft, sending = false, error } = useChatComposerState(userId, conversationId);
   const body = draft?.body ?? '';
-  const image = draft?.image;
+  const images = draft?.images ?? noImages;
   const replyTo = draft?.replyTo;
-  const [preview, setPreview] = useState<{ image: File; url: string }>();
+  const [previews, setPreviews] = useState<{ image: File; url: string }[]>([]);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -47,53 +53,62 @@ export function ChatComposer({
     };
   }, [conversationId, userId]);
   useEffect(() => {
-    if (!image) return;
-    const url = URL.createObjectURL(image);
+    const next = images.map((image) => ({ image, url: URL.createObjectURL(image) }));
     // Initialize after commit; object URLs must not be created during render.
-    const timer = window.setTimeout(() => setPreview({ image, url }), 0);
+    const timer = window.setTimeout(() => setPreviews(next), 0);
     return () => {
       window.clearTimeout(timer);
-      URL.revokeObjectURL(url);
+      next.forEach(({ url }) => URL.revokeObjectURL(url));
     };
-  }, [image]);
+  }, [images]);
 
-  function edit(text: string, file?: File) {
+  function edit(text: string, selectedImages = images) {
     if (disabled || getChatComposerState(userId, conversationId).sending) return;
     const reply = getChatComposerState(userId, conversationId).draft?.replyTo;
     updateChatComposerState(
       userId,
       conversationId,
-      text || file || reply
-        ? { draft: { body: text, clientId: crypto.randomUUID(), image: file, replyTo: reply } }
+      text || selectedImages.length || reply
+        ? { draft: { body: text, clientId: crypto.randomUUID(), images: selectedImages, replyTo: reply } }
         : {},
     );
   }
 
-  function chooseImage(file: File) {
+  function chooseImages(selected: File[]) {
     if (disabled || getChatComposerState(userId, conversationId).sending) return;
-    if (!file.size || file.size > chatImageMaxBytes) {
+    const currentImages = getChatComposerState(userId, conversationId).draft?.images ?? [];
+    if (currentImages.length + selected.length > chatImagesMaxCount) {
       updateChatComposerState(userId, conversationId, {
-        draft,
-        error: 'Chọn ảnh có dung lượng từ 1 byte đến 5 MB.',
+        draft: getChatComposerState(userId, conversationId).draft,
+        error: `Mỗi tin nhắn gửi tối đa ${chatImagesMaxCount} ảnh.`,
       });
       return;
     }
-    if (!/\.(png|jpe?g)$/i.test(file.name) ||
-        (file.type && !['image/jpeg', 'image/png'].includes(file.type))) {
-      updateChatComposerState(userId, conversationId, {
-        draft,
-        error: 'Chỉ hỗ trợ ảnh PNG hoặc JPG.',
-      });
-      return;
+    for (const file of selected) {
+      if (!file.size || file.size > chatImageMaxBytes) {
+        updateChatComposerState(userId, conversationId, {
+          draft: getChatComposerState(userId, conversationId).draft,
+          error: 'Mỗi ảnh cần có dung lượng từ 1 byte đến 5 MB.',
+        });
+        return;
+      }
+      if (!/\.(png|jpe?g)$/i.test(file.name) ||
+          (file.type && !['image/jpeg', 'image/png'].includes(file.type))) {
+        updateChatComposerState(userId, conversationId, {
+          draft: getChatComposerState(userId, conversationId).draft,
+          error: 'Chỉ hỗ trợ ảnh PNG hoặc JPG.',
+        });
+        return;
+      }
     }
-    edit(body, file);
+    edit(body, [...currentImages, ...selected]);
   }
 
   async function send(event: FormEvent) {
     event.preventDefault();
     const current = getChatComposerState(userId, conversationId);
     const payload: ChatDraft | undefined = current.draft;
-    if (disabled || current.sending || !payload || (!payload.body.trim() && !payload.image)) return;
+    if (disabled || current.sending || !payload || (!payload.body.trim() && !payload.images?.length)) return;
 
     updateChatComposerState(userId, conversationId, { draft: payload, sending: true });
     try {
@@ -126,16 +141,40 @@ export function ChatComposer({
         </p>
         {!compact && <span className="text-[11px] text-muted">Tin nhắn riêng tư</span>}
       </div>
-      {image && (
-        <div className="mb-2 flex items-center gap-2 rounded-2xl border border-accent/20 bg-tint/60 p-2.5 shadow-sm">
-          {preview && preview.image === image ? (
-            <img src={preview.url} alt="Xem trước ảnh đính kèm" className="size-14 shrink-0 rounded-xl border border-line object-cover shadow-sm" />
-          ) : <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-lg bg-panel text-muted"><Icon name="paperclip" size={18} /></span>}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-ink" title={image.name}>{image.name}</p>
-            <p className="mt-0.5 text-[11px] text-muted">Sẵn sàng gửi ảnh đính kèm</p>
+      {!!images.length && (
+        <div className="mb-2 rounded-2xl border border-accent/20 bg-tint/60 p-2.5 shadow-sm">
+          <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+            <p className="text-xs font-semibold text-ink">Ảnh đính kèm</p>
+            <span className="text-[11px] text-muted">{images.length}/{chatImagesMaxCount}</span>
           </div>
-          <Button kind="ghost" size="sm" icon="close" disabled={locked} aria-label="Bỏ ảnh trước khi gửi" title="Bỏ ảnh" onClick={() => edit(body)} />
+          <div className="flex flex-wrap gap-2">
+            {images.map((image, index) => {
+              const preview = previews.find((item) => item.image === image);
+              return (
+                <div key={`${image.name}-${index}`} className="relative size-16 overflow-hidden rounded-xl border border-line bg-panel sm:size-[4.5rem]">
+                  {preview ? (
+                    <img src={preview.url} alt={`Xem trước ảnh ${index + 1}`} className="size-full object-cover" />
+                  ) : <span aria-hidden="true" className="grid size-full place-items-center text-muted"><Icon name="paperclip" size={18} /></span>}
+                  <button
+                    type="button"
+                    disabled={locked}
+                    aria-label={`Bỏ ảnh ${index + 1}`}
+                    title="Bỏ ảnh"
+                    onClick={() => edit(body, images.filter((_, imageIndex) => imageIndex !== index))}
+                    className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-ink/75 text-white shadow-sm transition hover:bg-danger focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
+                  >
+                    <Icon name="close" size={13} />
+                  </button>
+                </div>
+              );
+            })}
+            {images.length < chatImagesMaxCount && (
+              <button type="button" disabled={locked} onClick={() => input.current?.click()} className="grid size-16 place-items-center rounded-xl border border-dashed border-line bg-surface/70 text-muted transition hover:border-accent/40 hover:text-accent sm:size-[4.5rem]" aria-label="Thêm ảnh">
+                <Icon name="plus" size={20} />
+              </button>
+            )}
+          </div>
+          <p className="mt-2 truncate text-[10px] text-muted" title={images.map((item) => item.name).join(', ')}>{images.map((item) => item.name).join(' · ')}</p>
         </div>
       )}
       {replyTo && (
@@ -165,7 +204,7 @@ export function ChatComposer({
           maxLength={4000}
           disabled={locked}
           value={body}
-          onChange={(event) => edit(event.target.value, image)}
+          onChange={(event) => edit(event.target.value, images)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
@@ -181,20 +220,21 @@ export function ChatComposer({
               type="file"
               hidden
               disabled={locked}
+              multiple
               aria-label="Tệp ảnh tin nhắn"
               accept=".png,.jpg,.jpeg,image/png,image/jpeg"
               onChange={(event) => {
-                const file = event.target.files?.[0];
+                const files = Array.from(event.target.files ?? []);
                 event.target.value = '';
-                if (file) chooseImage(file);
+                if (files.length) chooseImages(files);
               }}
             />
-            <Button kind="ghost" icon="paperclip" size="sm" title="Đính kèm ảnh PNG/JPG tối đa 5 MB" aria-label="Đính kèm ảnh" disabled={locked} onClick={() => input.current?.click()} className="size-11 !min-h-11 !rounded-full !p-0" />
-            {!compact && <span className="hidden text-[11px] text-muted sm:inline">PNG/JPG · tối đa 5 MB</span>}
+            <Button kind="ghost" icon="paperclip" size="sm" title={`Đính kèm tối đa ${chatImagesMaxCount} ảnh PNG/JPG, mỗi ảnh tối đa 5 MB`} aria-label="Đính kèm ảnh" disabled={locked || images.length >= chatImagesMaxCount} onClick={() => input.current?.click()} className="size-11 !min-h-11 !rounded-full !p-0" />
+            {!compact && <span className="hidden text-[11px] text-muted sm:inline">Tối đa 5 ảnh · mỗi ảnh 5 MB</span>}
           </div>
           <div className="flex items-center gap-2">
             {!compact && body.length > 0 && <span className="text-[10px] tabular-nums text-muted">{body.length}/4000</span>}
-            <Button type="submit" size="sm" loading={sending} disabled={disabled || (!body.trim() && !image)} aria-label={sending ? 'Đang gửi tin nhắn' : 'Gửi tin nhắn'} className={compact ? 'size-11 !min-h-11 !rounded-full !p-0' : ''}>
+            <Button type="submit" size="sm" loading={sending} disabled={disabled || (!body.trim() && !images.length)} aria-label={sending ? 'Đang gửi tin nhắn' : 'Gửi tin nhắn'} className={compact ? 'size-11 !min-h-11 !rounded-full !p-0' : ''}>
               {compact && !sending ? <Icon name="arrow" size={16} /> : sending ? 'Đang gửi…' : 'Gửi tin nhắn'}
             </Button>
           </div>
