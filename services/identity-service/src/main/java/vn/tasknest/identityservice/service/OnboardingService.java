@@ -37,7 +37,7 @@ public class OnboardingService {
         if(!input.version().equals(user.getVersion()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Thiết lập đã thay đổi. Tải lại dữ liệu trước khi lưu.");
         if(input.status().equals("COMPLETED")) {
             if(input.step()!=3||input.purpose().equals("UNDECIDED"))throw new ValidationException("Chọn mục đích sử dụng trước khi hoàn tất.");
-            if(Set.of("CLIENT","BOTH").contains(input.purpose())&&input.draft().goals().strip().length()<20)
+            if(Set.of("CLIENT","BOTH").contains(input.purpose())&&!input.draft().goals().isBlank()&&input.draft().goals().strip().length()<20)
                 throw new ValidationException("Mô tả nhu cầu hợp tác ít nhất 20 ký tự.");
             if(Set.of("DEVELOPER","BOTH").contains(input.purpose())&&(input.draft().headline().isBlank()||input.draft().about().strip().length()<20||input.draft().skills().isEmpty()))
                 throw new ValidationException("Bổ sung chuyên môn, giới thiệu và ít nhất một kỹ năng.");

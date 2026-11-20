@@ -42,4 +42,10 @@ class OnboardingServiceTest {
         user.setAvatarPublic(true);assertSame(avatar,profiles.publicAvatar("current"));
         user.setEmailVerified(false);assertThrows(ResponseStatusException.class,()->profiles.publicAvatar("current"));verifyNoInteractions(jdbc);
     }
+    @Test void enablingHiringDoesNotRequireAnImmediateProjectBrief() {
+        var users=mock(UserRepository.class);var user=account();when(users.findByIdForUpdate("current")).thenReturn(Optional.of(user));when(users.saveAndFlush(user)).thenReturn(user);
+        var details=new OnboardingService.Draft("","","","React Developer","Có kinh nghiệm phát triển giao diện và phối hợp bàn giao sản phẩm.",List.of("React"),false,false);
+        new OnboardingService(users).save("current",new OnboardingService.Input("BOTH","COMPLETED",3,2L,details));
+        assertEquals("BOTH",user.getAccountPurpose());assertEquals("COMPLETED",user.getOnboardingStatus());assertEquals("hash",user.getPasswordHash());assertEquals("user@example.test",user.getEmail());
+    }
 }

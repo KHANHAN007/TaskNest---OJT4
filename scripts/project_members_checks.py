@@ -93,5 +93,8 @@ def check_project_members(auth, schema, start, identity_port, notification_port,
     request(project+'/members/'+outsider+'/role', {'role':'Member'}, method='PUT', status=409)
     print('PASS: real Identity/Work/MySQL/RabbitMQ + fake Brevo invitation email and notification, deduplication, acceptance, permissions, role replacement, task removal guard, QR link rotation/disable, join approval, concurrency and archive guards.', flush=True)
 
+    from discovery_notification_checks import run as check_discovery_notifications
+    check_discovery_notifications(auth, schema, work_port, notification_port, wait_for)
+
     from rule_completion_checks import run as check_rule_completion
     check_rule_completion(auth,schema,work_port,notification_port,fake_brevo,wait_for)

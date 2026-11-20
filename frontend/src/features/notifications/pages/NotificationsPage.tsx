@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { navigateTo } from '../../../app/router/location';
 import { Button } from '../../../shared/ui/Button';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
@@ -8,23 +8,21 @@ import type { NotificationItem } from '../api/inbox.api';
 import type { useInbox } from '../hooks/useInbox';
 import { notificationDestination } from '../model/notification-destination';
 
-function category(item: NotificationItem) {
+function iconCategory(item: NotificationItem) {
   const type = item.eventType ?? '';
+  if (type.startsWith('discovery.')) return 'discovery';
   if (type === 'discovery.chat.message') return 'comment';
   if (/comment/.test(type)) return 'comment';
   if (/invitation|join|member/.test(type)) return 'invite';
   if (/warning|deadline|estimate|overdue|alert|due_soon/.test(type)) return 'warning';
   return 'task';
 }
-const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check' };
+const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check', discovery: 'users' };
 
 export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const [filter, setFilter] = useState('all');
+  const { unreadOnly, setUnreadOnly, category: filter, setCategory: setFilter } = inbox;
   const [pending, setPending] = useState(false);
-  const items = useMemo(() => (inbox.data?.items ?? []).filter(item =>
-    (!unreadOnly || !item.readAt) && (filter === 'all' || category(item) === filter)
-  ), [inbox.data?.items, unreadOnly, filter]);
+  const items = inbox.data?.items ?? [];
 
   async function open(item: NotificationItem) {
     if (pending) return;
@@ -47,13 +45,13 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
           }}>Đánh dấu tất cả đã đọc</Button>} />
       <div className="notification-toolbar">
         <div className="segmented" role="group" aria-label="Trạng thái thông báo">
-          <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Tất cả <span>{inbox.data?.total ?? 0}</span></button>
-          <button type="button" className={unreadOnly ? 'active' : ''} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Chưa đọc <span>{inbox.data?.unreadCount ?? 0}</span></button>
+          <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Tất cả <span>{inbox.data?.matchingTotal ?? inbox.data?.total ?? 0}</span></button>
+          <button type="button" className={unreadOnly ? 'active' : ''} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Chưa đọc <span>{inbox.data?.matchingUnreadCount ?? inbox.data?.unreadCount ?? 0}</span></button>
         </div>
         <label className="button secondary">
           <Icon name="filter" />
           <select aria-label="Loại thông báo" className="bg-surface text-ink outline-none" value={filter} onChange={event => setFilter(event.target.value)}>
-            <option value="all">Loại thông báo</option><option value="task">Nhiệm vụ</option>
+            <option value="all">Loại thông báo</option><option value="task">Nhiệm vụ</option><option value="discovery">Khám phá</option>
             <option value="comment">Bình luận</option><option value="invite">Lời mời & thành viên</option><option value="warning">Cảnh báo</option>
           </select>
         </label>
@@ -63,7 +61,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
         {!inbox.data && !inbox.error && <p role="status" className="p-10 text-center text-muted">Đang tải thông báo…</p>}
         {items.map(item => (
           <button type="button" key={item.id} disabled={pending} onClick={() => void open(item)} className={`notification-row ${!item.readAt ? 'unread' : ''}`}>
-            <span className={`notification-symbol ${category(item)}`}><Icon name={icons[category(item)]} /></span>
+            <span className={`notification-symbol ${iconCategory(item)}`}><Icon name={icons[iconCategory(item)]} /></span>
             <span className="notification-copy">
               <strong>{item.title} {!item.readAt && <i aria-label="Chưa đọc" />}</strong>
               <p>{item.body}</p>

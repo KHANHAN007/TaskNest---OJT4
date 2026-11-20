@@ -72,8 +72,8 @@ public class MarketplaceController {
     }
     @GetMapping("/requests/{id}/proposals")
     public WorkResponse<Map<String,Object>> proposals(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,
-            @RequestParam(defaultValue="0") int page,@RequestParam(required=false) Long teamId) {
-        return WorkResponse.read(marketplace.proposals(actor,id,page,teamId));
+            @RequestParam(defaultValue="0") int page,@RequestParam(required=false) Long teamId,@RequestParam(required=false) @Positive Long proposalId) {
+        return WorkResponse.read(proposalId==null?marketplace.proposals(actor,id,page,teamId):marketplace.proposals(actor,id,page,teamId,proposalId));
     }
     @PutMapping("/requests/{id}/proposals")
     public WorkResponse<Void> propose(@AuthenticationPrincipal WorkActor actor,@PathVariable long id,@Valid @RequestBody ProposalInput input) {

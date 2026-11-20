@@ -11,6 +11,8 @@ import vn.tasknest.aiservice.infrastructure.identity.IdentitySessions;
 import vn.tasknest.aiservice.infrastructure.work.TaskContext;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -89,17 +91,19 @@ class AiSecurityTest {
         verify(service).chat(eq("real-user"), prompt.capture());
         org.assertj.core.api.Assertions.assertThat(prompt.getValue()).contains("estimatedHours").doesNotContain("forged private data");
     }
-    @Test void openWorkAnswersFromProjectDataWithoutCallingProvider() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"Tôi có việc nào không xong?", "Tôi còn việc nào chưa xong?"})
+    void openWorkAnswersFromProjectDataWithoutCallingProvider(String question) throws Exception {
         when(sessions.verify("valid")).thenReturn("real-user");
         var own = new TaskContext.Source("TSK-87", "/tasks/87", "2026-11-23", 8, null);
         var upstream = new TaskContext.Source("TSK-82", "/tasks/82", "2026-11-14", 6, null);
         var ref = new TaskContext.Prerequisite("TSK-82", "Hoàn thiện nhật ký", "Người phụ trách", "IN_PROGRESS", upstream);
         var task = new TaskContext.ProjectTask(own, null, "Kiểm thử staging", "Người hỏi", true, "TODO", "HIGH",
             null, true, "Chờ TSK-82 hoàn thành", null, java.util.List.of(ref));
-        when(context.conversation("valid", "real-user", 1L, null, "Tôi có việc nào không xong?"))
+        when(context.conversation("valid", "real-user", 1L, null, question))
             .thenReturn(new TaskContext.Conversation(1L, "Dự án", null, java.util.List.of(task)));
         mvc.perform(post("/api/ai/chat").header("Authorization", "Bearer valid").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"message\":\"Tôi có việc nào không xong?\",\"projectId\":1}"))
+            .content("{\"message\":\"%s\",\"projectId\":1}".formatted(question)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.text").value(org.hamcrest.Matchers.containsString("Người phụ trách phụ trách (đang thực hiện)")))
             .andExpect(jsonPath("$.data.sources[1].href").value("/tasks/82"));

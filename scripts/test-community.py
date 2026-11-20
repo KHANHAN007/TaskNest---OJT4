@@ -651,6 +651,11 @@ def main():
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
             check_messaging(request, sql, project, team)
+            discovery_events = json.loads(bytes.fromhex(sql("SELECT HEX(COALESCE(JSON_ARRAYAGG(payload),JSON_ARRAY())) FROM outbox_events WHERE payload->>'$.type' LIKE 'discovery.%';")).decode("utf-8"))
+            event_types = {event["type"] for event in discovery_events}
+            assert {"discovery.application.created", "discovery.application.accepted", "discovery.application.rejected", "discovery.application.withdrawn", "discovery.opening.status", "discovery.proposal.created", "discovery.proposal.updated", "discovery.discussion.message", "discovery.review.created", "discovery.review.replied", "discovery.member.recognized", "discovery.profile.liked"}.issubset(event_types), event_types
+            assert all(event["userId"] != event["actorId"] and (event["type"] == "discovery.chat.message" or event["destinationPath"].startswith("/")) and event["projectId"] is None and event["email"] is False for event in discovery_events)
+            print("PASS discovery notifications: transactional recipients, idempotent retries, precise destinations and private application filters.")
             print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:
             for log in logs:

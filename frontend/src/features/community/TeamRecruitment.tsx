@@ -5,6 +5,7 @@ import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import {
   communityRequest,
+  communityQueryId,
   dateLabel,
   errorMessage,
   inputClass,
@@ -94,21 +95,55 @@ export function RecruitmentBoard({
   const [query, setQuery] = useState('');
   const resource = useCommunityResource<Page<Opening>>(
     team
-      ? `community/teams/${team}/openings?page=${page}`
+      ? `community/teams/${team}/openings?page=${page}${communityQueryId('opening') ? '&openingId=' + communityQueryId('opening') : ''}`
       : `community/openings?search=${encodeURIComponent(query)}&page=${page}`,
   );
   if (resource.error)
     return <ResourceError message={resource.error} reload={resource.reload} />;
+  const opportunityCount = resource.data?.total ?? 0;
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold">
-            {team ? 'Vị trí đang tuyển' : 'Tìm cơ hội tham gia đội'}
-          </h2>
-          <p className="mt-2 text-sm text-muted">
-            Tìm đội phù hợp với chuyên môn và thời gian bạn có thể tham gia.
+    <section className="space-y-5">
+      {team && communityQueryId('opening') && (
+        <a
+          href={'/teams/' + team}
+          className="text-sm font-semibold text-accent"
+        >
+          Xem tất cả vị trí của đội →
+        </a>
+      )}
+      <header
+        className={
+          team
+            ? 'flex flex-wrap items-center justify-between gap-4'
+            : 'relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-accent/10 via-surface to-surface p-6 sm:p-8'
+        }
+      >
+        {!team && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-16 size-56 rounded-full bg-accent/10 blur-3xl"
+          />
+        )}
+        <div className={team ? '' : 'relative max-w-2xl'}>
+          {!team && (
+            <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-accent/20 bg-surface/80 px-3 py-1 text-xs font-semibold text-accent">
+              CƠ HỘI THAM GIA ĐỘI
+            </span>
+          )}
+          <h1 className={team ? 'text-2xl font-bold' : 'text-3xl font-bold tracking-tight sm:text-4xl'}>
+            {team ? 'Vị trí đang tuyển' : 'Tìm đội phù hợp với bạn'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
+            {team
+              ? 'Khám phá các vị trí đội đang tuyển và gửi hồ sơ phù hợp.'
+              : 'Khám phá vị trí đang mở, kết nối với đội phát triển và tìm nơi bạn có thể tạo ra giá trị.'}
           </p>
+          {!team && resource.data && (
+            <p className="mt-4 text-sm font-medium text-ink">
+              <span className="text-accent">{opportunityCount}</span>{' '}
+              {opportunityCount === 1 ? 'cơ hội đang được đăng' : 'cơ hội đang được đăng'}
+            </p>
+          )}
         </div>
         {owner && team && resource.user && (
           <ComposerEntry
@@ -127,46 +162,69 @@ export function RecruitmentBoard({
             />
           </ComposerEntry>
         )}
-      </div>
+      </header>
       {!team && (
         <form
-          className="flex gap-3"
+          className="grid gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(search);
             setPage(0);
           }}
         >
-          <input
-            className={inputClass}
+          <TextField
+            label="Tìm kiếm cơ hội"
             aria-label="Tìm vị trí, kỹ năng hoặc đội"
             placeholder="Vị trí, kỹ năng hoặc tên đội…"
             maxLength={100}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <Button type="submit">Tìm cơ hội</Button>
+          <Button type="submit" className="min-h-[42px]">Tìm cơ hội</Button>
         </form>
       )}
       {!resource.data ? (
-        <p role="status">Đang tải tin tuyển dụng…</p>
+        <p role="status" className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">Đang tải tin tuyển dụng…</p>
       ) : (
         <>
           {!resource.data.items.length && (
-            <p className={panelClass + ' text-sm text-muted'}>
-              Chưa có vị trí phù hợp đang nhận ứng tuyển.
-            </p>
+            <div className="rounded-3xl border border-dashed border-line bg-surface px-6 py-12 text-center">
+              <span aria-hidden="true" className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-accent/10 text-xl text-accent">⌕</span>
+              <h2 className="text-lg font-semibold">Chưa tìm thấy cơ hội phù hợp</h2>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+                {query
+                  ? 'Thử một từ khóa khác hoặc xóa nội dung tìm kiếm để xem thêm vị trí đang tuyển.'
+                  : 'Các đội sẽ đăng vị trí mới tại đây. Hãy quay lại sau để khám phá cơ hội phù hợp.'}
+              </p>
+              {query && (
+                <Button
+                  kind="secondary"
+                  className="mt-5"
+                  onClick={() => {
+                    setSearch('');
+                    setQuery('');
+                    setPage(0);
+                  }}
+                >
+                  Xóa tìm kiếm
+                </Button>
+              )}
+            </div>
           )}
-          {resource.data.items.map((opening) => (
-            <OpeningCard
-              key={opening.id}
-              opening={opening}
-              owner={owner}
-              user={resource.user}
-              onChanged={resource.reload}
-              onJoined={onJoined}
-            />
-          ))}
+          {resource.data.items.length > 0 && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {resource.data.items.map((opening) => (
+                <OpeningCard
+                  key={opening.id}
+                  opening={opening}
+                  owner={owner}
+                  user={resource.user}
+                  onChanged={resource.reload}
+                  onJoined={onJoined}
+                />
+              ))}
+            </div>
+          )}
           <Pagination
             page={page}
             total={resource.data.total}
@@ -340,7 +398,11 @@ function OpeningCard({
   onChanged: () => Promise<void>;
   onJoined?: () => Promise<void>;
 }) {
-  const [viewing, setViewing] = useState(false);
+  const [viewing, setViewing] = useState(
+    () =>
+      communityQueryId('opening') === String(opening.id) &&
+      communityQueryId('application') !== null,
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const full = opening.filled_slots >= opening.slots;
@@ -366,37 +428,42 @@ function OpeningCard({
     }
   }
   return (
-    <article className={panelClass + ' min-w-0 space-y-4'}>
-      <div className="flex flex-wrap justify-between gap-3">
-        <div>
-          <h3 className="break-words text-xl font-semibold">{opening.title}</h3>
+    <article className="group flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="break-words text-xl font-bold leading-snug tracking-tight">{opening.title}</h2>
           <a
-            className="mt-1 inline-block text-sm text-accent"
+            className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
             href={'/teams/' + opening.team_id}
           >
+            <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-lg bg-accent/10 text-[10px]">✦</span>
             {opening.team_name}
           </a>
         </div>
-        <p className="text-sm text-accent">
+        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${available ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-line bg-panel text-muted'}`}>
           {expired
             ? 'Đã hết hạn'
             : full
               ? 'Đã tuyển đủ'
               : statuses[opening.status]}
-        </p>
+        </span>
       </div>
-      <p className="whitespace-pre-wrap break-words text-sm">
+      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted">
         {opening.description}
       </p>
-      <p className="break-words text-sm text-accent">{opening.skills}</p>
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
-        <span>
-          {modes[opening.work_mode]} · {opening.weekly_hours} giờ/tuần
-        </span>
-        <span>
-          Đã tuyển {opening.filled_slots}/{opening.slots} người
-        </span>
-        <span>Nhận hồ sơ đến {dateLabel(opening.closes_on)}</span>
+      {opening.skills && (
+        <div className="flex flex-wrap gap-2" aria-label="Kỹ năng cần có">
+          {opening.skills.split(/[,，]/).map((skill) => skill.trim()).filter(Boolean).map((skill) => (
+            <span key={skill} className="rounded-lg bg-accent/8 px-2.5 py-1 text-xs font-medium text-accent">
+              {skill}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="grid gap-2 border-y border-line py-3 text-xs text-muted sm:grid-cols-3">
+        <span className="rounded-lg bg-panel/70 px-3 py-2">{modes[opening.work_mode]} · {opening.weekly_hours} giờ/tuần</span>
+        <span className="rounded-lg bg-panel/70 px-3 py-2">Đã tuyển {opening.filled_slots}/{opening.slots} người</span>
+        <span className="rounded-lg bg-panel/70 px-3 py-2">Hạn: {dateLabel(opening.closes_on)}</span>
       </div>
       {message && (
         <p role="status" className="text-sm">
@@ -404,7 +471,7 @@ function OpeningCard({
         </p>
       )}
       {owner ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
           <Button
             kind="secondary"
             onClick={() => setViewing((value) => !value)}
@@ -435,14 +502,14 @@ function OpeningCard({
           )}
         </div>
       ) : opening.myApplication ? (
-        <p className="text-sm font-semibold">
+        <p className="mt-auto rounded-xl bg-panel p-3 text-sm font-semibold">
           Đơn của bạn · {statuses[opening.myApplication.status]} ·{' '}
           <a className="text-accent" href="/teams?view=applications">
             Xem đơn và phản hồi
           </a>
         </p>
       ) : opening.isMember ? (
-        <p className="text-sm text-muted">Bạn đang là thành viên đội này.</p>
+        <p className="mt-auto rounded-xl bg-panel p-3 text-sm text-muted">Bạn đang là thành viên đội này.</p>
       ) : (
         available &&
         (user ? (
@@ -604,7 +671,12 @@ function Applications({
 }) {
   const [page, setPage] = useState(0);
   const resource = useCommunityResource<Page<Application>>(
-    basePath(opening) + '/applications?page=' + page,
+    basePath(opening) +
+      '/applications?page=' +
+      page +
+      (communityQueryId('application')
+        ? '&applicationId=' + communityQueryId('application')
+        : ''),
   );
   if (resource.error)
     return <ResourceError message={resource.error} reload={resource.reload} />;
@@ -760,7 +832,11 @@ export function MyApplications() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const resource = useCommunityResource<Page<Application>>(
-    'community/applications/mine?page=' + page,
+    'community/applications/mine?page=' +
+      page +
+      (communityQueryId('application')
+        ? '&applicationId=' + communityQueryId('application')
+        : ''),
   );
   async function withdraw(application: Application) {
     if (busy) return;
@@ -790,6 +866,14 @@ export function MyApplications() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap justify-between gap-3">
+        {communityQueryId('application') && (
+          <a
+            href="/teams?view=applications"
+            className="text-sm font-semibold text-accent"
+          >
+            Xem tất cả đơn ứng tuyển →
+          </a>
+        )}
         <h2 className="text-2xl font-bold">Đơn ứng tuyển của tôi</h2>
         <Button kind="ghost" onClick={() => void resource.reload()}>
           Cập nhật kết quả

@@ -67,6 +67,7 @@ export type MemberProfile = {
   completedProjects?: number;
 };
 export type MyTeams = {
+  activity?: { isDeveloper: boolean; isCustomer: boolean };
   teams: Team[];
   invitations: { team_id: number; name: string }[];
 };
@@ -157,4 +158,9 @@ export function useCommunityResource<T>(path: string | null) {
     reload,
     user,
   };
+}
+
+export function communityQueryId(name: string): string | null {
+  const value = new URLSearchParams(window.location.search).get(name);
+  return value && /^[1-9]\d{0,14}$/.test(value) ? value : null;
 }

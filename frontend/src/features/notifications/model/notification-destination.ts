@@ -1,6 +1,13 @@
 import type { NotificationItem } from '../api/inbox.api';
 
 export function notificationDestination(item: NotificationItem) {
+  const destination = item.destinationPath;
+  if (
+    destination?.startsWith('/') &&
+    !destination.startsWith('//') &&
+    !/[\\\r\n]/.test(destination) &&
+    item.eventType?.startsWith('discovery.')
+  ) return destination;
   if (item.eventType === 'discovery.chat.message' && /^[1-9][0-9]*$/.test(item.conversationId ?? ''))
     return `/messages?conversation=${item.conversationId}`;
   if (item.eventType?.startsWith('team.invitation.')) return '/teams?view=mine';

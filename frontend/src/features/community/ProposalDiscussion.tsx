@@ -4,6 +4,7 @@ import { Avatar } from '../../shared/ui/Avatar';
 import { Icon } from '../../shared/ui/Icon';
 import {
   communityRequest,
+  communityQueryId,
   errorMessage,
   inputClass,
   useCommunityResource,
@@ -43,7 +44,11 @@ export function ProposalDiscussion({
   user: string;
   onChanged: () => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(
+    () =>
+      communityQueryId('proposal') === String(proposal.id) &&
+      new URLSearchParams(window.location.search).get('discussion') === '1',
+  );
   return (
     <div className="border-t border-line pt-4">
       <Button

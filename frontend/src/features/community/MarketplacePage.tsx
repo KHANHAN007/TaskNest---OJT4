@@ -3,7 +3,6 @@ import { requestDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
 import { ProposalDiscussion } from './ProposalDiscussion';
-import { ChatLink } from '../messaging/ChatLink';
 import {
   useEffect,
   useId,
@@ -19,8 +18,10 @@ import { UserAvatar } from '../profile/components/UserAvatar';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import { navigateTo } from '../../app/router/location';
+import { ChatLink } from '../messaging/ChatLink';
 import {
   communityRequest,
+  communityQueryId,
   errorMessage,
   inputClass,
   panelClass,
@@ -63,14 +64,17 @@ function RequestDirectory() {
     `community/${view === 'mine' ? 'my-requests' : 'requests'}?search=${encodeURIComponent(query)}&page=${page}`,
   );
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Kết nối dự án với đội phù hợp</h1>
-          <p className="mt-2 text-muted">
-            Khách hàng chia sẻ nhu cầu, đội phát triển đề xuất cách thực hiện.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-tint via-panel to-surface px-5 py-6 shadow-panel sm:px-8 sm:py-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full bg-accent/5 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">Cơ hội hợp tác</p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Tìm dự án phù hợp</h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-muted sm:text-base">
+              Khám phá nhu cầu đang mở, xem ngân sách và kỹ năng cần thiết, rồi gửi đề xuất để bắt đầu hợp tác.
+            </p>
+          </div>
         {resource.user ? (
           <DraftButton
             storageKey={requestDraftStorageKey(resource.user)}
@@ -90,7 +94,8 @@ function RequestDirectory() {
             Đăng nhập để đăng yêu cầu
           </a>
         )}
-      </div>
+        </div>
+      </section>
       {creating && resource.user && (
         <RequestComposer
           user={resource.user}
@@ -110,7 +115,7 @@ function RequestDirectory() {
         </p>
       )}
       {resource.user && (
-        <div className="flex flex-wrap gap-2">
+        <div className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-panel p-1" role="group" aria-label="Lọc yêu cầu dự án">
           <Button
             kind={view === 'all' ? 'primary' : 'secondary'}
             onClick={() => {
@@ -132,7 +137,7 @@ function RequestDirectory() {
         </div>
       )}
       <form
-        className="flex items-end gap-3"
+        className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3 shadow-panel sm:flex-row sm:items-end sm:p-4"
         onSubmit={(event) => {
           event.preventDefault();
           setQuery(search);
@@ -145,10 +150,10 @@ function RequestDirectory() {
             maxLength={100}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Website, React, ứng dụng đặt lịch…"
+            placeholder="Ví dụ: website thương mại, React, ứng dụng đặt lịch…"
           />
         </div>
-        <Button type="submit">Tìm kiếm</Button>
+        <Button type="submit" icon="search" className="w-full sm:w-auto">Tìm dự án</Button>
       </form>
       {resource.error ? (
         <LoadError error={resource.error} reload={resource.reload} />
@@ -156,46 +161,54 @@ function RequestDirectory() {
         <p role="status">Đang tải yêu cầu dự án…</p>
       ) : (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
+            <p className="font-semibold">{view === 'mine' ? 'Yêu cầu của tôi' : 'Yêu cầu đang tìm đội'} <span className="ml-1 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-accent">{resource.data.total}</span></p>
+            <p className="text-xs text-muted">Thông tin cập nhật từ khách hàng</p>
+          </div>
           <div className="grid gap-4 md:grid-cols-2">
             {resource.data.items.map((request) => (
               <a
                 href={'/requests/' + request.id}
                 key={request.id}
                 className={
-                  panelClass + ' min-w-0 space-y-3 hover:border-accent'
+                  panelClass + ' group flex min-w-0 flex-col gap-3 rounded-2xl p-5 transition duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-lg'
                 }
               >
                 <div className="flex flex-wrap justify-between gap-2">
-                  <span className="text-xs text-accent">
+                  <span className="rounded-full bg-tint px-2.5 py-1 text-[11px] font-semibold text-accent">
                     {requestStatuses[request.status]}
                   </span>
                   <span className="text-xs text-muted">
                     {dateLabel(request.updated_at)}
                   </span>
                 </div>
-                <h2 className="break-words text-xl font-semibold">
+                <h2 className="break-words text-lg font-bold tracking-tight group-hover:text-accent">
                   {request.title}
                 </h2>
-                <p className="line-clamp-3 break-words text-sm leading-6 text-muted">
+                <p className="line-clamp-3 min-h-[4.5rem] break-words text-sm leading-6 text-muted">
                   {request.description}
                 </p>
-                <p className="text-sm font-semibold">{budgetLabel(request)}</p>
-                <p className="break-words text-sm text-accent">
-                  {request.skills || 'Đội tư vấn công nghệ phù hợp'}
-                </p>
-                <p className="text-xs text-muted">
-                  Bàn giao mong muốn {dateLabel(request.desired_delivery)} ·{' '}
-                  {request.proposal_count} đề xuất
-                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(request.skills || 'Đội tư vấn công nghệ phù hợp').split(',').map((skill) => (
+                    <span key={skill.trim()} className="rounded-full border border-line bg-panel px-2.5 py-1 text-xs text-muted">{skill.trim()}</span>
+                  ))}
+                </div>
+                <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
+                  <div>
+                    <p className="text-sm font-bold">{budgetLabel(request)}</p>
+                    <p className="mt-1 text-xs text-muted">Bàn giao dự kiến {dateLabel(request.desired_delivery)}</p>
+                  </div>
+                  <span className="text-xs text-muted">{request.proposal_count} đề xuất <span className="ml-1 font-semibold text-accent group-hover:underline">Xem chi tiết →</span></span>
+                </div>
               </a>
             ))}
           </div>
           {!resource.data.items.length && (
-            <p className={panelClass + ' text-muted'}>
-              {view === 'mine'
-                ? 'Bạn chưa có yêu cầu dự án. Tạo một bản nháp để bắt đầu.'
-                : 'Chưa có yêu cầu phù hợp. Thử tìm kiếm với kỹ năng khác.'}
-            </p>
+            <div className={panelClass + ' rounded-2xl px-6 py-12 text-center'}>
+              <h2 className="font-semibold">{view === 'mine' ? 'Bạn chưa đăng yêu cầu nào' : 'Chưa tìm thấy dự án phù hợp'}</h2>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">{view === 'mine' ? 'Tạo yêu cầu đầu tiên để kết nối với đội phát triển phù hợp.' : 'Thử thay đổi từ khóa hoặc quay lại sau để xem các yêu cầu mới.'}</p>
+              {view === 'mine' && resource.user && <Button className="mt-4" onClick={() => setCreating(true)}>Đăng yêu cầu dự án</Button>}
+            </div>
           )}
           <Pagination
             page={page}
@@ -595,6 +608,16 @@ function LoadError({
     </div>
   );
 }
+
+function RequestFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-panel px-3 py-2.5">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold">{value}</p>
+    </div>
+  );
+}
+
 function RequestDetails({ id }: { id: string }) {
   const resource = useCommunityResource<CustomerRequest>(
     'community/requests/' + id,
@@ -625,33 +648,39 @@ function RequestDetails({ id }: { id: string }) {
   const request = resource.data;
   if (!request) return <p role="status">Đang tải chi tiết yêu cầu…</p>;
   return (
-    <div className="space-y-5">
-      <a href="/requests" className="text-sm text-accent">
+    <div className="space-y-6">
+      <a href="/requests" className="inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">
         ← Tìm dự án
       </a>
-      <section className={panelClass + ' space-y-4'}>
+      <section className={panelClass + ' relative overflow-hidden !p-0'}>
+        <div className="h-2 bg-gradient-to-r from-accent via-accent/45 to-transparent" />
+        <div className="space-y-5 p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="min-w-0 break-words text-3xl font-bold">
-            {request.title}
-          </h1>
-          <span className="rounded-lg bg-panel px-3 py-1 text-sm">
+          <div className="max-w-3xl">
+            <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent">
             {requestStatuses[request.status]}
-          </span>
+            </span>
+            <h1 className="mt-3 min-w-0 break-words text-3xl font-bold tracking-tight sm:text-4xl">
+              {request.title}
+            </h1>
+          </div>
+          <p className="rounded-xl bg-panel px-3 py-2 text-xs text-muted">
+            Khách hàng · <span className="font-semibold text-ink">{request.customer_name}</span>
+          </p>
         </div>
-        <p className="text-sm text-muted">
-          Khách hàng · {request.customer_name}
-        </p>
-        <div className="flex flex-wrap gap-5 text-sm">
-          <span>Ngân sách · {budgetLabel(request)}</span>
-          <span>
-            Bàn giao mong muốn · {dateLabel(request.desired_delivery)}
-          </span>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <RequestFact label="Ngân sách dự kiến" value={budgetLabel(request)} />
+          <RequestFact label="Thời hạn mong muốn" value={dateLabel(request.desired_delivery)} />
         </div>
-        <p className="whitespace-pre-wrap break-words text-sm leading-7">
+        <p className="max-w-4xl whitespace-pre-wrap break-words text-sm leading-7 text-muted">
           {request.description}
         </p>
         {request.skills && (
-          <p className="break-words text-sm text-accent">{request.skills}</p>
+          <div className="flex flex-wrap gap-2">
+            {request.skills.split(',').map((skill) => (
+              <span key={skill.trim()} className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted">{skill.trim()}</span>
+            ))}
+          </div>
         )}
         {request.reference_url && (
           <a
@@ -669,7 +698,7 @@ function RequestDetails({ id }: { id: string }) {
             {request.canAccessProject && request.project_id && (
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 font-semibold text-accent">
                 <a href={'/projects/' + request.project_id}>Mở dự án làm việc →</a>
-                <ChatLink destination={{ kind: 'project', id: request.project_id }} className="!min-h-9 !px-3 !py-1.5">Trao đổi dự án</ChatLink>
+                <ChatLink destination={{ kind: 'project', id: request.project_id }} className="!min-h-9 !border-0 !bg-transparent !p-0 !shadow-none">Trao đổi dự án</ChatLink>
               </div>
             )}
           </div>
@@ -712,6 +741,7 @@ function RequestDetails({ id }: { id: string }) {
             {message}
           </p>
         )}
+        </div>
       </section>
       {editing &&
         request.isOwner &&
@@ -758,7 +788,7 @@ function RequestProposals({
 }) {
   const [page, setPage] = useState(0);
   const proposals = useCommunityResource<MarketplacePageResult<Proposal>>(
-    `community/requests/${request.id}/proposals?page=${page}`,
+    `community/requests/${request.id}/proposals?page=${page}${communityQueryId('proposal') ? '&proposalId=' + communityQueryId('proposal') : ''}`,
   );
   const reloadProposals = proposals.reload;
   useEffect(() => {
@@ -810,6 +840,7 @@ function RequestProposals({
   }
   return (
     <section className="space-y-4">
+      {communityQueryId('proposal') && <a href={'/requests/'+request.id} className="text-sm font-semibold text-accent">Xem tất cả đề xuất →</a>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">
           {request.isOwner ? 'Đề xuất từ các đội' : 'Đề xuất của đội bạn'}

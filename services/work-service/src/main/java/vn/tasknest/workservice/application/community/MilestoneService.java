@@ -116,7 +116,7 @@ public class MilestoneService {
         }
         for(long task:input.taskIds())db.update("INSERT INTO milestone_tasks(project_id,milestone_id,task_id) VALUES(?,?,?)",project,id,task);
         audit(project,actor,id,"MILESTONE_PLAN_SAVED");
-        notifications.send(project,null,actor.userId(),engagement.get("customer_user_id").toString(),"work.milestone-plan","Có kế hoạch mốc bàn giao cần xác nhận",title,false,List.of(),false);
+        notifications.sendTo(project,null,actor.userId(),engagement.get("customer_user_id").toString(),"work.milestone-plan","Có kế hoạch mốc bàn giao cần xác nhận",title,false,List.of(),false,"/projects/"+project+"?tab=milestones&milestone="+id);
         return id;
     }
     @Transactional
@@ -127,7 +127,7 @@ public class MilestoneService {
         version(milestone,expectedVersion);
         db.update("UPDATE project_milestones SET status='ACTIVE',plan_approved_by=?,plan_approved_at=UTC_TIMESTAMP(6),version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",actor.userId(),id);
         audit(project,actor,id,"MILESTONE_PLAN_APPROVED");
-        notifyManagers(project,actor,"Khách hàng đã xác nhận mốc bàn giao",milestone.get("title").toString());
+        notifyManagers(project,id,actor,"Khách hàng đã xác nhận mốc bàn giao",milestone.get("title").toString());
     }
     @Transactional
     public long submit(WorkActor actor,long project,long id,Delivery input) {
@@ -157,7 +157,7 @@ public class MilestoneService {
         long submission=Objects.requireNonNull(key.getKey()).longValue();
         db.update("UPDATE project_milestones SET status='IN_REVIEW',latest_submission_id=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",submission,id);
         audit(project,actor,id,"MILESTONE_SUBMITTED");
-        notifications.send(project,null,actor.userId(),engagement.get("customer_user_id").toString(),"work.milestone-submitted","Có mốc bàn giao cần nghiệm thu",milestone.get("title").toString(),false,List.of(),false);
+        notifications.sendTo(project,null,actor.userId(),engagement.get("customer_user_id").toString(),"work.milestone-submitted","Có mốc bàn giao cần nghiệm thu",milestone.get("title").toString(),false,List.of(),false,"/projects/"+project+"?tab=milestones&milestone="+id);
         return submission;
     }
     @Transactional
@@ -182,7 +182,7 @@ public class MilestoneService {
             decision,feedback,json.writeValueAsString(new TreeSet<>(input.checkedCriteria())),actor.userId(),name(actor),submissionId);
         db.update("UPDATE project_milestones SET status=?,accepted_at=CASE WHEN ?='ACCEPTED' THEN UTC_TIMESTAMP(6) ELSE NULL END,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",decision,decision,id);
         audit(project,actor,id,"MILESTONE_"+decision);
-        notifyManagers(project,actor,input.accepted()?"Khách hàng đã chấp nhận mốc bàn giao":"Khách hàng yêu cầu chỉnh sửa mốc bàn giao",milestone.get("title").toString());
+        notifyManagers(project,id,actor,input.accepted()?"Khách hàng đã chấp nhận mốc bàn giao":"Khách hàng yêu cầu chỉnh sửa mốc bàn giao",milestone.get("title").toString());
     }
     @Transactional
     public void cancel(WorkActor actor,long project,long id,long expectedVersion,String reason) {
@@ -194,8 +194,8 @@ public class MilestoneService {
         if(reason.isBlank())throw invalid("Nhập lý do hủy mốc.");
         db.update("UPDATE project_milestones SET status='CANCELLED',cancelled_reason=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",reason.strip(),id);
         audit(project,actor,id,"MILESTONE_CANCELLED");
-        if(actor.userId().equals(engagement.get("customer_user_id")))notifyManagers(project,actor,"Khách hàng đã hủy mốc bàn giao",milestone.get("title").toString());
-        else notifications.send(project,null,actor.userId(),engagement.get("customer_user_id").toString(),"work.milestone-cancelled","Đội đã hủy kế hoạch mốc bàn giao",milestone.get("title").toString(),false,List.of(),false);
+        if(actor.userId().equals(engagement.get("customer_user_id")))notifyManagers(project,id,actor,"Khách hàng đã hủy mốc bàn giao",milestone.get("title").toString());
+        else notifications.sendTo(project,null,actor.userId(),engagement.get("customer_user_id").toString(),"work.milestone-cancelled","Đội đã hủy kế hoạch mốc bàn giao",milestone.get("title").toString(),false,List.of(),false,"/projects/"+project+"?tab=milestones&milestone="+id);
     }
     private Map<String,Object> active(WorkActor actor,long project) {
         permissions.requireWritable(project,actor);
@@ -217,9 +217,9 @@ public class MilestoneService {
         milestone.remove("creation_hash");milestone.remove("creation_request_id");
         milestone.put("criteria",json.readValue(milestone.get("criteria").toString(),List.class));
     }
-    private void notifyManagers(long project,WorkActor actor,String title,String body) {
+    private void notifyManagers(long project,long id,WorkActor actor,String title,String body) {
         for(String manager:notifications.managers(project))if(!manager.equals(actor.userId()))
-            notifications.send(project,null,actor.userId(),manager,"work.milestone-reviewed",title,body,false,List.of(),false);
+            notifications.sendTo(project,null,actor.userId(),manager,"work.milestone-reviewed",title,body,false,List.of(),false,"/projects/"+project+"?tab=milestones&milestone="+id);
     }
     private void audit(long project,WorkActor actor,long milestone,String action) {
         db.update("INSERT INTO activity_logs(project_id,actor_user_id,action,entity_type,entity_id) VALUES(?,?,?,'MILESTONE',?)",project,actor.userId(),action,String.valueOf(milestone));

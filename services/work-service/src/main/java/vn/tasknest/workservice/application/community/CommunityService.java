@@ -15,6 +15,7 @@ import vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient;
 
 @Service
 public class CommunityService {
+    private final DiscoveryNotifications discovery;
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final IdentityDirectoryClient directory;
@@ -33,8 +34,8 @@ public class CommunityService {
         FROM dev_teams t
         """;
 
-    public CommunityService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory, ProfessionalProfileService profiles, TeamWorkspaceService teamWorkspace) {
-        this.db = db;
+    public CommunityService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory, ProfessionalProfileService profiles, TeamWorkspaceService teamWorkspace,DiscoveryNotifications discovery) {
+        this.discovery=discovery; this.db = db;
         this.permissions = permissions;
         this.directory = directory;
         this.profiles = profiles;
@@ -102,7 +103,9 @@ public class CommunityService {
     public Map<String, Object> mine(WorkActor actor) {
         permissions.requireVerified(actor);
         return Map.of("teams", rows("SELECT t.* FROM dev_teams t JOIN dev_team_members m ON m.team_id=t.id WHERE m.user_id=? ORDER BY t.id", actor.userId()),
-            "invitations", rows("SELECT i.team_id,t.name FROM dev_team_invitations i JOIN dev_teams t ON t.id=i.team_id WHERE i.user_id=? AND i.status='PENDING' AND i.created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY) ORDER BY i.created_at DESC", actor.userId()));
+            "invitations", rows("SELECT i.team_id,t.name FROM dev_team_invitations i JOIN dev_teams t ON t.id=i.team_id WHERE i.user_id=? AND i.status='PENDING' AND i.created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY) ORDER BY i.created_at DESC", actor.userId()),
+            "activity",Map.of("isDeveloper",count("SELECT COUNT(*) FROM dev_team_members WHERE user_id=?",actor.userId())>0,
+                "isCustomer",count("SELECT COUNT(*) FROM customer_project_requests WHERE customer_user_id=?",actor.userId())>0 || count("SELECT COUNT(*) FROM team_engagements WHERE customer_user_id=?",actor.userId())>0));
     }
 
     @Transactional
@@ -163,9 +166,14 @@ public class CommunityService {
                 one("SELECT user_id FROM dev_team_members WHERE user_id=? ORDER BY team_id LIMIT 1 FOR UPDATE", target);
             }
         } else throw conflict("Hồ sơ không hợp lệ.");
+        boolean alreadyLiked=liked(type,target,actor.userId());
         if (value) {
             db.update("INSERT INTO profile_likes(target_type,target_id,user_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE user_id=user_id", type, target, actor.userId());
         } else db.update("DELETE FROM profile_likes WHERE target_type=? AND target_id=? AND user_id=?", type, target, actor.userId());
+        if(value&&!alreadyLiked) {
+            String recipient="MEMBER".equals(type)?target:one("SELECT owner_user_id FROM dev_teams WHERE id=?",Long.parseLong(target)).get("owner_user_id").toString();
+            discovery.send(actor.userId(),recipient,"discovery.profile.liked",type,target,actor.userId()+":"+java.time.LocalDate.now(java.time.ZoneOffset.UTC),"Hồ sơ nhận được lượt thích","Một thành viên đã thích hồ sơ của bạn hoặc đội của bạn.",("TEAM".equals(type)?"/teams/":"/members/")+target);
+        }
     }
 
     public Map<String, Object> engagement(WorkActor actor, long project) {
@@ -199,6 +207,7 @@ public class CommunityService {
         }
         db.update("INSERT INTO team_engagements(project_id,team_id,customer_user_id,customer_name) VALUES(?,?,?,?)", project, team, customer, name(customer));
         audit(project, actor, "TEAM_ENGAGEMENT_PROPOSED");
+        discovery.team(actor.userId(),team,customer,"discovery.engagement.proposed",project+":engagement:"+UUID.randomUUID(),"Có đề nghị hợp tác cần xác nhận","Đội đã gửi thông tin hợp tác trong dự án. Mở Nghiệm thu & đánh giá để phản hồi.","/projects/"+project+"?tab=reputation");
     }
 
     @Transactional
@@ -208,6 +217,7 @@ public class CommunityService {
         if (!"PROPOSED".equals(engagement.get("status"))) return;
         db.update("UPDATE team_engagements SET status='ACTIVE',accepted_at=UTC_TIMESTAMP(6) WHERE project_id=?", project);
         audit(project, actor, "TEAM_ENGAGEMENT_ACCEPTED");
+        engagementNotice(actor,project,engagement,"discovery.engagement.accepted","Hợp tác đã được xác nhận","Khách hàng đã xác nhận thông tin hợp tác. Bạn có thể tiếp tục triển khai và bàn giao.","accepted");
     }
 
     @Transactional
@@ -217,6 +227,7 @@ public class CommunityService {
         if (!"PROPOSED".equals(engagement.get("status"))) throw conflict("Hợp tác đã được xác nhận.");
         db.update("DELETE FROM team_engagements WHERE project_id=?", project);
         audit(project, actor, "TEAM_ENGAGEMENT_DECLINED");
+        engagementNotice(actor,project,engagement,"discovery.engagement.declined","Khách hàng chưa xác nhận hợp tác","Khách hàng đã từ chối đề nghị hợp tác. Mở dự án để xem và thống nhất lại thông tin.","declined:"+UUID.randomUUID());
     }
 
     @Transactional
@@ -246,6 +257,8 @@ public class CommunityService {
         db.update("UPDATE team_engagements SET status='COMPLETED',completed_at=UTC_TIMESTAMP(6),project_public_name=? WHERE project_id=?",
             publishProject ? access.project().getName() : null, project);
         audit(project, actor, "CUSTOMER_PROJECT_ACCEPTED");
+        for(String recipient:db.queryForList("SELECT user_id FROM project_memberships WHERE project_id=? AND status='ACTIVE'",String.class,project))
+            discovery.team(actor.userId(),team,recipient,"discovery.engagement.completed",project+":completed","Dự án đã được khách hàng nghiệm thu","Khách hàng đã xác nhận nghiệm thu toàn dự án. Mở dự án để xem kết quả hợp tác.","/projects/"+project+"?tab=reputation");
     }
 
     @Transactional
@@ -267,6 +280,7 @@ public class CommunityService {
         }
         revision(project, actor);
         audit(project, actor, "CUSTOMER_REVIEW_SAVED");
+        engagementNotice(actor,project,engagement,"discovery.review.created","Khách hàng đã đăng đánh giá","Dự án của đội có đánh giá mới hoặc được cập nhật. Mở dự án để xem và phản hồi.","review:"+one("SELECT version FROM team_reviews WHERE project_id=?",project).get("version"));
     }
 
     @Transactional
@@ -279,6 +293,7 @@ public class CommunityService {
             throw conflict("Đánh giá đã thay đổi. Vui lòng tải lại.");
         }
         revision(project, actor);
+        discovery.team(actor.userId(),((Number)engagement.get("team_id")).longValue(),one("SELECT customer_user_id FROM team_engagements WHERE project_id=?",project).get("customer_user_id").toString(),"discovery.review.replied",project+":"+(version+1),"Đội đã phản hồi đánh giá","Đội thực hiện đã trả lời đánh giá của bạn. Mở dự án để xem phản hồi.","/projects/"+project+"?tab=reputation");
     }
 
     @Transactional
@@ -294,6 +309,7 @@ public class CommunityService {
             ON DUPLICATE KEY UPDATE strengths=VALUES(strengths),comment=VALUES(comment),updated_at=UTC_TIMESTAMP(6)
             """, project, user, String.join(",", new TreeSet<>(strengths)), comment.strip());
         audit(project, actor, "MEMBER_RECOGNIZED");
+        discovery.send(actor.userId(),user,"discovery.member.recognized","MEMBER",user,project+":"+UUID.nameUUIDFromBytes((comment.strip()+new TreeSet<>(strengths)).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"Bạn nhận được lời ghi nhận từ khách hàng","Khách hàng đã ghi nhận đóng góp của bạn sau nghiệm thu. Mở hồ sơ để xem.","/members/"+user);
     }
 
     public List<Map<String, Object>> history(WorkActor actor, long project) {
@@ -301,6 +317,11 @@ public class CommunityService {
         return rows("SELECT id,actor_user_id,content,created_at FROM team_review_history WHERE project_id=? ORDER BY id DESC LIMIT 100", project);
     }
 
+    private void engagementNotice(WorkActor actor,long project,Map<String,Object> engagement,String type,String title,String body,String transition) {
+        long team=((Number)engagement.get("team_id")).longValue();
+        String recipient=one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString();
+        discovery.team(actor.userId(),team,recipient,type,project+":"+transition,title,body,"/projects/"+project+"?tab=reputation");
+    }
     private void revision(long project, WorkActor actor) {
         var review = one("SELECT quality,schedule,communication,support,comment,would_rehire,reply,version FROM team_reviews WHERE project_id=?", project);
         db.update("INSERT INTO team_review_history(project_id,actor_user_id,content) VALUES(?,?,?)", project, actor.userId(), json.writeValueAsString(review));

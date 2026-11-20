@@ -5,6 +5,8 @@ import {
   professionalSetupInput,
   setupDestination,
   setupError,
+  setupErrors,
+  suggestedPurpose,
 } from './onboarding';
 const user = {
   id: 'u',
@@ -84,5 +86,56 @@ describe('account onboarding', () => {
     expect(input.experienceYears).toBe(4);
     expect(input.version).toBe(7);
     expect(setupError('DEVELOPER', draft)).toBeUndefined();
+  });
+  it('suggests needs from current activity without overwriting an explicit preference', () => {
+    const context = {
+      teams: [],
+      invitations: [],
+      activity: { isDeveloper: true, isCustomer: false },
+    };
+    expect(suggestedPurpose('UNDECIDED', context)).toBe('DEVELOPER');
+    context.activity.isCustomer = true;
+    expect(suggestedPurpose(undefined, context)).toBe('BOTH');
+    expect(suggestedPurpose('CLIENT', context)).toBe('CLIENT');
+    expect(suggestedPurpose('UNDECIDED')).toBe('UNDECIDED');
+  });
+  it('reports all invalid fields separately and clears only corrected fields', () => {
+    const draft = draftFrom({
+      user,
+      draft: { goals: 'Ngắn', about: 'Tôi muốn phát triển' },
+    });
+    const errors = setupErrors('BOTH', draft);
+    expect(Object.keys(errors)).toEqual([
+      'goals',
+      'headline',
+      'about',
+      'skills',
+    ]);
+    expect(errors.about).toContain('20 ký tự');
+    expect(
+      setupErrors('BOTH', {
+        ...draft,
+        about: 'Tôi muốn phát triển ứng dụng quản lý dự án',
+      }).about,
+    ).toBeUndefined();
+    expect(
+      setupErrors('BOTH', { ...draft, skills: ['React'] }).skills,
+    ).toBeUndefined();
+    expect(setupErrors('CLIENT', { ...draft, goals: '' })).toEqual({});
+    expect(
+      setupErrors('DEVELOPER', { ...draft, skills: ['x'.repeat(41)] }).skills,
+    ).toContain('40');
+  });
+  it('does not require a project brief simply to enable hiring as another need', () => {
+    const draft = draftFrom({
+      user,
+      draft: {
+        headline: 'Developer',
+        about: 'Build software and cooperate with other teams',
+        skills: ['React'],
+      },
+    });
+    expect(setupError('BOTH', draft)).toBeUndefined();
+    expect(setupError('CLIENT', draft)).toBeUndefined();
   });
 });

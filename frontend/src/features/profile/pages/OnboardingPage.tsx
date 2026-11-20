@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   authenticatedAccessToken,
   updateSessionUser,
@@ -14,6 +14,7 @@ import {
   errorMessage,
   inputClass,
   panelClass,
+  type MyTeams,
 } from '../../community/community.api';
 import { ProfileForm } from '../components/ProfileForm';
 import {
@@ -22,11 +23,13 @@ import {
 } from '../model/professional-profile';
 import {
   draftFrom,
+  suggestedPurpose,
   isClient,
   isDeveloper,
   professionalSetupInput,
   setupDestination,
-  setupError,
+  setupErrors,
+  type SetupErrors,
   type OnboardingDraft,
   type OnboardingState,
 } from '../model/onboarding';
@@ -45,6 +48,7 @@ export function OnboardingPage({ user }: { user: SessionUser }) {
   const [loaded, setLoaded] = useState<{
     state: OnboardingState;
     profile?: ProfessionalProfile;
+    context?: MyTeams;
     revision: number;
   }>();
   const [error, setError] = useState('');
@@ -56,10 +60,11 @@ export function OnboardingPage({ user }: { user: SessionUser }) {
       communityRequest<ProfessionalProfile>('community/profile', user.id).catch(
         () => undefined,
       ),
+      communityRequest<MyTeams>('community/me', user.id).catch(() => undefined),
     ])
-      .then(([state, profile]) => {
+      .then(([state, profile, context]) => {
         if (active) {
-          setLoaded({ state, profile, revision });
+          setLoaded({ state, profile, context, revision });
           setError('');
         }
       })
@@ -87,6 +92,7 @@ export function OnboardingPage({ user }: { user: SessionUser }) {
       user={user}
       initial={loaded.state}
       profile={loaded.profile}
+      context={loaded.context}
       onReload={() => setRevision((value) => value + 1)}
     />
   );
@@ -96,15 +102,17 @@ function OnboardingWizard({
   user,
   initial,
   profile,
+  context,
   onReload,
 }: {
   user: SessionUser;
   initial: OnboardingState;
   profile?: ProfessionalProfile;
+  context?: MyTeams;
   onReload: () => void;
 }) {
   const [purpose, setPurpose] = useState(
-    initial.user.accountPurpose ?? 'UNDECIDED',
+    suggestedPurpose(initial.user.accountPurpose, context, profile),
   );
   const [step, setStep] = useState(
     initial.user.onboardingStatus === 'COMPLETED'
@@ -114,6 +122,24 @@ function OnboardingWizard({
   const [draft, setDraft] = useState<OnboardingDraft>(() =>
     draftFrom(initial, profile),
   );
+  const formRef = useRef<HTMLDivElement>(null);
+  const [fieldErrors, setFieldErrors] = useState<SetupErrors>({});
+  const [validationAttempt, setValidationAttempt] = useState(0);
+  useEffect(() => {
+    if (validationAttempt)
+      formRef.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+  }, [validationAttempt]);
+  function validate(snapshot: OnboardingDraft) {
+    const errors = setupErrors(purpose, snapshot);
+    setFieldErrors(errors);
+    if (!Object.keys(errors).length) return true;
+    setStep(errors.purpose ? 0 : 2);
+    setValidationAttempt((value) => value + 1);
+    setError('');
+    return false;
+  }
   const [skills, setSkills] = useState(draft.skills.join(', '));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -128,6 +154,17 @@ function OnboardingWizard({
   ) {
     setDraft((previous) => ({ ...previous, [key]: value }));
     setError('');
+    if (key in fieldErrors) {
+      const errors = setupErrors(purpose, {
+        ...draft,
+        [key]: value,
+        skills: parseProfileTags(skills),
+      });
+      setFieldErrors((previous) => ({
+        ...previous,
+        [key]: errors[key as keyof SetupErrors],
+      }));
+    }
   }
   async function persist(
     target: number,
@@ -143,8 +180,7 @@ function OnboardingWizard({
       if (version === undefined)
         throw Error('Không thể tải phiên bản tài khoản. Vui lòng tải lại.');
       if (status === 'COMPLETED') {
-        const validation = setupError(purpose, snapshot);
-        if (validation) throw Error(validation);
+        if (!validate(snapshot)) return;
         if (isDeveloper(purpose)) {
           const current = await communityRequest<ProfessionalProfile>(
             'community/profile',
@@ -189,19 +225,12 @@ function OnboardingWizard({
     }
   }
   function nextDetails() {
-    const validation = setupError(purpose, {
-      ...draft,
-      skills: parseProfileTags(skills),
-    });
-    if (validation) {
-      setError(validation);
-      return;
-    }
+    if (!validate({ ...draft, skills: parseProfileTags(skills) })) return;
     void persist(3, 'IN_PROGRESS');
   }
-  const steps = ['Mục đích', 'Thông tin cá nhân', 'Giới thiệu', 'Hoàn tất'];
+  const steps = ['Nhu cầu', 'Thông tin cá nhân', 'Giới thiệu', 'Hoàn tất'];
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div ref={formRef} className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-accent">
@@ -255,11 +284,40 @@ function OnboardingWizard({
       )}
       {step === 0 && (
         <section className={panelClass + ' space-y-5'}>
+          {context?.teams.length || context?.activity?.isCustomer ? (
+            <div className="space-y-2 rounded-xl bg-tint p-4 text-sm">
+              <h2 className="font-semibold">Hoạt động hiện tại của bạn</h2>
+              {!!context?.teams.length && (
+                <p>
+                  Bạn đang tham gia {context.teams.length} đội dev. Bạn vẫn có
+                  thể thuê một đội khác cho dự án của mình.
+                </p>
+              )}
+              {context?.activity?.isCustomer && (
+                <p>
+                  Bạn đã có hoạt động thuê đội hoặc đăng yêu cầu dự án. Bạn vẫn
+                  có thể tham gia đội dev và nhận công việc.
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                Vai trò được xác định theo từng đội và dự án, không phải cố định
+                cho cả tài khoản.
+              </p>
+            </div>
+          ) : null}
           <AccountPurposePicker
             value={purpose}
             disabled={busy}
-            onChange={setPurpose}
+            onChange={(value) => {
+              setPurpose(value);
+              setFieldErrors({});
+            }}
           />
+          {fieldErrors.purpose && (
+            <p role="alert" className="text-xs text-danger">
+              {fieldErrors.purpose}
+            </p>
+          )}
           <Button
             disabled={busy || purpose === 'UNDECIDED'}
             onClick={() => void persist(1, 'IN_PROGRESS')}
@@ -300,7 +358,7 @@ function OnboardingWizard({
             />
             {isClient(purpose) && (
               <>
-                <h2 className="font-semibold">Nhu cầu của khách hàng</h2>
+                <h2 className="font-semibold">Nhu cầu thuê đội</h2>
                 <TextField
                   label="Cá nhân / Doanh nghiệp"
                   maxLength={100}
@@ -309,15 +367,35 @@ function OnboardingWizard({
                   placeholder="Tên doanh nghiệp hoặc để trống nếu bạn là cá nhân"
                 />
                 <label className="block text-sm font-medium">
-                  Bạn đang cần đội hỗ trợ điều gì?
+                  Bạn dự định thuê đội hỗ trợ điều gì?
                   <textarea
-                    className={inputClass}
+                    id="setup-goals"
+                    aria-label="Bạn dự định thuê đội hỗ trợ điều gì?"
+                    aria-invalid={!!fieldErrors.goals || undefined}
+                    aria-describedby={
+                      fieldErrors.goals ? 'setup-goals-error' : undefined
+                    }
+                    className={
+                      inputClass +
+                      (fieldErrors.goals
+                        ? ' !border-danger focus:!ring-danger/20'
+                        : '')
+                    }
                     maxLength={1000}
                     rows={4}
                     value={draft.goals}
                     onChange={(event) => field('goals', event.target.value)}
-                    placeholder="Mô tả nhu cầu, loại sản phẩm hoặc cách hợp tác bạn mong muốn…"
+                    placeholder="Có thể để trống nếu bạn chưa có dự án cần thuê đội ngay."
                   />
+                  {fieldErrors.goals && (
+                    <span
+                      id="setup-goals-error"
+                      role="alert"
+                      className="mt-1.5 block text-xs text-danger"
+                    >
+                      {fieldErrors.goals}
+                    </span>
+                  )}
                 </label>
               </>
             )}
@@ -325,6 +403,7 @@ function OnboardingWizard({
               <>
                 <h2 className="font-semibold">Hồ sơ nghề nghiệp</h2>
                 <TextField
+                  error={fieldErrors.headline}
                   label="Chuyên môn giới thiệu"
                   maxLength={150}
                   value={draft.headline}
@@ -334,18 +413,50 @@ function OnboardingWizard({
                 <label className="block text-sm font-medium">
                   Kinh nghiệm và định hướng
                   <textarea
-                    className={inputClass}
+                    id="setup-about"
+                    aria-label="Kinh nghiệm và định hướng"
+                    aria-invalid={!!fieldErrors.about || undefined}
+                    aria-describedby={
+                      fieldErrors.about ? 'setup-about-error' : undefined
+                    }
+                    className={
+                      inputClass +
+                      (fieldErrors.about
+                        ? ' !border-danger focus:!ring-danger/20'
+                        : '')
+                    }
                     maxLength={2000}
                     rows={4}
                     value={draft.about}
                     onChange={(event) => field('about', event.target.value)}
                   />
+                  {fieldErrors.about && (
+                    <span
+                      id="setup-about-error"
+                      role="alert"
+                      className="mt-1.5 block text-xs text-danger"
+                    >
+                      {fieldErrors.about}
+                    </span>
+                  )}
                 </label>
                 <TextField
+                  error={fieldErrors.skills}
                   label="Kỹ năng"
                   maxLength={1000}
                   value={skills}
-                  onChange={(event) => setSkills(event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setSkills(value);
+                    if (fieldErrors.skills)
+                      setFieldErrors((previous) => ({
+                        ...previous,
+                        skills: setupErrors(purpose, {
+                          ...draft,
+                          skills: parseProfileTags(value),
+                        }).skills,
+                      }));
+                  }}
                   hint="Phân cách bằng dấu phẩy, tối đa 20 kỹ năng."
                 />
               </>
@@ -370,7 +481,7 @@ function OnboardingWizard({
           {isClient(purpose) && (
             <div className="space-y-2 rounded-xl bg-panel p-4">
               <h3 className="font-semibold">
-                {draft.company || 'Khách hàng cá nhân'}
+                {draft.company || 'Thuê đội cho dự án của bạn'}
               </h3>
               <p className="whitespace-pre-wrap break-words text-sm">
                 {draft.goals}
@@ -416,7 +527,7 @@ function OnboardingWizard({
             </span>
           </label>
           <p className="text-xs text-muted">
-            Bạn có thể cập nhật mục đích, nội dung và quyền hiển thị trong Hồ sơ
+            Bạn có thể cập nhật nhu cầu, nội dung và quyền hiển thị trong Hồ sơ
             cá nhân bất cứ lúc nào.
           </p>
           <Button loading={busy} onClick={() => void persist(3, 'COMPLETED')}>

@@ -35,7 +35,7 @@ public class ProjectInvitationPublisher {
         for (int i = 0; i < 10; i++) {
             Map<String, Object> event = tx.execute(status -> {
                 var rows = jdbc.queryForList("""
-                    SELECT * FROM outbox_events WHERE event_type IN ('work.project-invitation.created','work.notification.created')
+                    SELECT * FROM outbox_events WHERE event_type IN ('work.project-invitation.created','work.notification.created','work.notification.v2.created')
                     AND ((status='PENDING' AND available_at<=UTC_TIMESTAMP(6))
                       OR (status='PROCESSING' AND locked_until<UTC_TIMESTAMP(6)))
                     ORDER BY occurred_at LIMIT 1 FOR UPDATE SKIP LOCKED

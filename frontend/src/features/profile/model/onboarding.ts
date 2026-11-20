@@ -1,3 +1,4 @@
+import type { MyTeams } from '../../community/community.api';
 import type { SessionUser } from '../../auth';
 import type { ProfessionalProfile } from './professional-profile';
 export type OnboardingDraft = {
@@ -51,23 +52,53 @@ export function draftFrom(
   }
   return draft;
 }
-export function setupError(purpose: string, draft: OnboardingDraft) {
+export function suggestedPurpose(
+  saved: string | undefined,
+  context?: MyTeams,
+  profile?: ProfessionalProfile,
+) {
+  if (saved && ['CLIENT', 'DEVELOPER', 'BOTH'].includes(saved)) return saved;
+  const developer =
+    !!context?.teams.length ||
+    !!context?.activity?.isDeveloper ||
+    !!profile?.configured;
+  const customer = !!context?.activity?.isCustomer;
+  return developer && customer
+    ? 'BOTH'
+    : developer
+      ? 'DEVELOPER'
+      : customer
+        ? 'CLIENT'
+        : 'UNDECIDED';
+}
+export type SetupErrors = Partial<
+  Record<'purpose' | 'goals' | 'headline' | 'about' | 'skills', string>
+>;
+export function setupErrors(
+  purpose: string,
+  draft: OnboardingDraft,
+): SetupErrors {
+  const errors: SetupErrors = {};
   if (!['CLIENT', 'DEVELOPER', 'BOTH'].includes(purpose))
-    return 'Chọn mục đích sử dụng trước khi hoàn tất.';
-  if (isClient(purpose) && draft.goals.trim().length < 20)
-    return 'Mô tả nhu cầu hợp tác ít nhất 20 ký tự.';
-  if (
-    isDeveloper(purpose) &&
-    (!draft.headline.trim() ||
-      draft.about.trim().length < 20 ||
-      !draft.skills.length)
-  )
-    return 'Bổ sung chuyên môn, giới thiệu ít nhất 20 ký tự và ít nhất một kỹ năng.';
-  if (
-    draft.skills.length > 20 ||
-    draft.skills.some((skill) => skill.length > 40)
-  )
-    return 'Tối đa 20 kỹ năng, mỗi kỹ năng không quá 40 ký tự.';
+    errors.purpose = 'Chọn ít nhất một nhu cầu sử dụng.';
+  if (isClient(purpose) && draft.goals.trim() && draft.goals.trim().length < 20)
+    errors.goals = 'Mô tả nhu cầu hợp tác ít nhất 20 ký tự hoặc để trống.';
+  if (isDeveloper(purpose)) {
+    if (!draft.headline.trim())
+      errors.headline = 'Nhập chuyên môn giới thiệu của bạn.';
+    if (draft.about.trim().length < 20)
+      errors.about = 'Giới thiệu kinh nghiệm và định hướng ít nhất 20 ký tự.';
+    if (!draft.skills.length) errors.skills = 'Nhập ít nhất một kỹ năng.';
+    else if (
+      draft.skills.length > 20 ||
+      draft.skills.some((skill) => skill.length > 40)
+    )
+      errors.skills = 'Tối đa 20 kỹ năng, mỗi kỹ năng không quá 40 ký tự.';
+  }
+  return errors;
+}
+export function setupError(purpose: string, draft: OnboardingDraft) {
+  return Object.values(setupErrors(purpose, draft))[0];
 }
 export function professionalSetupInput(
   profile: ProfessionalProfile,

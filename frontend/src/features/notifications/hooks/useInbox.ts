@@ -14,7 +14,9 @@ export function useInbox(userId?: string) {
   }>({});
   const [page, setPage] = useState(0);
   const [size,setSize] = useState(20);
-  const selection = useMemo(() => ({ userId, page, size }), [userId, page, size]);
+  const [category, setCategory] = useState('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const selection = useMemo(() => ({ userId, page, size, category, unreadOnly }), [userId, page, size, category, unreadOnly]);
   const activeSelection = useRef<typeof selection | undefined>(selection);
   const generation = useRef(0);
   const activeUser = useRef(userId);
@@ -27,20 +29,23 @@ export function useInbox(userId?: string) {
     if (!userId || activeUser.current !== userId || activeSelection.current !== selection) return;
     const request = generation.current;
     const latest = getInbox(userId, 0, page === 0 ? size : 20);
-    const [head, selected] = await Promise.allSettled([latest, page === 0 ? latest : getInbox(userId, page, size)]);
+    const selected = page === 0 && category === 'all' && !unreadOnly
+      ? latest
+      : getInbox(userId, page, size, category, unreadOnly);
+    const [head, selectedPage] = await Promise.allSettled([latest, selected]);
     if (generation.current !== request || activeUser.current !== userId) return;
 
     const latestItems = head.status === 'fulfilled' ? head.value.items : [];
     const incoming = head.status === 'fulfilled' && popupHistory.current?.userId === userId
       ? popupHistory.current.tracker.take(latestItems)
       : [];
-    const data = selected.status === 'fulfilled' ? selected.value : undefined;
-    const error = selected.status === 'rejected' ? selected.reason : undefined;
+    const data = selectedPage.status === 'fulfilled' ? selectedPage.value : undefined;
+    const error = selectedPage.status === 'rejected' ? selectedPage.reason : undefined;
     const readIds = new Set([...latestItems, ...(data?.items ?? [])].filter(item => item.readAt).map(item => item.id));
     setState(previous => ({
       userId,
       data,
-      error: selected.status === 'rejected'
+      error: selectedPage.status === 'rejected'
         ? error instanceof Error ? error.message : 'Không thể tải thông báo.'
         : undefined,
       popups: [
@@ -48,7 +53,7 @@ export function useInbox(userId?: string) {
         ...(previous.userId === userId ? previous.popups ?? [] : []).filter(item => !readIds.has(item.id)),
       ].slice(0, popupLimit),
     }));
-  }), [userId, page, size, selection]);
+  }), [userId, page, size, category, unreadOnly, selection]);
   useEffect(() => {
     activeSelection.current = selection;
     activeUser.current = userId;
@@ -137,6 +142,10 @@ export function useInbox(userId?: string) {
     dismissPopup,
     page,
     setPage,
+    category,
+    setCategory: (value: string) => { setCategory(value); setPage(0); },
+    unreadOnly,
+    setUnreadOnly: (value: boolean) => { setUnreadOnly(value); setPage(0); },
     size,
     setSize: (value: number) => { setSize(value);setPage(0); },
     refresh,
