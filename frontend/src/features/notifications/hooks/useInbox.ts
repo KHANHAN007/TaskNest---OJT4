@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getInbox, markNotificationRead, type Inbox, type NotificationItem } from '../api/inbox.api';
+import { getInbox, markAllNotificationsRead, markNotificationRead, type Inbox, type NotificationItem } from '../api/inbox.api';
 import { createInboxRefresh } from '../model/inbox-refresh';
 import { createNotificationPopupTracker } from '../model/notification-popups';
 
@@ -121,17 +121,21 @@ export function useInbox(userId?: string) {
     if (!userId || busy.current) return;
     busy.current = true;
     try {
-      const first = await getInbox(userId, 0, 50);
-      const unread = first.items.filter(item => !item.readAt).map(item => item.id);
-      for (let next = 1; next * 50 < first.total; next++) {
-        if (activeUser.current !== userId) return;
-        const batch = await getInbox(userId, next, 50);
-        unread.push(...batch.items.filter(item => !item.readAt).map(item => item.id));
-      }
-      for (const id of unread) {
-        if (activeUser.current !== userId) return;
-        await markNotificationRead(userId, id);
-      }
+      await markAllNotificationsRead(userId);
+      if (activeUser.current !== userId) return;
+      const nowIso = new Date().toISOString();
+      setState(previous => previous.userId === userId && previous.data
+        ? {
+            ...previous,
+            popups: [],
+            data: {
+              ...previous.data,
+              unreadCount: 0,
+              matchingUnreadCount: 0,
+              items: previous.data.items.map(item => item.readAt ? item : { ...item, readAt: nowIso }),
+            },
+          }
+        : previous);
       await refresh();
     } catch (error) {
       if (activeUser.current === userId) setState(previous => ({ ...previous, error: error instanceof Error ? error.message : 'Không thể đánh dấu tất cả đã đọc.' }));

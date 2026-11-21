@@ -20,8 +20,11 @@ export function ChatTimeline({
   userId,
   unreadAfterId,
   highlightMessageId,
+  pinnedIds,
   onReply,
   onReaction,
+  onPin,
+  onCreateTask,
   renderReceipt,
   renderMessage,
 }: {
@@ -29,8 +32,11 @@ export function ChatTimeline({
   userId: string;
   unreadAfterId?: number;
   highlightMessageId?: number;
+  pinnedIds?: number[];
   onReply?: (message: ChatMessage) => void;
   onReaction?: (messageId: number, emoji: string, remove: boolean) => Promise<void>;
+  onPin?: (message: ChatMessage) => void;
+  onCreateTask?: (message: ChatMessage) => void;
   renderReceipt?: (message: ChatMessage) => ReactNode;
   renderMessage: (message: ChatMessage, own: boolean) => ReactNode;
 }) {
@@ -133,6 +139,28 @@ export function ChatTimeline({
                   className="grid size-8 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-tint hover:text-accent focus-visible:outline-2 focus-visible:outline-accent [@media(hover:hover)]:opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   <span aria-hidden="true" className="-scale-x-100"><Icon name="arrow" size={15} /></span>
+                </button>
+              )}
+              {onPin && (
+                <button
+                  type="button"
+                  aria-label={(pinnedIds?.includes(message.id) ? 'Bỏ ghim tin nhắn ' : 'Ghim tin nhắn ') + message.id}
+                  title={pinnedIds?.includes(message.id) ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn quan trọng'}
+                  onClick={() => onPin(message)}
+                  className={`grid size-8 shrink-0 place-items-center rounded-xl transition hover:bg-tint hover:text-accent focus-visible:outline-2 focus-visible:outline-accent [@media(hover:hover)]:opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${pinnedIds?.includes(message.id) ? '!opacity-100 text-amber-500' : 'text-muted'}`}
+                >
+                  <span aria-hidden="true" className="text-xs font-bold">★</span>
+                </button>
+              )}
+              {onCreateTask && message.body && (
+                <button
+                  type="button"
+                  aria-label={`Tạo nhiệm vụ từ tin nhắn ${message.id}`}
+                  title="Tạo nhiệm vụ từ tin nhắn này"
+                  onClick={() => onCreateTask(message)}
+                  className="grid size-8 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-tint hover:text-accent focus-visible:outline-2 focus-visible:outline-accent [@media(hover:hover)]:opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                >
+                  <Icon name="check" size={15} />
                 </button>
               )}
             </div>

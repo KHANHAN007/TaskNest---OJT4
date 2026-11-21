@@ -34,3 +34,10 @@ export async function markNotificationRead(userId: string, id: number) {
     method: 'PUT',
   });
 }
+export async function markAllNotificationsRead(userId: string) {
+  const accessToken = await authenticatedAccessToken(userId);
+  return requestJson<{ updated: number }>(`/api/notifications/inbox/read-all`, {
+    accessToken,
+    method: 'PUT',
+  });
+}

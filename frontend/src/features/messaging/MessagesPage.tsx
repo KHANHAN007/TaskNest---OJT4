@@ -44,6 +44,12 @@ import { ChatMessageImages } from './ChatMessageImages';
 import { ChatInboxTime, ChatTimeline } from './ChatTimeline';
 import { ChatReceiptStatus } from './ChatReceiptStatus';
 import { setChatReplyTarget, useChatComposerState } from './chat-drafts';
+import {
+  deriveTaskDraftFromMessage,
+  extractTaskReferences,
+  togglePinChatMessage,
+  usePinnedChatMessages,
+} from './chat-enhancements';
 const path = (id: number) => areaHref('/messages?conversation=' + id);
 
 export function MessagesPage({ user }: { user: SessionUser }) {
@@ -479,6 +485,8 @@ function Thread({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [highlightMessageId, setHighlightMessageId] = useState<number>();
+  const [taskDraftMessage, setTaskDraftMessage] = useState<ChatMessage | null>(null);
+  const pinnedMessages = usePinnedChatMessages(id);
   const search = useChatResource<ChatMessage[]>(
     searchOpen && debouncedSearch.length >= 2
       ? chatSearchPath(id, debouncedSearch)
@@ -651,6 +659,34 @@ function Thread({
           </p>
         )}
       </header>
+      {pinnedMessages.length > 0 && (
+        <section aria-label="Tin nhắn đã ghim" className="shrink-0 border-b border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const top = pinnedMessages[0];
+                setHighlightMessageId(top.id);
+                setAround(top.id);
+                setBefore(null);
+                setAtBottom(false);
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2 text-left text-ink hover:underline"
+            >
+              <span className="shrink-0 font-bold text-amber-600 dark:text-amber-300">★ Đã ghim ({pinnedMessages.length}):</span>
+              <span className="truncate font-semibold">{pinnedMessages[0].senderName}:</span>
+              <span className="truncate text-muted">{pinnedMessages[0].body}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => togglePinChatMessage(id, { id: pinnedMessages[0].id, sender_name: pinnedMessages[0].senderName, sender_user_id: '', body: pinnedMessages[0].body, created_at: pinnedMessages[0].pinnedAt })}
+              className="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-muted hover:bg-surface hover:text-danger"
+            >
+              Bỏ ghim
+            </button>
+          </div>
+        </section>
+      )}
       {searchOpen && (
         <section aria-label="Tìm tin nhắn trong cuộc trò chuyện" className="shrink-0 border-b border-line bg-panel/50 p-3 sm:px-5">
           <label htmlFor="chat-message-search" className="sr-only">Tìm tin nhắn</label>
@@ -758,21 +794,43 @@ function Thread({
             userId={user}
             unreadAfterId={!before && !around ? unreadAfterId : undefined}
             highlightMessageId={highlightMessageId}
+            pinnedIds={pinnedMessages.map((m) => m.id)}
             onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, id, message) : undefined}
             onReaction={!resource.error ? async (messageId, emoji, remove) => {
               await reactToChatMessage(id, messageId, user, emoji, remove);
               await resource.reload();
             } : undefined}
+            onPin={(message) => togglePinChatMessage(id, message)}
+            onCreateTask={(message) => setTaskDraftMessage(message)}
             renderReceipt={(message) => <ChatReceiptStatus messageId={message.id} user={user} participants={data.participants} />}
             renderMessage={(message, own) => {
               const imageCount = chatImageCount(message);
+              const taskRefs = extractTaskReferences(message.body);
               return (
-                <article className={'w-fit max-w-full space-y-1 rounded-2xl px-3.5 py-2.5 shadow-sm ' + (own ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
+                <article className={'w-fit max-w-full space-y-1.5 rounded-2xl px-3.5 py-2.5 shadow-sm ' + (own ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
                   {!own && data.kind !== 'DIRECT' && <strong className="block break-words text-[11px] text-muted">{message.sender_name}</strong>}
                   {message.body && (
                     <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
                       {message.body}
                     </p>
+                  )}
+                  {taskRefs.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1" aria-label="Thẻ liên kết nhiệm vụ">
+                      {taskRefs.map((ref) => (
+                        <a
+                          key={ref.code}
+                          href={`/tasks/${ref.taskNumber}`}
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-semibold transition ${
+                            own
+                              ? 'border-on-accent/30 bg-on-accent/15 text-on-accent hover:bg-on-accent/25'
+                              : 'border-accent/30 bg-tint text-accent hover:border-accent'
+                          }`}
+                        >
+                          <Icon name="check" size={13} />
+                          <span>#{ref.code} · Mở nhiệm vụ ↗</span>
+                        </a>
+                      ))}
+                    </div>
                   )}
                   <ChatMessageImages conversationId={id} messageId={message.id} userId={user} count={imageCount} />
                 </article>
@@ -781,6 +839,46 @@ function Thread({
           />
         )}
       </div>
+      {taskDraftMessage && (
+        <Modal
+          open
+          onClose={() => setTaskDraftMessage(null)}
+          title="Tạo nhiệm vụ nhanh từ tin nhắn"
+          description="Trích xuất nội dung trao đổi thành nhiệm vụ trong dự án để phân công và theo dõi deadline."
+        >
+          {(() => {
+            const draft = deriveTaskDraftFromMessage(taskDraftMessage);
+            return (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-line bg-panel/50 p-3 text-xs">
+                  <span className="font-semibold text-accent">Tin nhắn gốc từ {taskDraftMessage.sender_name}:</span>
+                  <p className="mt-1 whitespace-pre-wrap text-muted">{taskDraftMessage.body}</p>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-ink">Tiêu đề nhiệm vụ đề xuất</span>
+                  <p className="rounded-xl border border-line bg-surface p-2.5 text-sm font-medium text-ink">{draft.title}</p>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button kind="secondary" onClick={() => setTaskDraftMessage(null)}>
+                    Đóng
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      const targetHref = data?.projectId
+                        ? `/projects/${data.projectId}?tab=tasks`
+                        : '/my-projects';
+                      setTaskDraftMessage(null);
+                      navigateTo(targetHref);
+                    }}
+                  >
+                    {data?.projectId ? 'Mở bảng nhiệm vụ dự án →' : 'Chọn dự án để tạo nhiệm vụ →'}
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
       {!atBottom && !before && !around && (
         <Button kind="ghost" size="sm" onClick={() => setAtBottom(true)}>
           Về tin nhắn mới nhất ↓
