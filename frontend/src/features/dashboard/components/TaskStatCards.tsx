@@ -2,11 +2,11 @@ import type { TaskStat, TaskStatKey } from '../model/dashboard.types';
 
 // Full class names are listed so Tailwind can detect them at build time.
 const statConfig: Record<TaskStatKey, { label: string; href: string; tone: string }> = {
-  in_progress: { label: 'Đang thực hiện', href: '/my-tasks?status=in_progress', tone: 'text-accent' },
-  due_soon: { label: 'Sắp đến hạn', href: '/my-tasks?filter=due_soon', tone: 'text-warning' },
-  overdue: { label: 'Quá hạn thực hiện', href: '/my-tasks?filter=overdue', tone: 'text-danger' },
+  in_progress: { label: 'Đang thực hiện', href: '/my-tasks?scope=active&status=in_progress', tone: 'text-accent' },
+  due_soon: { label: 'Sắp đến hạn', href: '/my-tasks?scope=active&filter=due_soon', tone: 'text-warning' },
+  overdue: { label: 'Quá hạn thực hiện', href: '/my-tasks?scope=active&filter=overdue', tone: 'text-danger' },
   needs_review: { label: 'Cần duyệt', href: '/tasks-needing-review', tone: 'text-warning' },
-  awaiting_review: { label: 'Chờ duyệt', href: '/my-tasks?status=awaiting_review', tone: 'text-review' },
+  awaiting_review: { label: 'Chờ duyệt', href: '/my-tasks?scope=active&status=awaiting_review', tone: 'text-review' },
 };
 
 export function TaskStatCards({ stats }: { stats: TaskStat[] }) {

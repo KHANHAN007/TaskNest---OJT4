@@ -32,6 +32,7 @@ import vn.tasknest.notificationservice.application.mail.NotificationDestination;
 public class BrowserPush {
     private static final Logger LOG = LoggerFactory.getLogger(BrowserPush.class);
     private static final Set<String> HOSTS = Set.of("fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com");
+    private static final int MAX_ATTEMPTS = 3;
     private final JdbcTemplate db;
     private final DeliveryAccess deliveryAccess;
     private final JsonMapper json;
@@ -98,6 +99,8 @@ public class BrowserPush {
               VALUES(?,?,?,?,?,?,?,?,?,?) AS incoming
             ON DUPLICATE KEY UPDATE last_notification_id=IF(browser_push_subscriptions.user_id=incoming.user_id,
                 browser_push_subscriptions.last_notification_id,incoming.last_notification_id),
+              push_attempts=IF(browser_push_subscriptions.user_id=incoming.user_id,browser_push_subscriptions.push_attempts,0),
+              retry_after=IF(browser_push_subscriptions.user_id=incoming.user_id,browser_push_subscriptions.retry_after,NULL),
               user_id=incoming.user_id, public_key=incoming.public_key, auth_secret=incoming.auth_secret,
               work_alerts=incoming.work_alerts, collaboration_alerts=incoming.collaboration_alerts,
               message_alerts=incoming.message_alerts, show_details=incoming.show_details
@@ -141,7 +144,8 @@ public class BrowserPush {
         if (transport == null) return;
         var devices = db.queryForList("""
             SELECT s.* FROM browser_push_subscriptions s
-            WHERE EXISTS (SELECT 1 FROM notifications n WHERE n.recipient_user_id=s.user_id AND n.id>s.last_notification_id)
+            WHERE (s.retry_after IS NULL OR s.retry_after<=UTC_TIMESTAMP(6))
+              AND EXISTS (SELECT 1 FROM notifications n WHERE n.recipient_user_id=s.user_id AND n.id>s.last_notification_id)
             ORDER BY s.checked_at LIMIT 30
             """);
         long deadline = System.nanoTime() + Duration.ofSeconds(8).toNanos();
@@ -169,29 +173,48 @@ public class BrowserPush {
              WHERE recipient_user_id=? AND id>?
              ORDER BY id LIMIT 10
             """, user, cursor);
+        int attempts = ((Number) device.get("push_attempts")).intValue();
         for (var event : events) {
             if (System.nanoTime() >= deadline) return;
             long id = ((Number) event.get("id")).longValue();
-            // Claim before sending so concurrent workers cannot display the same alert.
+            // Lease the current cursor position for one attempt across all replicas.
             if (db.update("""
-                UPDATE browser_push_subscriptions SET last_notification_id=?,checked_at=UTC_TIMESTAMP(6)
-                WHERE endpoint_hash=? AND user_id=? AND last_notification_id=?
-                """, id, key, user, cursor) != 1) return;
+                UPDATE browser_push_subscriptions
+                SET push_attempts=push_attempts+1,retry_after=UTC_TIMESTAMP(6)+INTERVAL 90 SECOND,checked_at=UTC_TIMESTAMP(6)
+                WHERE endpoint_hash=? AND user_id=? AND last_notification_id=? AND push_attempts=?
+                  AND (retry_after IS NULL OR retry_after<=UTC_TIMESTAMP(6))
+                """, key, user, cursor, attempts) != 1) return;
+            int attempt = attempts + 1;
+            if (attempt <= MAX_ATTEMPTS && flag(event, "deliverable") && selected(device, event)) {
+                int status;
+                try {
+                    Long project = number(event.get("project_id"));
+                    Long task = number(event.get("task_id"));
+                    boolean projectCheck = !"work.project-invitation.created".equals(event.get("event_type"))
+                        && "PROJECT_MEMBER".equals(event.get("access_scope"));
+                    status = projectCheck && (project == null || !deliveryAccess.allowed(project, user, task))
+                        ? 204 : send(device, event, id, project, task);
+                } catch (java.io.IOException | org.springframework.web.client.RestClientException unavailable) {
+                    LOG.warn("Browser push temporarily unavailable ({})", unavailable.getClass().getSimpleName());
+                    status = 503;
+                }
+                if (status == 404 || status == 410) {
+                    db.update("""
+                        DELETE FROM browser_push_subscriptions
+                        WHERE endpoint_hash=? AND user_id=? AND last_notification_id=? AND push_attempts=?
+                        """, key, user, cursor, attempt);
+                    return;
+                }
+                if ((status == 429 || status >= 500) && attempt < MAX_ATTEMPTS) return;
+                if (status < 200 || status >= 300) LOG.warn("Browser push provider returned HTTP {}", status);
+            }
+            if (db.update("""
+                UPDATE browser_push_subscriptions
+                SET last_notification_id=?,push_attempts=0,retry_after=NULL,checked_at=UTC_TIMESTAMP(6)
+                WHERE endpoint_hash=? AND user_id=? AND last_notification_id=? AND push_attempts=?
+                """, id, key, user, cursor, attempt) != 1) return;
             cursor = id;
-            if (!flag(event, "deliverable") || !selected(device, event)) continue;
-            Long project = number(event.get("project_id"));
-            Long task = number(event.get("task_id"));
-            if (!"work.project-invitation.created".equals(event.get("event_type")) && "PROJECT_MEMBER".equals(event.get("access_scope"))
-                && (project == null || !deliveryAccess.allowed(project, user, task))) continue;
-            int status = send(device, event, id, project, task);
-            if (status == 404 || status == 410) {
-                db.update("DELETE FROM browser_push_subscriptions WHERE endpoint_hash=? AND user_id=? AND last_notification_id=?", key, user, id);
-                return;
-            }
-            if (status < 200 || status >= 300) {
-                LOG.warn("Browser push provider returned HTTP {}", status);
-                return;
-            }
+            attempts = 0;
         }
     }
 

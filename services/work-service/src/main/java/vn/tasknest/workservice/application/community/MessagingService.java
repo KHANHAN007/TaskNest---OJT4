@@ -116,9 +116,11 @@ public class MessagingService {
         var participants=participants(room);var names=directory.names(new HashSet<>(participants));
         var result=summary(room,actor.userId(),names);result.put("items",items);result.put("nextBefore",more?items.getFirst().get("id"):null);
         result.put("participants",participants.stream().map(u->Map.of("userId",u,"name",names.getOrDefault(u,"Thành viên"),"readId",readId(id,u))).toList());
-        Integer remaining = remainingBeforeFriendship(room, actor.userId());
+        String connection = connectionState(room, actor.userId());
+        Integer remaining = remainingBeforeFriendship(room, actor.userId(), connection);
+        result.put("connectionState", connection);
         result.put("myReadId", readId(id, actor.userId()));
-        result.put("canSend", canSend(room) && !Integer.valueOf(0).equals(remaining));
+        result.put("canSend", (connection == null ? canSend(room) : !"UNAVAILABLE".equals(connection)) && !Integer.valueOf(0).equals(remaining));
         result.put("remainingBeforeFriendship", remaining);
         result.put("myBlocked","DIRECT".equals(room.get("kind"))&&blocked(actor.userId(),peer(room,actor.userId())));
         return result;
@@ -183,8 +185,11 @@ public class MessagingService {
             }
             return ((Number) existing.get("id")).longValue();
         }
-        if (!canSend(room)) throw conflict("Cuộc trò chuyện hiện không thể nhận tin nhắn mới.");
-        if (Integer.valueOf(0).equals(remainingBeforeFriendship(room, actor.userId()))) {
+        String connection = connectionState(room, actor.userId());
+        if (connection == null ? !canSend(room) : "UNAVAILABLE".equals(connection)) {
+            throw conflict("Cuộc trò chuyện hiện không thể nhận tin nhắn mới.");
+        }
+        if (Integer.valueOf(0).equals(remainingBeforeFriendship(room, actor.userId(), connection))) {
             throw conflict("Bạn đã gửi đủ 3 tin nhắn. Hãy kết bạn để tiếp tục trò chuyện.");
         }
         String name = directory.names(Set.of(actor.userId())).get(actor.userId());
@@ -373,12 +378,23 @@ public class MessagingService {
     private Map<String,Object> summary(Map<String,Object> room,String u,Map<String,String> names){long id=((Number)room.get("id")).longValue();var result=new LinkedHashMap<String,Object>();result.put("id",id);result.put("kind",room.get("kind"));result.put("teamId",room.get("team_id"));result.put("projectId",room.get("project_id"));
         String title;if("DIRECT".equals(room.get("kind"))){String other=peer(room,u);title=names.getOrDefault(other,"Thành viên");result.put("peerId",other);}else title=db.queryForObject("TEAM".equals(room.get("kind"))?"SELECT name FROM dev_teams WHERE id=?":"SELECT name FROM projects WHERE id=?",String.class,"TEAM".equals(room.get("kind"))?room.get("team_id"):room.get("project_id"));
         result.put("title",title);result.put("updatedAt",room.get("updated_at"));var last=messageRows(u,"ORDER BY m.id DESC LIMIT 1",id);result.put("lastMessage",last.isEmpty()?null:last.getFirst());result.put("unread",count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id>? AND sender_user_id<>?",id,readId(id,u),u));return result;}
-    private Integer remainingBeforeFriendship(Map<String,Object> room, String user) {
+    private String connectionState(Map<String,Object> room, String user) {
         if (!"DIRECT".equals(room.get("kind"))) return null;
-        if (count("SELECT COUNT(*) FROM account_connections WHERE user_low=? AND user_high=? AND status='ACCEPTED'",
-            room.get("user_low"), room.get("user_high")) != 0) return null;
-        long sent = count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender_user_id=?", room.get("id"), user);
-        return (int) Math.max(0, 3 - sent);
+        if (!canSend(room)) return "UNAVAILABLE";
+        var rows = db.queryForList("SELECT status,requested_by FROM account_connections WHERE user_low=? AND user_high=?",
+            room.get("user_low"), room.get("user_high"));
+        if (rows.isEmpty()) return "NONE";
+        var row = rows.getFirst();
+        if ("ACCEPTED".equals(row.get("status"))) return "ACCEPTED";
+        return user.equals(row.get("requested_by")) ? "OUTGOING" : "INCOMING";
+    }
+
+    private Integer remainingBeforeFriendship(Map<String,Object> room, String user, String connection) {
+        if (connection == null || "ACCEPTED".equals(connection) || "UNAVAILABLE".equals(connection)) return null;
+        long sent = count("""
+            SELECT COUNT(*) FROM (SELECT id FROM chat_messages WHERE conversation_id=? AND sender_user_id=? LIMIT 3) sent
+            """, room.get("id"), user);
+        return 3 - (int) sent;
     }
 
     private boolean canSend(Map<String,Object> room){if("DIRECT".equals(room.get("kind")))return !blocked(room.get("user_low").toString(),room.get("user_high").toString())&&!blocked(room.get("user_high").toString(),room.get("user_low").toString());if("PROJECT".equals(room.get("kind")))return count("SELECT COUNT(*) FROM projects WHERE id=? AND status='ACTIVE'",room.get("project_id"))==1;return true;}

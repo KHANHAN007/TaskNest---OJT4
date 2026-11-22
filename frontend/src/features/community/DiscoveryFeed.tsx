@@ -90,12 +90,16 @@ export function DiscoveryFeed() {
           event.preventDefault();
           navigateTo(feedLink(params, search.trim().startsWith('#')
             ? { skill: search.trim().slice(1).trim(), search: '', page: '' }
-            : { search: search.trim(), page: '' }));
+            : { search: search.trim(), skill: '', page: '' }));
         }}>
           <div className="min-w-0 flex-1">
             <TextField label="Tìm trên bảng tin" placeholder="Tên dự án, đội hoặc #React" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} />
           </div>
-          <Button type="submit" icon="search">Tìm</Button>
+          <Button type="submit" icon="search">{skill ? 'Tìm mọi hashtag' : 'Tìm'}</Button>
+          {skill && <Button type="button" kind="secondary" onClick={() =>
+            navigateTo(feedLink(params, { search: search.trim(), page: '' }))}>
+            Tìm trong #{skill}
+          </Button>}
         </form>
         <nav aria-label="Loại bài đăng" className="flex flex-wrap gap-2">
           {[['ALL', 'Tất cả'], ['REQUEST', 'Tìm đội thực hiện'], ['OPENING', 'Tuyển thành viên']].map(([value, label]) => (

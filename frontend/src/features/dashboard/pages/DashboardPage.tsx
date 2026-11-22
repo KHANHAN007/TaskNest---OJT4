@@ -40,7 +40,7 @@ export function DashboardPage({ data, timer, onCreateTask, onStopTimer }: Dashbo
 
       <div className="overview-columns">
         {[
-          { id: 'dashboard-awaiting', title: 'Chờ duyệt', description: 'Nhiệm vụ của bạn đã gửi và đang chờ duyệt.', tasks: data.awaitingTasks, label: 'Chờ duyệt', href: '/my-tasks?status=awaiting_review' },
+          { id: 'dashboard-awaiting', title: 'Chờ duyệt', description: 'Nhiệm vụ của bạn đã gửi và đang chờ duyệt.', tasks: data.awaitingTasks, label: 'Chờ duyệt', href: '/my-tasks?scope=active&status=awaiting_review' },
           { id: 'dashboard-review', title: 'Cần duyệt', description: 'Nhiệm vụ của người khác trong dự án bạn làm Owner/Manager.', tasks: data.reviewTasks, label: 'Cần bạn duyệt', href: '/tasks-needing-review' },
         ].map(section => <section key={section.id} id={section.id} className="panel scroll-mt-20 p-5">
           <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{section.title}</h2><a className="text-sm font-medium text-accent" href={section.href}>Xem tất cả →</a></div>

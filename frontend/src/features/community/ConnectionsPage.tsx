@@ -7,16 +7,17 @@ import { ChatLink } from '../messaging/ChatLink';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { communityRequest, errorMessage, panelClass, useCommunityResource } from './community.api';
 
-type ConnectionState = 'NONE' | 'INCOMING' | 'OUTGOING' | 'ACCEPTED' | 'UNAVAILABLE';
+export type ConnectionState = 'NONE' | 'INCOMING' | 'OUTGOING' | 'ACCEPTED' | 'UNAVAILABLE';
 type Action = 'REQUEST' | 'ACCEPT' | 'DECLINE' | 'CANCEL' | 'REMOVE';
 type Connection = { userId: string; name: string; state: ConnectionState };
 
-export function ConnectionActions({ userId, onChanged, inChat = false }: {
+export function ConnectionActions({ userId, onChanged, inChat = false, chatState }: {
   userId: string;
-  onChanged?: () => void;
+  onChanged?: () => void | Promise<void>;
+  chatState?: ConnectionState;
   inChat?: boolean;
 }) {
-  const resource = useCommunityResource<ConnectionState>('community/connections/' + userId);
+  const resource = useCommunityResource<ConnectionState>(chatState === undefined ? 'community/connections/' + userId : null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   async function change(action: Action) {
@@ -25,15 +26,15 @@ export function ConnectionActions({ userId, onChanged, inChat = false }: {
     setError('');
     try {
       await communityRequest('community/connections/' + userId, resource.user, { action }, 'PUT');
-      await resource.reload();
-      onChanged?.();
+      if (chatState === undefined) await resource.reload();
+      await onChanged?.();
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
       setPending(false);
     }
   }
-  const state = resource.data;
+  const state = chatState ?? resource.data;
   if (resource.error) return <Button kind="ghost" onClick={() => void resource.reload()}>Tải lại trạng thái kết bạn</Button>;
   if (!state || state === 'UNAVAILABLE' || (inChat && state === 'ACCEPTED')) return null;
   return (

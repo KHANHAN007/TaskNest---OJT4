@@ -360,7 +360,11 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
   ) : pathname === '/tasks-needing-review' ? (
     <TasksNeedingReviewPage tasks={tasks} projects={projects} />
   ) : pathname === '/my-tasks' || pathname === '/tasks' ? (
-    <MyTasksPage tasks={personalTasks} now={now} />
+    <MyTasksPage key={window.location.search} tasks={
+      new URLSearchParams(window.location.search).get('scope') === 'active'
+        ? personalTasks.filter(task => projects.some(project => project.id === task.projectId && project.status === 'ACTIVE'))
+        : personalTasks
+    } now={now} />
   ) : pathname === '/my-projects' || pathname === '/projects' ? (
     <MyProjectsPage progressByProject={progressByProject} />
   ) : route.kind === 'dashboard' ? (

@@ -897,7 +897,7 @@ function Thread({
         </p>
       )}
       {data?.kind === 'DIRECT' && data.peerId && !data.myBlocked && !resource.error && (
-        <ConnectionActions key={data.peerId} userId={data.peerId} inChat onChanged={() => void resource.reload()} />
+        <ConnectionActions key={data.peerId} userId={data.peerId} inChat chatState={data.connectionState} onChanged={resource.reload} />
       )}
       {typeof data?.remainingBeforeFriendship === 'number' && data.canSend && !resource.error && (
         <p className="px-4 pt-2 text-xs text-muted">Còn {data.remainingBeforeFriendship}/3 tin nhắn trước khi kết bạn.</p>
