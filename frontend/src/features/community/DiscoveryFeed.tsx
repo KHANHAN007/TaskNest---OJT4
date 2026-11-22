@@ -5,7 +5,8 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { PageHeader } from '../../shared/ui/PageHeader';
 import { TextField } from '../../shared/ui/TextField';
 import { Pagination } from './CommunityPagination';
-import { dateLabel, panelClass, useCommunityResource } from './community.api';
+import { communityRequest, dateLabel, errorMessage, panelClass, useCommunityResource } from './community.api';
+import { useSession } from '../auth';
 import { splitSkills } from './skill-matching';
 
 type Post = {
@@ -35,9 +36,31 @@ export function DiscoveryFeed() {
   const kind = params.get('kind') === 'REQUEST' || params.get('kind') === 'OPENING' ? params.get('kind')! : 'ALL';
   const page = Math.max(0, Math.min(10000, Math.trunc(Number(params.get('page')) || 0)));
   const [search, setSearch] = useState(query);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const session = useSession();
+  const user = session.status === 'authenticated' ? session.user.id : undefined;
+  const savedOnly = params.get('view') === 'saved' && Boolean(user);
+  const preferences = useCommunityResource<{ saved: string[]; skills: string[] }>(user ? 'community/feed/preferences' : null);
+  const following = preferences.data?.skills.includes(skill.trim().toLowerCase()) ?? false;
   const resource = useCommunityResource<{ items: Post[]; total: number }>(
-    'community/feed?' + new URLSearchParams({ skill, search: query, kind, page: String(page) }),
+    (savedOnly ? 'community/feed/saved?' : 'community/feed?') + new URLSearchParams({ skill, search: query, kind, page: String(page) }),
   );
+  async function updatePreference(path: string, body: unknown) {
+    if (!user || saving) return;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await communityRequest('community/feed/' + path, user, body, 'PUT');
+      await preferences.reload();
+      if (savedOnly) await resource.reload();
+    } catch (error) {
+      setSaveError(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const createPath = '/requests?view=mine&compose=1';
 
   return (
@@ -50,10 +73,18 @@ export function DiscoveryFeed() {
         <a href={resource.user ? createPath : '/login?returnTo=' + encodeURIComponent(createPath)} className="rounded-xl bg-accent px-4 py-3 text-center text-sm font-semibold text-on-accent hover:bg-accent-hover">
           Đăng yêu cầu tìm đội
         </a>
-        <a href="/teams?view=mine" className="rounded-xl border border-line bg-surface px-4 py-3 text-center text-sm font-semibold hover:bg-panel">
+        <a href="/team-management" className="rounded-xl border border-line bg-surface px-4 py-3 text-center text-sm font-semibold hover:bg-panel">
           Tuyển thành viên cho đội
         </a>
       </div>
+      {user && <nav className="flex flex-wrap items-center gap-2" aria-label="Bảng tin của bạn">
+        <a href={feedLink(params, { view: '', page: '' })} className="button secondary" aria-current={!savedOnly ? 'page' : undefined}>Tất cả bài</a>
+        <a href={feedLink(params, { view: 'saved', page: '' })} className="button secondary" aria-current={savedOnly ? 'page' : undefined}>Bài đã lưu</a>
+        {preferences.data?.skills.map(tag => (
+          <a key={tag} href={feedLink(params, { skill: tag, view: '', search: '', page: '' })} className="max-w-full break-words rounded-lg bg-panel px-2 py-1 text-xs font-semibold text-accent">#{tag}</a>
+        ))}
+      </nav>}
+      {(saveError || preferences.error) && <p role="alert" className="text-sm text-danger">{saveError || preferences.error}</p>}
       <div className={panelClass + ' space-y-4'}>
         <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
           event.preventDefault();
@@ -74,6 +105,10 @@ export function DiscoveryFeed() {
         {skill && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <a href={feedLink(params, { skill: '', page: '' })} aria-label={'Bỏ lọc ' + skill} className="max-w-full break-words rounded-lg bg-tint px-3 py-1 font-semibold text-accent">#{skill} ×</a>
+            {preferences.data && skill.length <= 100 && <Button kind="secondary" aria-pressed={following} disabled={saving}
+              onClick={() => void updatePreference('skills', { skill, selected: !following })}>
+              {following ? 'Bỏ theo dõi hashtag' : 'Theo dõi hashtag'}
+            </Button>}
             <a className="font-semibold text-accent hover:underline" href={'/teams?' + new URLSearchParams({ skill })}>Tìm đội có kỹ năng này →</a>
           </div>
         )}
@@ -87,7 +122,7 @@ export function DiscoveryFeed() {
         <p role="status" className="text-muted">Đang tải bảng tin…</p>
       ) : resource.data.items.length === 0 ? (
         <EmptyState
-          title="Chưa có bài đăng phù hợp"
+          title={savedOnly ? 'Chưa có bài đã lưu phù hợp' : 'Chưa có bài đăng phù hợp'}
           description="Thử bỏ bộ lọc hoặc tìm bằng một kỹ năng khác."
           action={<a href="/discovery" className="font-semibold text-accent hover:underline">Xem tất cả bài đăng</a>}
         />
@@ -95,6 +130,7 @@ export function DiscoveryFeed() {
         <div className="space-y-3">
           {resource.data.items.map((post) => {
             const opening = post.kind === 'OPENING';
+            const saved = preferences.data?.saved.includes(post.kind + post.id) ?? false;
             const destination = opening ? `/teams/${post.team_id}?opening=${post.id}` : `/requests/${post.id}`;
             return (
               <article key={post.kind + post.id} className={panelClass + ' min-w-0 space-y-3'}>
@@ -110,9 +146,15 @@ export function DiscoveryFeed() {
                     <a key={tag} href={feedLink(params, { skill: tag, page: '' })} className="max-w-full break-words rounded-lg bg-panel px-2 py-1 text-xs font-medium text-accent hover:bg-tint">#{tag}</a>
                   ))}
                 </div>
-                <a href={destination} className="inline-flex min-h-10 items-center font-semibold text-accent hover:underline">
-                  {opening ? 'Xem vị trí và ứng tuyển →' : 'Xem yêu cầu và gửi đề xuất →'}
-                </a>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <a href={destination} className="inline-flex min-h-10 items-center font-semibold text-accent hover:underline">
+                    {opening ? 'Xem vị trí và ứng tuyển →' : 'Xem yêu cầu và gửi đề xuất →'}
+                  </a>
+                  {preferences.data && <Button kind="secondary" disabled={saving} aria-pressed={saved}
+                    onClick={() => void updatePreference(`saved/${post.kind}/${post.id}`, { selected: !saved })}>
+                    {saved ? 'Bỏ lưu' : 'Lưu bài'}
+                  </Button>}
+                </div>
               </article>
             );
           })}

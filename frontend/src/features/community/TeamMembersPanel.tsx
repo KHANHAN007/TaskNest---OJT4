@@ -54,6 +54,22 @@ export function TeamMembersPanel({
       : null,
   );
   const project = projects.data?.find((item) => String(item.id) === projectId);
+  async function cancelInvitation(userId: string) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setNotice('');
+    try {
+      await communityRequest(base + '/invitations/' + userId, user, undefined, 'DELETE');
+      await pending.reload();
+      setNotice('Đã hủy lời mời.');
+    } catch (cause) {
+      setNotice(errorMessage(cause));
+    } finally {
+      setBusy(false);
+      busyRef.current = false;
+    }
+  }
   function close() {
     if (!busyRef.current) {
       setInviting(false);
@@ -172,6 +188,7 @@ export function TeamMembersPanel({
                   Chờ xác nhận · Hết hạn {dateLabel(item.expires_at)}
                 </p>
               </div>
+              <Button className="ml-auto" kind="secondary" size="sm" disabled={busy} onClick={() => void cancelInvitation(item.user_id)}>Hủy lời mời</Button>
             </div>
           ))
         )}

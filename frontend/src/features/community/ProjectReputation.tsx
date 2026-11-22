@@ -98,7 +98,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                 hàng sẽ xác nhận thông tin hợp tác trước khi nghiệm thu.
               </p>
               <a
-                href="/teams?view=mine"
+                href="/team-management"
                 className="inline-block text-sm font-semibold text-accent"
               >
                 Quản lý hồ sơ đội →

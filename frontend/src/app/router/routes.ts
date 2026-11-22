@@ -12,6 +12,8 @@ const workspacePages: Record<string, string> = {
   '/messages': 'Tin nhắn',
   '/connections': 'Kết nối',
   '/cooperations': 'Hợp tác của tôi',
+  '/team-management': 'Quản lý đội',
+  '/customer-overview': 'Tổng quan khách hàng',
   '/setup': 'Thiết lập tài khoản',
 };
 
@@ -57,6 +59,7 @@ export function resolveRoute(pathname: string): Route {
     ? workspacePages[pathname]
     : undefined;
   if (title) return { kind: 'workspace', title };
+  if (/^\/team-management\/[1-9]\d*$/.test(pathname)) return { kind: 'workspace', title: 'Quản lý đội' };
   if (/^\/join\/[0-9a-f]{64}$/.test(pathname))
     return { kind: 'workspace', title: 'Yêu cầu tham gia dự án' };
   if (/^\/projects\/[^/]+$/.test(pathname))
@@ -104,19 +107,14 @@ export function safeReturnTo(value: string | null) {
 const sharedAreaPages = new Set(['/connections', '/messages', '/notifications', '/profile', '/cooperations']);
 
 export function navigationArea(pathname: string, search = '') {
-  return resolveRoute(pathname).kind === 'community' ||
-    (sharedAreaPages.has(pathname) && new URLSearchParams(search).get('area') === 'discovery')
-    ? 'discovery'
-    : 'work';
+  const area = new URLSearchParams(search).get('area');
+  if (pathname === '/team-management' || pathname.startsWith('/team-management/') || (sharedAreaPages.has(pathname) && area === 'team')) return 'team';
+  return pathname === '/customer-overview' || resolveRoute(pathname).kind === 'community' || (sharedAreaPages.has(pathname) && area === 'discovery') ? 'discovery' : 'work';
 }
 
 export function withNavigationArea(destination: URL, current: Pick<URL, 'pathname' | 'search'>) {
-  if (
-    sharedAreaPages.has(destination.pathname) &&
-    !destination.searchParams.has('area') &&
-    navigationArea(current.pathname, current.search) === 'discovery'
-  ) {
-    destination.searchParams.set('area', 'discovery');
-  }
+  const area = navigationArea(current.pathname, current.search);
+  if (sharedAreaPages.has(destination.pathname) && !destination.searchParams.has('area') && area !== 'work')
+    destination.searchParams.set('area', area);
   return destination;
 }

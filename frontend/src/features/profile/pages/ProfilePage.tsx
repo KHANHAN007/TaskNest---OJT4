@@ -1,4 +1,5 @@
 import { AccountSecurityPanel, LogoutButton, useSession } from '../../auth';
+import { BrowserPushSettings } from '../../notifications/pages/BrowserPushSettings';
 import { ProfileForm } from '../components/ProfileForm';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { AppearanceCard } from '../components/AppearanceCard';
@@ -64,6 +65,7 @@ export function ProfilePage() {
           <div className="min-w-0">
             <ProfileForm key={session.user.id} user={session.user} />
             <AccountSecurityPanel />
+            <BrowserPushSettings key={session.user.id} userId={session.user.id} />
           </div>
           <AppearanceCard />
         </div>

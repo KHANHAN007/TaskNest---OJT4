@@ -18,8 +18,9 @@ public class TaskDetailsService {
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final Clock clock;
+    private final WorkNotificationService notifications;
     private final JsonMapper json=new JsonMapper();
-    public TaskDetailsService(JdbcTemplate db,ProjectPermissionService permissions,Clock clock){this.db=db;this.permissions=permissions;this.clock=clock;}
+    public TaskDetailsService(JdbcTemplate db,ProjectPermissionService permissions,Clock clock,WorkNotificationService notifications){this.db=db;this.permissions=permissions;this.clock=clock;this.notifications=notifications;}
     private WorkException conflict(String text){return new WorkException(HttpStatus.CONFLICT,"TASK_CONFLICT",text);}
     private Map<String,Object> lock(long project,long task,long version){
         var rows=db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE",project,task);
@@ -38,12 +39,14 @@ public class TaskDetailsService {
         if(!old.equals(input.startsOn())&&input.startsOn().isBefore(LocalDate.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh")))))throw conflict("Ngày bắt đầu mới phải từ hôm nay; có thể giữ ngày cũ.");
         if(db.queryForObject("SELECT COUNT(*) FROM project_memberships WHERE project_id=? AND user_id=? AND status='ACTIVE'",Long.class,project,input.assigneeId())!=1)throw conflict("Người phụ trách không còn là thành viên.");
         var now=Timestamp.from(clock.instant());
-        if(!input.assigneeId().equals(before.get("assignee_user_id"))){
+        boolean reassigned = !input.assigneeId().equals(before.get("assignee_user_id"));
+        if(reassigned){
             String previous=(String)before.get("assignee_user_id");
             db.update("INSERT INTO time_entry_locks(user_id) VALUES(?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)",previous);
             db.update("UPDATE time_entries SET ended_at=?,updated_at=?,updated_by=?,version=version+1 WHERE task_id=? AND ended_at IS NULL",now,now,actor.userId(),task);
         }
         db.update("UPDATE tasks SET name=?,description=?,assignee_user_id=?,priority=?,starts_on=?,deadline_on=?,estimated_seconds=?,version=version+1,updated_at=? WHERE id=?",input.title(),input.description(),input.assigneeId(),input.priority(),input.startsOn(),input.deadlineOn(),input.estimatedSeconds(),now,task);
+        if (reassigned) notifications.assigned(project, task, actor.userId(), input.assigneeId());
         audit(project,task,actor.userId(),"TASK_UPDATED",snapshot(before),Map.of("title",input.title(),"description",Objects.toString(input.description(),""),"assigneeId",input.assigneeId(),"priority",input.priority(),"startsOn",input.startsOn().toString(),"deadlineOn",input.deadlineOn().toString(),"estimatedSeconds",input.estimatedSeconds()));
     }
     @Transactional public void block(WorkActor actor,long project,long task,long version,boolean blocked,String reason){

@@ -29,5 +29,17 @@ public class TeamWorkspaceController {
     public WorkResponse<List<Map<String,Object>>> projects(@PathVariable long team,@AuthenticationPrincipal WorkActor actor){return WorkResponse.read(teams.projects(actor,team));}
     @PostMapping("/projects/{project}/members")
     public WorkResponse<Void> assign(@PathVariable long team,@PathVariable long project,@AuthenticationPrincipal WorkActor actor,@Valid @RequestBody Assignment input){check(actor);teams.assign(actor,team,project,input.userIds());return WorkResponse.ok("Đã bố trí thành viên vào dự án.",null);}
+    @DeleteMapping("/invitations/{user}")
+    public WorkResponse<Void> cancel(@PathVariable long team,@PathVariable UUID user,@AuthenticationPrincipal WorkActor actor) {
+        check(actor);teams.cancelInvitation(actor,team,user.toString());return WorkResponse.ok("Đã hủy lời mời.",null);
+    }
+    @DeleteMapping("/members/{user}")
+    public WorkResponse<Void> remove(@PathVariable long team,@PathVariable UUID user,@AuthenticationPrincipal WorkActor actor) {
+        check(actor);teams.removeMember(actor,team,user.toString());return WorkResponse.ok("Đã gỡ thành viên.",null);
+    }
+    @DeleteMapping("/membership")
+    public WorkResponse<Void> leave(@PathVariable long team,@AuthenticationPrincipal WorkActor actor) {
+        check(actor);teams.leave(actor,team);return WorkResponse.ok("Đã rời đội.",null);
+    }
     private void check(WorkActor actor){if(actor==null)throw new WorkException(HttpStatus.UNAUTHORIZED,"UNAUTHENTICATED","Vui lòng đăng nhập.");if(!actor.emailVerified())throw new WorkException(HttpStatus.FORBIDDEN,"EMAIL_NOT_VERIFIED","Vui lòng xác nhận email.");if(!budget.consume(actor.userId(),"TEAM_MEMBERS",30))throw new WorkException(HttpStatus.TOO_MANY_REQUESTS,"RATE_LIMITED","Bạn thao tác quá nhanh. Vui lòng thử lại sau.");}
 }

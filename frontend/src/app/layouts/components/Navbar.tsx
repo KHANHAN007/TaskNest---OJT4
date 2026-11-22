@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { areaHref } from '../../router/location';
+import { areaHref, navigateTo } from '../../router/location';
 import { usePathname } from '../../router/usePathname';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
@@ -33,7 +33,7 @@ export function Navbar({
   const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const notificationsActive = pathname === '/notifications';
-  const discovery = navigationArea(pathname, window.location.search) === 'discovery';
+  const area = navigationArea(pathname, window.location.search);
   const pageTitle =
     /^\/projects\/[^/]+$/.test(pathname) && title !== 'Không gian cá nhân'
       ? title
@@ -61,26 +61,19 @@ export function Navbar({
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
       </button>
-      <nav
-        aria-label="Đường dẫn"
-        className="hidden min-w-0 items-center gap-2 text-xs text-muted sm:flex"
-      >
-        <a
-          href={discovery ? '/teams' : '/dashboard'}
-          className="shrink-0 hover:text-accent"
-        >
-          {discovery ? 'Khám phá' : 'Làm việc'}
-        </a>
-        <Icon name="chevron" size={14} />
-        <strong className="truncate text-ink">{pageTitle}</strong>
+      <nav aria-label="Khu vực TaskNest" className="hidden min-w-0 items-center gap-1 lg:flex">
+        {[['work', '/dashboard', 'Làm việc'], ['discovery', '/discovery', 'Khám phá'], ['team', '/team-management', 'Quản lý đội']].map(([key, href, label]) => (
+          <a key={key} href={guest && key === 'team' ? '/login?returnTo=%2Fteam-management' : href} aria-current={area === key ? 'true' : undefined} className={'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ' + (area === key ? 'bg-tint text-accent' : 'text-muted hover:bg-panel')}>{label}</a>
+        ))}
       </nav>
-      <span className="hidden min-w-0 truncate text-xs font-semibold min-[380px]:inline sm:hidden">
-        {discovery ? 'Khám phá' : 'Làm việc'}
-      </span>
+      <select aria-label="Chuyển khu vực" className="min-w-0 max-w-27 rounded-lg border border-line bg-surface p-1 text-xs text-ink lg:hidden" value={area} onChange={(event) => navigateTo(event.target.value === 'team' ? '/team-management' : event.target.value === 'discovery' ? '/discovery' : '/dashboard')}>
+        <option value="work">Làm việc</option><option value="discovery">Khám phá</option><option value="team">Quản lý đội</option>
+      </select>
+      <span className="hidden min-w-0 truncate text-xs text-muted xl:inline">{pageTitle}</span>
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         {timer && <div className="hidden sm:block">{timer}</div>}
         {actions}
-        <ThemeSwitcher value={theme} onChange={setTheme} />
+        <div className="hidden sm:block"><ThemeSwitcher value={theme} onChange={setTheme} /></div>
         {!guest && (
           <>
             <a

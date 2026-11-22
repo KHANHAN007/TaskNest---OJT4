@@ -37,7 +37,7 @@ public class WorkNotificationService {
             UUID.randomUUID().toString(),recipient,Timestamp.from(clock.instant()),json.writeValueAsString(payload));
     }
     @Transactional(propagation = Propagation.MANDATORY)
-    public void chat(long conversationId, String actor, String recipient) {
+    public void chat(long conversationId, String actor, String recipient, boolean direct) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("userId", recipient);
         payload.put("actorId", actor);
@@ -51,12 +51,18 @@ public class WorkNotificationService {
         payload.put("body", "Mở cuộc trò chuyện để xem và trả lời.");
         payload.put("email", false);
         payload.put("reasons", List.of());
+        payload.put("directMessage", direct);
         payload.put("allowNonMember", true);
         payload.put("expiresAt", clock.instant().plus(Duration.ofDays(7)).toString());
         db.update("""
             INSERT INTO outbox_events(event_id,aggregate_type,aggregate_id,aggregate_version,event_type,schema_version,occurred_at,payload)
             VALUES(?,'Notification',?,0,'work.notification.v2.created',1,?,?)
             """, UUID.randomUUID().toString(), recipient, Timestamp.from(clock.instant()), json.writeValueAsString(payload));
+    }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void assigned(long project, long task, String actor, String recipient) {
+        if (!recipient.equals(actor)) send(project, task, actor, recipient, "work.task.assigned",
+            "Bạn được giao nhiệm vụ", "Mở nhiệm vụ để xem nội dung và thời hạn.", false, List.of(), false);
     }
     public void task(long project,long task,String actor,Collection<String> recipients,String type,String title){task(project,task,actor,recipients,type,title,"Mở nhiệm vụ để xem nội dung và phản hồi.");}
     public void task(long project,long task,String actor,Collection<String> recipients,String type,String title,String body){for(String user:new LinkedHashSet<>(recipients))send(project,task,actor,user,type,title,body,true,List.of(),false);}

@@ -48,6 +48,8 @@ import { usePathname } from './router/usePathname';
 import { RouteContent } from './router/RouteContent';
 
 const CooperationsPage = lazy(() => import('../features/community/CooperationsPage').then((module) => ({ default: module.CooperationsPage })));
+const CustomerOverview = lazy(() => import('../features/community/AreaOverviews').then(module => ({ default: module.CustomerOverview })));
+const TeamManagementPage = lazy(() => import('../features/community/TeamDirectoryPage').then(module => ({ default: module.TeamManagementPage })));
 const ConnectionsPage = lazy(() => import('../features/community/ConnectionsPage').then((module) => ({ default: module.ConnectionsPage })));
 const MessagesPage = lazy(() => import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })));
 const TasksNeedingReviewPage = lazy(() => import('../features/tasks/pages/TasksNeedingReviewPage').then((module) => ({ default: module.TasksNeedingReviewPage })));
@@ -271,6 +273,10 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     <p role="status">Đang mở thiết lập tài khoản…</p>
   ) : pathname === '/setup' && sessionUser ? (
     <OnboardingPage user={sessionUser} />
+  ) : pathname === '/customer-overview' && sessionUser ? (
+    <CustomerOverview />
+  ) : (pathname === '/team-management' || pathname.startsWith('/team-management/')) && sessionUser ? (
+    <TeamManagementPage key={pathname} pathname={pathname} />
   ) : pathname === '/connections' && sessionUser ? (
     <ConnectionsPage />
   ) : pathname === '/cooperations' && sessionUser ? (
@@ -305,8 +311,8 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     </div>
   ) : route.kind === 'profile' ? (
     <ProfilePage />
-  ) : pathname === '/notifications' ? (
-    <NotificationsPage inbox={inbox} />
+  ) : pathname === '/notifications' && sessionUser ? (
+    <NotificationsPage inbox={inbox} userId={sessionUser.id} />
   ) : workspace.loading || (!workspace.data && workspace.error) ? (
     <div
       role="status"

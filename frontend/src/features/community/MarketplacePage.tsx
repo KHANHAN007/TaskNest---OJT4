@@ -1165,7 +1165,7 @@ function RequestProposals({
               <p className={panelClass + ' text-sm'}>
                 Bạn cần đại diện một đội để gửi đề xuất.{' '}
                 <a
-                  href="/teams?view=mine"
+                  href="/team-management"
                   className="font-semibold text-accent"
                 >
                   Tạo hoặc quản lý đội →

@@ -8,6 +8,7 @@ import {
   connectionNavigation,
   discoveryNavigation,
   workNavigation,
+  teamNavigation,
   navigationArea,
   selectedNavigation,
   type NavigationItem,
@@ -42,7 +43,8 @@ function SidebarContent({
   recentProjects,
   unreadMessages,
 }: SidebarContentProps) {
-  const discovery = navigationArea(pathname, search) === 'discovery';
+  const area = navigationArea(pathname, search);
+  const discovery = area === 'discovery';
   const selected = selectedNavigation(pathname, search);
   function group(label: string, items: NavigationItem[]) {
     return (
@@ -131,39 +133,10 @@ function SidebarContent({
         )}
       </div>
       <nav
-        aria-label="Khu vực TaskNest"
-        className="mx-3 mt-3 grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-field p-1"
-      >
-        <a
-          href="/dashboard"
-          aria-current={!discovery ? 'true' : undefined}
-          className={
-            'rounded-lg px-2 py-2 text-center text-xs font-semibold ' +
-            (!discovery
-              ? 'bg-surface text-accent shadow-sm'
-              : 'text-muted hover:text-ink')
-          }
-        >
-          Làm việc
-        </a>
-        <a
-          href="/teams"
-          aria-current={discovery ? 'true' : undefined}
-          className={
-            'rounded-lg px-2 py-2 text-center text-xs font-semibold ' +
-            (discovery
-              ? 'bg-surface text-accent shadow-sm'
-              : 'text-muted hover:text-ink')
-          }
-        >
-          Khám phá
-        </a>
-      </nav>
-      <nav
         aria-label={discovery ? 'Menu khám phá' : 'Menu làm việc'}
         className="flex-1 overflow-y-auto px-3 pb-5"
       >
-        {discovery ? (
+        {area === 'team' ? group('Quản lý đội', teamNavigation) : discovery ? (
           <>
             {group('Khám phá', discoveryNavigation)}
             {!guest && group('Kết nối của tôi', connectionNavigation)}
