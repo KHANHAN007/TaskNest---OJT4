@@ -66,6 +66,32 @@ public class TeamWorkspaceService {
         db.update("UPDATE dev_team_invitations SET status=? WHERE team_id=? AND user_id=?",desired,team,actor.userId());
         notifications.team(team,actor.userId(),roster.get("owner_user_id").toString(),accept?"team.invitation.accepted":"team.invitation.rejected",accept?"Thành viên đã tham gia đội":"Lời mời đội đã bị từ chối","Lời mời vào "+roster.get("name")+" đã được phản hồi. Mở Đội của tôi để xem danh sách thành viên.");
     }
+    @Transactional
+    public void cancelInvitation(WorkActor actor, long team, String user) {
+        owner(actor,team,true);
+        db.update("DELETE FROM dev_team_invitations WHERE team_id=? AND user_id=? AND status='PENDING'",team,user);
+    }
+
+    @Transactional
+    public void removeMember(WorkActor actor, long team, String user) {
+        owner(actor,team,true);
+        remove(team,user);
+    }
+
+    @Transactional
+    public void leave(WorkActor actor, long team) {
+        permissions.requireVerified(actor);
+        one("SELECT id FROM dev_teams WHERE id=? FOR UPDATE",team);
+        remove(team,actor.userId());
+    }
+
+    private void remove(long team,String user) {
+        if(user.equals(one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id")))
+            throw conflict("Không thể gỡ hoặc rời đội khi bạn là chủ đội.");
+        db.update("DELETE FROM dev_team_members WHERE team_id=? AND user_id=?",team,user);
+        // Project membership and contribution history have their own lifecycle.
+    }
+
     public List<Map<String,Object>> projects(WorkActor actor,long team) {
         owner(actor,team,false);
         var projects=db.queryForList("SELECT p.id,p.name FROM projects p JOIN team_engagements e ON e.project_id=p.id WHERE e.team_id=? AND e.status='ACTIVE' AND p.status='ACTIVE' AND (p.owner_user_id=? OR p.manager_user_id=?) ORDER BY p.updated_at DESC LIMIT 100",team,actor.userId(),actor.userId());

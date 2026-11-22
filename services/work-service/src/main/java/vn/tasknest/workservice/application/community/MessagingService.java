@@ -198,7 +198,7 @@ public class MessagingService {
         }
         db.update("UPDATE chat_conversations SET updated_at=UTC_TIMESTAMP(6) WHERE id=?", id);
         for (String recipient : participants(room)) {
-            if (!recipient.equals(actor.userId())) notifications.chat(id, actor.userId(), recipient);
+            if (!recipient.equals(actor.userId())) notifications.chat(id, actor.userId(), recipient, "DIRECT".equals(room.get("kind")));
         }
         return message;
     }

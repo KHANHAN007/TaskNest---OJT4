@@ -1,3 +1,4 @@
+import { UserAvatar } from '../profile/components/UserAvatar';
 import { useState, type ReactNode } from 'react';
 import { errorMessage } from '../community/community.api';
 import { Icon } from '../../shared/ui/Icon';
@@ -73,7 +74,12 @@ export function ChatTimeline({
           </div>
         )}
         <div className={'group/message flex items-end gap-1.5 ' + (own ? 'flex-row-reverse' : '')}>
-          <div className={'flex min-w-0 max-w-[calc(100%-4.5rem)] flex-col ' + (own ? 'items-end' : 'items-start')}>
+          {!own && /^[0-9a-f-]{36}$/.test(message.sender_user_id) && (
+            <a href={'/members/' + message.sender_user_id} aria-label={'Xem hồ sơ ' + message.sender_name} className="mb-5 shrink-0 rounded-full">
+              <UserAvatar userId={message.sender_user_id} name={message.sender_name} publicProfile className="!size-7" />
+            </a>
+          )}
+          <div className={'flex min-w-0 max-w-full flex-col ' + (own ? 'items-end' : 'items-start')}>
             {message.reply_to && (
               <div className="mb-1.5 min-w-0 max-w-full rounded-e-xl border-s-2 border-accent/50 bg-tint px-2.5 py-1.5 text-xs leading-4 text-muted">
                 <span className="block truncate font-semibold text-ink">{message.reply_to.sender_user_id === userId ? 'Bạn' : message.reply_to.sender_name}</span>

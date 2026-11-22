@@ -17,9 +17,10 @@ public class WorkspaceWriteService {
     private final JdbcTemplate db;
     private final ProjectPermissionService permissions;
     private final Clock clock;
+    private final WorkNotificationService notifications;
     private final vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient directory;
-    public WorkspaceWriteService(JdbcTemplate db, ProjectPermissionService permissions, Clock clock, vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient directory) {
-        this.db=db; this.permissions=permissions; this.clock=clock; this.directory=directory;
+    public WorkspaceWriteService(JdbcTemplate db, ProjectPermissionService permissions, Clock clock, vn.tasknest.workservice.infrastructure.identity.IdentityDirectoryClient directory, WorkNotificationService notifications) {
+        this.db=db; this.permissions=permissions; this.clock=clock; this.directory=directory;this.notifications=notifications;
     }
     private WorkException conflict(String message) { return new WorkException(HttpStatus.CONFLICT,"WORK_CONFLICT",message); }
     private WorkException forbidden() { return new WorkException(HttpStatus.FORBIDDEN,"WORK_FORBIDDEN","Bạn không có quyền thực hiện thao tác này."); }
@@ -50,6 +51,7 @@ public class WorkspaceWriteService {
         },key);
         Long id=Objects.requireNonNull(key.getKey()).longValue();
         db.update("INSERT INTO activity_logs(project_id,task_id,actor_user_id,action,entity_type,entity_id,after_data) VALUES(?,?,?,'TASK_CREATED','TASK',?,JSON_OBJECT('assigneeId',?))",projectId,id,actor.userId(),String.valueOf(id),input.assigneeId());
+        notifications.assigned(projectId, id, actor.userId(), input.assigneeId());
         return id;
     }
     private Map<String,Object> task(WorkActor actor, Long projectId, Long taskId) {

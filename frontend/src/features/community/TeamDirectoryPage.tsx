@@ -1,3 +1,7 @@
+import { Modal } from '../../shared/ui/Modal';
+import { TeamOverview } from './AreaOverviews';
+import { ConnectionActions } from './ConnectionsPage';
+import { DiscoveryFeed } from './DiscoveryFeed';
 import { TeamMembersPanel } from './TeamMembersPanel';
 import { DraftButton } from './DraftButton';
 import { composerDraftStorageKey } from './draftStorage';
@@ -37,7 +41,7 @@ export function CommunityPage({ pathname }: { pathname: string }) {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
       <DiscoveryNavigation pathname={pathname} search={window.location.search} />
-      {pathname === '/requests' || pathname.startsWith('/requests/') ? (
+      {pathname === '/discovery' ? <DiscoveryFeed /> : pathname === '/requests' || pathname.startsWith('/requests/') ? (
         <MarketplacePage pathname={pathname} />
       ) : teamId ? (
         <TeamDetails id={teamId} />
@@ -48,6 +52,11 @@ export function CommunityPage({ pathname }: { pathname: string }) {
       )}
     </div>
   );
+}
+
+export function TeamManagementPage({ pathname }: { pathname: string }) {
+  const id = pathname.match(/^\/team-management\/([1-9]\d*)$/)?.[1];
+  return <div className="mx-auto max-w-7xl space-y-5">{id ? <TeamDetails id={id} manage /> : <TeamDirectory manage />}</div>;
 }
 
 function Status({
@@ -76,22 +85,24 @@ function Status({
     );
   return children;
 }
-function TeamDirectory() {
+function TeamDirectory({ manage = false }: { manage?: boolean }) {
+  const skill = (new URLSearchParams(window.location.search).get('skill') ?? '').slice(0, 300);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
-  const [view] = useState(
+  const [legacyView] = useState(
     ['mine', 'recruiting', 'applications'].includes(
       new URLSearchParams(window.location.search).get('view') ?? '',
     )
       ? new URLSearchParams(window.location.search).get('view')!
       : 'all',
   );
+  const view = manage ? 'mine' : legacyView;
   const resource = useCommunityResource<{ items: Team[]; total: number }>(
-    `community/teams?search=${encodeURIComponent(query)}&page=${page}`,
+    view === 'mine' ? null : `community/teams?search=${encodeURIComponent(query)}&page=${page}&skill=${encodeURIComponent(skill)}`,
   );
   const mine = useCommunityResource<MyTeams>(
-    resource.user ? 'community/me' : null,
+    resource.user && view === 'mine' ? 'community/me' : null,
   );
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -118,6 +129,8 @@ function TeamDirectory() {
     }
   }
   const list = view === 'mine' ? mine.data?.teams : resource.data?.items;
+  const ownedFirst = view === 'mine' ? [...(list ?? [])].sort((a, b) =>
+    Number(b.owner_user_id === resource.user) - Number(a.owner_user_id === resource.user)) : list;
   const isMine = view === 'mine';
   if (view === 'recruiting' || view === 'applications')
     return (
@@ -152,27 +165,21 @@ function TeamDirectory() {
             >
               <TeamForm
                 user={resource.user}
-                onSaved={(id) => navigateTo('/teams/' + id)}
+                onSaved={(id) => navigateTo('/team-management/' + id)}
               />
             </ComposerEntry>
           )}
         </div>
       </section>
-      {resource.user && (
-        <div className="flex gap-2" role="group" aria-label="Lọc đội">
-          <Button
-            kind={view === 'all' ? 'primary' : 'secondary'}
-            onClick={() => navigateTo('/teams')}
-          >
-            Khám phá
-          </Button>
-          <Button
-            kind={view === 'mine' ? 'primary' : 'secondary'}
-            onClick={() => navigateTo('/teams?view=mine')}
-          >
-            Đội của tôi
-          </Button>
+      {manage && <TeamOverview />}
+      {!!skill && !isMine && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="max-w-full break-words rounded-lg bg-tint px-3 py-1 font-semibold text-accent">#{skill}</span>
+          <a className="font-semibold text-accent underline" href="/teams">Bỏ lọc kỹ năng</a>
         </div>
+      )}
+      {!manage && isMine && resource.user && (
+        <a href="/team-management" className="button secondary">Mở khu Quản lý đội →</a>
       )}
       {mine.error && (
         <p role="alert" className="text-danger">
@@ -246,20 +253,21 @@ function TeamDirectory() {
       <Status
         error={view === 'mine' ? mine.error : resource.error}
         loading={
-          !resource.data || (view === 'mine' && !!resource.user && !mine.data)
+          view === 'mine' ? !mine.data : !resource.data
         }
         retry={view === 'mine' ? mine.reload : resource.reload}
       >
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {list?.map((team) => (
+          {ownedFirst?.map((team) => (
             <a
               key={team.id}
-              href={'/teams/' + team.id}
+              href={(isMine ? '/team-management/' : '/teams/') + team.id}
               className={panelClass + ' group flex min-h-[270px] flex-col gap-4 rounded-2xl p-5 transition duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-lg'}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="break-words text-lg font-bold tracking-tight group-hover:text-accent">{team.name}</h2>
+                  {isMine && <p className="text-xs font-semibold text-accent">{team.owner_user_id === resource.user ? 'Bạn quản lý' : 'Bạn là thành viên'}</p>}
                   <p className="mt-2 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-muted">{team.description || 'Đội chưa thêm phần giới thiệu.'}</p>
                 </div>
                 <span className={'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (team.accepting_work ? 'bg-success-soft text-success' : 'bg-panel text-muted')}>
@@ -284,8 +292,8 @@ function TeamDirectory() {
         {list?.length === 0 && (
           <div className={panelClass + ' rounded-2xl px-6 py-12 text-center'}>
             <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-tint text-accent">⌕</span>
-            <h2 className="font-semibold">Chưa tìm thấy đội phù hợp</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">Thử rút gọn từ khóa hoặc tìm theo kỹ năng khác để xem thêm hồ sơ đội.</p>
+            <h2 className="font-semibold">{isMine ? 'Bạn chưa tham gia đội nào' : 'Chưa tìm thấy đội phù hợp'}</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">{isMine ? 'Tạo đội của bạn hoặc tìm vị trí đang tuyển để tham gia.' : 'Thử rút gọn từ khóa hoặc tìm theo kỹ năng khác để xem thêm hồ sơ đội.'}</p>
           </div>
         )}
         {view === 'all' && (
@@ -534,20 +542,36 @@ function TeamFact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function TeamDetails({ id }: { id: string }) {
+function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
   const [page, setPage] = useState(0);
   const resource = useCommunityResource<TeamProfile>(
     `community/teams/${id}?page=${page}`,
   );
   const [editing, setEditing] = useState(false);
   const team = resource.data;
+  const memberOfTeam = team?.members.some(member => member.user_id === resource.user);
+  const [membershipError, setMembershipError] = useState('');
+  const [membershipBusy, setMembershipBusy] = useState(false);
+  const [membershipTarget, setMembershipTarget] = useState<string>();
+  async function changeMembership(memberId?: string) {
+    if (membershipBusy) return;
+    setMembershipBusy(true);
+    setMembershipError('');
+    try {
+      await communityRequest('community/teams/' + id + (memberId ? '/members/' + memberId : '/membership'), resource.user, undefined, 'DELETE');
+      setMembershipTarget(undefined);
+      if (memberId) await resource.reload();
+      else navigateTo('/team-management');
+    } catch (cause) { setMembershipError(errorMessage(cause)); }
+    finally { setMembershipBusy(false); }
+  }
+  if (manage && team && !memberOfTeam && !team.isOwner)
+    return <div role="alert" className={panelClass}>Bạn chưa tham gia đội này. <a className="text-accent underline" href={'/teams/' + id}>Xem hồ sơ công khai</a></div>;
   return (
     <Status error={resource.error} loading={!team} retry={resource.reload}>
       {team && (
         <>
-          <a href="/teams" className="text-sm text-accent">
-            ← Khám phá đội dev
-          </a>
+          <a href={manage ? "/team-management" : "/teams"} className="text-sm text-accent">{manage ? "← Quản lý đội" : "← Tìm đội phát triển"}</a>
           <section className={panelClass + ' relative overflow-hidden !p-0'}>
             <div className="h-2 bg-gradient-to-r from-accent via-accent/45 to-transparent" />
             <div className="space-y-5 p-5 sm:p-7">
@@ -586,16 +610,18 @@ function TeamDetails({ id }: { id: string }) {
                     Nhắn cho trưởng đội
                   </ChatLink>
                 )}
-                {team.members.some(
-                  (member) => member.user_id === resource.user,
-                ) && (
+                {manage && memberOfTeam && (
                   <ChatLink destination={{ kind: 'team', id }}>
                     Trò chuyện nội bộ đội
                   </ChatLink>
                 )}
               </div>
             )}
-            {team.isOwner && (
+            {manage && <a href={'/teams/' + id} className="inline-block text-sm font-semibold text-accent">Xem hồ sơ công khai →</a>}
+            {!manage && memberOfTeam && <a href={'/team-management/' + id} className="inline-block text-sm font-semibold text-accent">Mở quản lý đội →</a>}
+            {manage && memberOfTeam && !team.isOwner && <Button kind="danger" disabled={membershipBusy} onClick={() => setMembershipTarget('self')}>Rời đội</Button>}
+            {membershipError && <p role="alert" className="text-sm text-danger">{membershipError}</p>}
+            {manage && team.isOwner && (
               <DraftButton
                 storageKey={
                   resource.user
@@ -660,6 +686,7 @@ function TeamDetails({ id }: { id: string }) {
                       từ khách hàng
                     </p>
                   </a>
+                  {manage && team.isOwner && member.user_id !== team.owner_user_id && <Button kind="danger" size="sm" disabled={membershipBusy} onClick={() => setMembershipTarget(member.user_id)}>Gỡ thành viên</Button>}
                   {resource.user && resource.user !== member.user_id && (
                     <ChatLink destination={{ kind: 'user', id: member.user_id }} className="mt-3 !min-h-9 !px-3 !py-1.5">
                       Nhắn tin
@@ -669,16 +696,22 @@ function TeamDetails({ id }: { id: string }) {
               ))}
             </div>
           </section>
-          {team.isOwner && resource.user && (
-            <TeamMembersPanel
-              team={team}
-              user={resource.user}
-              onChanged={resource.reload}
-            />
+          {manage && team.isOwner && resource.user && (
+            <div id="team-roster" className="scroll-mt-24">
+              <TeamMembersPanel team={team} user={resource.user} onChanged={resource.reload} />
+            </div>
           )}
+          <Modal open={!!membershipTarget} onClose={() => { if (!membershipBusy) setMembershipTarget(undefined); }} title={membershipTarget === 'self' ? 'Rời đội?' : 'Gỡ thành viên?'} description="Quyền và công việc trong các dự án hiện tại được quản lý riêng.">
+            <p className="text-sm text-muted">Người rời đội sẽ mất quyền truy cập phòng chat đội và không thể được bố trí vào dự án mới qua đội này.</p>
+            {membershipError && <p role="alert" className="mt-2 text-sm text-danger">{membershipError}</p>}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button kind="secondary" disabled={membershipBusy} onClick={() => setMembershipTarget(undefined)}>Quay lại</Button>
+              <Button kind="danger" loading={membershipBusy} onClick={() => void changeMembership(membershipTarget === 'self' ? undefined : membershipTarget)}>Xác nhận</Button>
+            </div>
+          </Modal>
           <RecruitmentBoard
             team={id}
-            owner={team.isOwner}
+            owner={manage && team.isOwner}
             onJoined={resource.reload}
           />
           <section className="space-y-3">
@@ -747,6 +780,8 @@ function MemberDetails({ id }: { id: string }) {
               {resource.user && resource.user !== id && (
                 <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>
               )}
+              {resource.user && resource.user !== id && <ConnectionActions userId={id} />}
+              {!member.connectionOnly && (
               <LikeButton
                 type="MEMBER"
                 id={id}
@@ -754,6 +789,8 @@ function MemberDetails({ id }: { id: string }) {
                 liked={member.liked}
                 onChanged={resource.reload}
               />
+              )}
+
             </div>
           </section>
           {resource.user === id && (

@@ -2,6 +2,7 @@
 """Project writes through Gateway + Work + isolated MySQL. Identity is a contract stub.
 Never reads .env, changes live containers, or sends email. Build the two JARs with Java 21 first.
 """
+import base64
 import concurrent.futures
 import http.server
 import json
@@ -110,6 +111,13 @@ def main(workspace=False):
     fake = http.server.ThreadingHTTPServer(('127.0.0.1', 0), IdentityStub)
     threading.Thread(target=fake.serve_forever, daemon=True).start()
 
+    def push_encode(raw):
+        return base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+    push_public_key = push_encode(bytes.fromhex(
+        '046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'
+        '4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'))
+
     def sql(query):
         return command(['docker', 'exec', '-i', container, 'sh', '-c',
                         'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B tasknest_work'], input=query)
@@ -172,7 +180,13 @@ def main(workspace=False):
                     args.append('--eureka.client.enabled=false')
                 if service == 'notification-service':
                     args += ['--tasknest.mail.enabled=false', '--spring.rabbitmq.listener.simple.auto-startup=false', '--spring.rabbitmq.listener.direct.auto-startup=false']
-                launch_env = {**env, 'DB_NAME': 'tasknest_notification'} if service == 'notification-service' else env
+                launch_env = env
+                if service == 'notification-service':
+                    # Public P-256 generator and scalar 1 are test vectors, never production keys.
+                    launch_env = {**env, 'DB_NAME': 'tasknest_notification',
+                                  'PUSH_VAPID_PUBLIC_KEY': push_public_key,
+                                  'PUSH_VAPID_PRIVATE_KEY': push_encode(bytes(31) + bytes([1])),
+                                  'PUSH_VAPID_SUBJECT': 'mailto:fixture@example.invalid'}
                 process = subprocess.Popen(args, env=launch_env, stdout=log, stderr=subprocess.STDOUT)
                 processes.append(process)
                 status_path = '/api/work/status' if service == 'work-service' else '/api/notifications/status' if service == 'notification-service' else '/api/status'
@@ -382,6 +396,26 @@ def main(workspace=False):
                 assert request(notification_port,'unverified',path=inbox_path)[0] == 403
                 assert request(gateway,None,path=inbox_path)[0] == 401
                 assert request(gateway,path=inbox_path)[0] == 200
+                push_settings = inbox_path + '/push/settings'
+                assert request(gateway,None,path=push_settings,method='POST',body={})[0] == 401
+                push_response = request(gateway,path=push_settings,method='POST',body={})
+                assert push_response[0] == 200 and push_response[1].get('publicKey') == push_public_key, push_response
+                push_path = inbox_path + '/push'
+                push_endpoint = 'https://fcm.googleapis.com/fcm/send/tasknest-test-fixture'
+                push_preferences = {'work': True, 'collaboration': False, 'messages': True, 'details': False}
+                push_device = {'endpoint': push_endpoint, 'p256dh': push_public_key,
+                               'auth': push_encode(bytes(16)), 'preferences': push_preferences}
+                assert request(gateway,path=push_path,method='PUT',body={**push_device, 'endpoint': 'https://example.invalid/push'})[0] == 400
+                result = request(gateway,path=push_path,method='PUT',body=push_device)
+                assert result[0] == 204, result
+                result = request(gateway,path=push_path,method='PUT',body=push_device)
+                assert result[0] == 204, result
+                assert request(gateway,'valid-other',path=push_settings,method='POST',body={'endpoint':push_endpoint})[1].get('preferences') is None
+                assert request(gateway,'valid-other',path=push_path,method='DELETE',body={'endpoint':push_endpoint})[0] == 204
+                assert request(gateway,path=push_settings,method='POST',body={'endpoint':push_endpoint})[1]['preferences'] == push_preferences
+                assert request(gateway,path=push_path,method='DELETE',body={'endpoint':push_endpoint})[0] == 204
+                assert request(gateway,path=push_settings,method='POST',body={'endpoint':push_endpoint})[1].get('preferences') is None
+                print('PASS: browser push registration, endpoint validation, privacy settings and account isolation.')
                 inbox=request(notification_port,path=inbox_path)
                 assert inbox[0] == 200 and inbox[1]['unreadCount'] == 1, inbox
                 notification_id=inbox[1]['items'][0]['id']
@@ -422,6 +456,11 @@ def main(workspace=False):
             print('PASS: Gateway + Work authentication boundary, validation, owner assignment, case-insensitive uniqueness, concurrent creation and transaction rollback.')
             print('PASS: Project list, status/role filtering, name search, 10/20/50 pagination, project detail with current role, and outsider/removed-member isolation.')
             print('Identity was a local contract stub; no live database or email service was used.')
+        except Exception:
+            for log in logs:
+                log.seek(0)
+                print('\n'.join(line for line in log if 'Exception' in line or 'ERROR' in line or line.startswith(']'))[-10000:])
+            raise
         finally:
             for process in reversed(processes):
                 process.terminate()

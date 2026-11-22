@@ -199,6 +199,7 @@ def check_messaging(request, sql, project, team):
     assert sql('SELECT COUNT(*) FROM chat_message_images;') == '3'  # rejected or duplicate sends leave no files
     events = json.loads(bytes.fromhex(sql("SELECT HEX(JSON_ARRAYAGG(payload)) FROM outbox_events WHERE payload->>'$.type'='discovery.chat.message';")).decode('utf-8'))
     assert events and all(e['resourceType'] == 'CONVERSATION' and e['resourceId'].isdigit() and '<script>' not in e['body'] and 'Chào bạn' not in e['body'] and not e['email'] and e['userId'] != e['actorId'] for e in events)
+    assert all(e.get('directMessage') == (e['resourceId'] == str(direct)) for e in events)
     print('PASS messaging: private direct/team/project chat, current access, customer collaboration, retries, block/unblock, unread/read receipts, history pagination and transactional private notifications.')
     print('PASS chat images: multipart captions, private binary retrieval, type and size validation, idempotent retries, and access revocation.')
 
@@ -289,6 +290,25 @@ def main():
             request(professional, token=None, expected=401)
             assert request(professional, token="valid-outsider")["configured"] is False
             request(outsider_profile, token=None, expected=404)
+            assert request(outsider_profile)["connectionOnly"]
+            connections = public + "/connections"
+            owner_peer = connections + "/" + base.OUTSIDER
+            outsider_peer = connections + "/" + base.OWNER
+            request(connections, token=None, expected=401)
+            assert request(owner_peer) == "NONE"
+            assert request(owner_peer, body={"action":"REQUEST"}, method="PUT") == "OUTGOING"
+            assert request(owner_peer, body={"action":"REQUEST"}, method="PUT") == "OUTGOING"
+            assert request(outsider_peer, token="valid-outsider") == "INCOMING"
+            assert request(connections, token="valid-outsider")["items"][0]["state"] == "INCOMING"
+            request(owner_peer, body={"action":"ACCEPT"}, method="PUT", expected=409)
+            assert request(outsider_peer, token="valid-outsider", body={"action":"DECLINE"}, method="PUT") == "NONE"
+            assert request(owner_peer, body={"action":"REQUEST"}, method="PUT") == "OUTGOING"
+            assert request(outsider_peer, token="valid-outsider", body={"action":"ACCEPT"}, method="PUT") == "ACCEPTED"
+            assert request(owner_peer) == "ACCEPTED"
+            assert request(connections)["items"][0]["userId"] == base.OUTSIDER
+            assert request(owner_peer, body={"action":"REMOVE"}, method="PUT") == "NONE"
+            assert not request(connections, token="valid-outsider")["items"]
+
             profile_body = {
                 "headline": "Full-stack Developer · React & Java",
                 "about": "Phát triển ứng dụng web và hỗ trợ đội triển khai sản phẩm.",
@@ -383,11 +403,28 @@ def main():
             assert sql(f"SELECT COUNT(*) FROM project_memberships WHERE project_id={project} AND user_id='{base.OUTSIDER}' AND status='ACTIVE';") == '1'
             assert sql(f"SELECT COUNT(*) FROM activity_logs WHERE project_id={project} AND action='TEAM_MEMBER_ASSIGNED';") == '1'
             assert any(item["user_id"] == base.OUTSIDER for item in request(profile)["members"])
+            # Team removal and leaving do not revoke project access.
+            member_path = profile + "/members/" + base.OUTSIDER
+            request(member_path, token="valid-member", method="DELETE", expected=403)
+            request(profile + "/members/" + base.OWNER, method="DELETE", expected=409)
+            request(member_path, method="DELETE")
+            request(member_path, method="DELETE")
+            assert not any(item["user_id"] == base.OUTSIDER for item in request(profile)["members"])
+            request(f"/api/work/projects/{project}", token="valid-outsider")
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            cancel_path = profile + "/invitations/" + base.OUTSIDER
+            request(cancel_path, token="valid-member", method="DELETE", expected=403)
+            request(cancel_path, method="DELETE")
+            request(profile + "/invitations/by-user", body={"userId": base.OUTSIDER})
+            request(profile + "/invitation", token="valid-outsider", body={"value": True}, method="PUT")
+            request(profile + "/membership", token="valid-outsider", method="DELETE")
+            request(f"/api/work/projects/{project}", token="valid-outsider")
             # Restore the outsider fixture after verifying team/project membership transitions.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OUTSIDER}'; DELETE FROM dev_team_members WHERE team_id={team} AND user_id='{base.OUTSIDER}';")
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT", expected=409)
             tasks = f"/api/work/projects/{project}/tasks"
             task = request(tasks, body={"title": "Bàn giao website lịch hẹn", "description": "Hoàn thiện và kiểm thử sản phẩm.", "assigneeId": base.MEMBER, "priority": "HIGH", "startsOn": str(fixture_day), "deadlineOn": str(fixture_day + timedelta(days=14)), "estimatedSeconds": 3600}, expected=201)
+            assert sql(f"SELECT COUNT(*) FROM outbox_events WHERE payload->>'$.type'='work.task.assigned' AND payload->>'$.taskId'='{task}' AND payload->>'$.userId'='{base.MEMBER}'") == "1"
             # Milestone plans, deliveries and customer acceptance use the same project permissions.
             milestones = f"/api/work/projects/{project}/milestones"
             plan = {"title": "Bàn giao website lịch hẹn", "criteria": ["Đặt lịch và tra cứu lịch hẹn hoạt động", "Có hướng dẫn sử dụng và bàn giao mã nguồn"],
@@ -492,8 +529,13 @@ def main():
             detail = market + "/" + str(posted)
             request(detail + "/status", token="valid-other", body={"status": "CLOSED", "version": 0}, method="PUT", expected=400)
             request(detail, token=None, expected=404)
+            assert request(public + "/feed?kind=REQUEST", token=None)["total"] == 0
+
             request(detail + "/status", token="valid-other", body={"status": "OPEN", "version": 0}, method="PUT")
             assert request(detail, token=None)["status"] == "OPEN"
+            requests_in_feed = request(public + "/feed?kind=REQUEST", token=None)["items"]
+            assert any(item["id"] == posted and item["kind"] == "REQUEST" for item in requests_in_feed)
+
             assert request(market, token=None)["total"] == 1
             request(detail, token="valid-outsider", body={**request_body, "version": 1}, method="PUT", expected=403)
             second_team = request(public + "/teams", token="valid-outsider", body={"name": "Đội phát triển độc lập", "description": "Nhận phát triển phần mềm theo yêu cầu.", "skills": "React", "acceptingWork": True}, expected=201)
@@ -619,6 +661,17 @@ def main():
             draft_criteria=json.loads(sql(f"SELECT criteria FROM project_milestones WHERE id={milestone_draft}"))
             assert ''.join(''.join(draft_criteria).split()) == ''.join(long_plan.split())
             assert all(len(part)<=300 for part in draft_criteria) and len(draft_criteria)<=20
+            overview = public + "/overview"
+            request(overview + "/teams", token=None, expected=401)
+            customer_data = request(overview + "/customer", token="valid-other")
+            assert any(item["id"] == awarded_project for item in customer_data["projects"])
+            assert any(item["id"] == milestone_draft for item in customer_data["milestones"])
+            assert not any(item["id"] == awarded_project for item in request(overview + "/customer", token="valid-outsider")["projects"])
+            owned = request(overview + "/teams")
+            assert any(row["id"] == team and row["active_projects"] >= 1 for row in owned["teams"])
+            assert any(row["team_id"] == team and row["user_id"] == base.MEMBER for row in owned["workload"])
+            assert not any(row["id"] == team for row in request(overview + "/teams", token="valid-member")["teams"])
+            print("PASS separate customer and team overviews, scoped to each account.")
             hub = public + "/cooperations"
             assert any(row["project_id"] == awarded_project for row in request(hub)["items"])
             assert any(row["project_id"] == awarded_project for row in request(hub, token="valid-member")["items"])
@@ -657,6 +710,26 @@ def main():
             request(openings, body={**opening_body, "closesOn": "2020-01-01"}, expected=400)
             opening = request(openings, body=opening_body, expected=201)
             assert request(openings, body=opening_body, expected=201) == opening
+            feed = public + "/feed"
+            react_posts = request(feed + "?skill=react", token=None)["items"]
+            assert any(item["kind"] == "OPENING" and item["id"] == opening for item in react_posts)
+            assert not any(item["kind"] == "REQUEST" and item["id"] == posted for item in react_posts)
+            assert request(feed + "?kind=OPENING&skill=Reac", token=None)["total"] == 0
+            request(feed + "?kind=DRAFT", token=None, expected=400)
+            post = react_posts[0]
+            saved_path = f"{feed}/saved/{post['kind']}/{post['id']}"
+            request(saved_path, token=None, body={"selected": True}, method="PUT", expected=401)
+            request(saved_path, body={"selected": True}, method="PUT")
+            request(saved_path, body={"selected": True}, method="PUT")
+            request(feed + "/skills", body={"skill": " React ", "selected": True}, method="PUT")
+            assert request(feed + "/preferences") == {"saved": [post["kind"] + str(post["id"])], "skills": ["react"]}
+            assert request(feed + "/saved")["total"] == 1
+            assert request(feed + "/saved", token="valid-member")["total"] == 0
+            request(saved_path, body={"selected": False}, method="PUT")
+            request(feed + "/skills", body={"skill": "React", "selected": False}, method="PUT")
+            assert request(feed + "/preferences") == {"saved": [], "skills": []}
+            print("PASS private saved posts and followed hashtags.")
+
             opening_path = openings + "/" + str(opening)
             public_opening = next(row for row in request(public + "/openings", token=None)["items"] if row["id"] == opening)
             assert "request_hash" not in public_opening and "applications" not in public_opening
@@ -748,11 +821,16 @@ def main():
             print("PASS discovery notifications: transactional recipients, idempotent retries, precise destinations and private application filters.")
             # Ranking must consider all candidates, not just the first page of newest posts.
             ranking_team = request(public + "/teams", body={"name": "Đội kiểm tra độ phù hợp", "description": "Kiểm chứng kết quả được chấm trên toàn bộ tin đang mở.", "skills": "Java, React", "acceptingWork": True}, expected=201)
+            assert any(row["id"] == ranking_team for row in request(public + "/teams?skill=java", token=None)["items"])
+            assert request(public + "/teams?skill=jav", token=None)["total"] == 0
             ranked_ids=[]
             for index in range(15):
                 body={**opening_body,"title":f"Vị trí kiểm tra toàn cục {index}","skills":"Java" if index==0 else "JavaScript", "workMode":"REMOTE" if index==0 else "ONSITE", "requestId":str(uuid.uuid4())}
                 # Bulk fixtures bypass the write-rate budget, not the search API under test.
                 ranked_ids.append(int(sql(f"INSERT INTO team_openings(team_id,title,description,skills,work_mode,weekly_hours,slots,closes_on,request_id,request_hash) VALUES({ranking_team},'{body['title']}','Tin tuyển dụng kiểm chứng toàn cục.','{body['skills']}','{body['workMode']}',20,1,'{body['closesOn']}','{body['requestId']}',UNHEX(SHA2('fixture',256))); SELECT LAST_INSERT_ID();")))
+            matching_feed = request(feed + "?kind=OPENING&skill=java", token=None)
+            assert any(row["id"] == ranked_ids[0] for row in matching_feed["items"])
+            assert not any(row["id"] in ranked_ids[1:] for row in matching_feed["items"])
             ranked=request(public + "/openings?search=" + urllib.parse.quote("kiểm tra toàn cục") + "&skills=Java&hours=20&sort=MATCH",token=None)
             assert ranked["total"]==15 and len(ranked["items"])==12 and ranked["items"][0]["id"]==ranked_ids[0], (ranked_ids,ranked)
             assert ranked["items"][0]["match_score"]==100 and ranked["items"][1]["match_score"]==15

@@ -95,6 +95,14 @@ export async function logout() {
     if (refreshFlight) await refreshFlight.catch(() => {});
     await requestJson('/api/identity/auth/logout', { method: 'POST', body: {}, csrf: true });
     forgetSession();
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      // A shared browser must stop receiving this account's notifications after logout.
+      void navigator.serviceWorker.getRegistration('/').then(async registration => {
+        if (!registration?.active?.scriptURL.endsWith('/tasknest-push.js')) return;
+        const subscription = await registration.pushManager.getSubscription();
+        await subscription?.unsubscribe();
+      }).catch(() => {});
+    }
     if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel('tasknest-session');
       channel.postMessage('logout'); channel.close();

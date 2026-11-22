@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BrowserPushSettings } from './BrowserPushSettings';
 import { navigateTo } from '../../../app/router/location';
 import { Button } from '../../../shared/ui/Button';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
@@ -19,7 +20,7 @@ function iconCategory(item: NotificationItem) {
 }
 const icons: Record<string, IconName> = { comment: 'message', invite: 'users', warning: 'alert', task: 'check', discovery: 'users' };
 
-export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
+export function NotificationsPage({ inbox, userId }: { inbox: ReturnType<typeof useInbox>; userId: string }) {
   const { unreadOnly, setUnreadOnly, category: filter, setCategory: setFilter } = inbox;
   const [pending, setPending] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +49,7 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
             setPending(true);
             try { await inbox.readAll(); } finally { setPending(false); }
           }}>Đánh dấu tất cả đã đọc</Button>} />
+      <BrowserPushSettings key={userId} userId={userId} />
       <div className="notification-toolbar">
         <div className="segmented" role="group" aria-label="Trạng thái thông báo">
           <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Tất cả <span>{inbox.data?.matchingTotal ?? inbox.data?.total ?? 0}</span></button>

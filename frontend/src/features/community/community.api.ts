@@ -56,6 +56,7 @@ export type TeamProfile = Team & {
   }[];
 };
 export type MemberProfile = {
+  connectionOnly?: boolean;
   user_id: string;
   display_name: string;
   likes: number;

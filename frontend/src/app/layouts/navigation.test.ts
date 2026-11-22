@@ -34,7 +34,8 @@ describe('shared platform navigation', () => {
     expect(selectedNavigation('/teams/7', '')).toBe('/teams');
     expect(selectedNavigation('/messages', '')).toBe('/messages');
     expect(selectedNavigation('/messages', '?area=discovery')).toBe('/messages?area=discovery');
-    expect(connectionNavigation.some(item => item.href === selectedNavigation('/messages', '?area=discovery'))).toBe(true);
+    expect(connectionNavigation.some(item => item.href === selectedNavigation('/messages', '?area=discovery'))).toBe(false);
+    expect(selectedNavigation('/connections', '?area=discovery')).toBe('/connections?area=discovery');
     expect(selectedNavigation('/requests/12', '')).toBe('/requests');
   });
   it('keeps shared destinations in their originating area', () => {
