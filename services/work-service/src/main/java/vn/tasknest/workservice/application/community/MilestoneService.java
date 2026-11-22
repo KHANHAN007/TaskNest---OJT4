@@ -58,7 +58,7 @@ public class MilestoneService {
         var result=new LinkedHashMap<String,Object>();
         result.put("items",items);result.put("counts",totals);result.put("page",page);
         result.put("configured",!engagements.isEmpty());
-        result.put("canManage",writable&&!customer&&access.role()!=ProjectRole.MEMBER);
+        result.put("canManage",writable&&!customer&&access.role().canManage());
         result.put("canReview",writable&&customer);
         result.put("readOnly",!writable);
         return result;

@@ -14,7 +14,7 @@ export interface ProjectApiResponse {
   ownerUserId: string;
   managerUserId: string | null;
   status: ProjectStatus;
-  role: 'OWNER' | 'MANAGER' | 'MEMBER' | ProjectRole;
+  role: 'OWNER' | 'MANAGER' | 'MEMBER' | 'CUSTOMER' | ProjectRole;
   startsOn: string;
   endsOn: string;
   hasAvatar: boolean;

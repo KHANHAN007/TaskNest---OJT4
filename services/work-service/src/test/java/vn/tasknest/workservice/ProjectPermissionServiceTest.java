@@ -50,4 +50,22 @@ class ProjectPermissionServiceTest {
         assertEquals("EMAIL_NOT_VERIFIED",assertThrows(WorkException.class,()->permissions.requireVerified(new WorkActor(MEMBER,false))).code());
         assertEquals("UNAUTHENTICATED",assertThrows(WorkException.class,()->permissions.requireVerified(null)).code());
     }
+    @Test void customerIsProjectScopedAndCannotUseDeveloperOrManagerWrites() {
+        when(members.isCustomer(1L,MEMBER)).thenReturn(true);
+        var actor=new WorkActor(MEMBER,true);
+        assertEquals(ProjectRole.CUSTOMER,permissions.requireMember(1L,actor).role());
+        assertThrows(WorkException.class,()->permissions.requireDeveloper(1L,actor));
+        assertThrows(WorkException.class,()->permissions.requireManager(1L,actor));
+        when(project.getId()).thenReturn(2L);
+        assertEquals(ProjectRole.MEMBER,permissions.resolveRole(project,MEMBER));
+    }
+    @Test void confirmedCustomerRetainsReadAccessAfterMembershipRemoval() {
+        when(members.existsByIdAndStatus(any(),any())).thenReturn(false);
+        when(members.isConfirmedCustomer(1L,MEMBER)).thenReturn(true);
+        when(members.isCustomer(1L,MEMBER)).thenReturn(true);
+        assertEquals(ProjectRole.CUSTOMER,permissions.requireMember(1L,new WorkActor(MEMBER,true)).role());
+        when(project.getStatus()).thenReturn(ProjectStatus.ARCHIVED);
+        assertNotNull(permissions.requireMember(1L,new WorkActor(MEMBER,true)));
+    }
+
 }

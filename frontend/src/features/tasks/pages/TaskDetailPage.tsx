@@ -1,12 +1,11 @@
+import { useTaskOrganization } from '../model/task-organization.api';
 import { TaskSubmissionHistory } from '../components/TaskSubmissionHistory';
 import { TaskUpdateHistory } from '../components/TaskUpdateHistory';
 import { TaskChecklistPanel } from '../components/TaskChecklistPanel';
 import {
   TASK_TAG_PRESETS,
   toggleTaskPin,
-  toggleTaskTag,
   usePinnedTasks,
-  useTaskTags,
 } from '../model/task-organization';
 import { InlineAiHint, useTaskAiBrief } from '../../ai';
 import { AccountName } from '../../profile/components/AccountName';
@@ -37,15 +36,17 @@ export function TaskDetailPage({ task }: { task: Task }) {
   const { timer, now, stopTimer, error: timerError } = useServerTimer();
   const [stopping, setStopping] = useState(false);
   const runningHere = timer?.taskId === task.id;
-  const isAssignee = task.assignee.id === workspace.userId;
+
   const project = useProjects().find(
     (project) => project.id === task.projectId,
   );
+  const isAssignee = task.assignee.id === workspace.userId && project?.role !== 'Customer';
   const active = project?.status === 'ACTIVE';
   const archived = project?.status === 'ARCHIVED';
   const ai = useTaskAiBrief(task, project?.role ?? 'Member', active && !workspace.error);
   const insights = ai.brief?.insights;
-  const tags = useTaskTags(task.id);
+  const organization=useTaskOrganization(workspace.userId,task.projectId,task.id);
+  const tags = organization.data?.tags??[];
   const pinnedIds = usePinnedTasks(workspace.userId);
   const isPinned = pinnedIds.includes(String(task.id));
   const tabId = useId();
@@ -103,7 +104,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
     {archived && <p role="status" className="rounded-xl border border-line bg-panel p-3.5 text-sm text-muted">Dự án đã được lưu trữ. Nhiệm vụ đang ở chế độ chỉ xem; không thể bắt đầu thực hiện hoặc ghi giờ.</p>}
     <div className="detail-layout">
       <div className="detail-main min-w-0">
-        <Panel className="task-heading"><div className="task-kicker mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="text-xs text-muted">{task.code}</span><TaskStatusBadge status={task.status}/></div><button type="button" onClick={() => toggleTaskPin(task.id, workspace.userId)} aria-pressed={isPinned} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${isPinned ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'border-line bg-panel text-muted hover:text-ink'}`}>{isPinned ? '★ Đã ghim ưu tiên' : '☆ Ghim nhiệm vụ'}</button></div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{task.title}</h1><div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Nhãn phân loại nhiệm vụ"><span className="mr-1 text-xs text-muted">Nhãn:</span>{TASK_TAG_PRESETS.map(preset => { const activeTag = tags.includes(preset.id); return <button key={preset.id} type="button" disabled={archived} aria-pressed={activeTag} onClick={() => toggleTaskTag(task.id, preset.id)} className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${activeTag ? 'border-accent bg-tint text-accent shadow-xs' : 'border-line bg-panel/60 text-muted opacity-75 hover:opacity-100'}`}>{activeTag ? `✓ ${preset.label}` : `+ ${preset.label}`}</button>; })}</div><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted">{task.description||'Chưa có mô tả.'}</p>
+        <Panel className="task-heading"><div className="task-kicker mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="text-xs text-muted">{task.code}</span><TaskStatusBadge status={task.status}/></div><button type="button" onClick={() => toggleTaskPin(task.id, workspace.userId)} aria-pressed={isPinned} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${isPinned ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'border-line bg-panel text-muted hover:text-ink'}`}>{isPinned ? '★ Đã ghim ưu tiên' : '☆ Ghim nhiệm vụ'}</button></div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{task.title}</h1><div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Nhãn phân loại nhiệm vụ"><span className="mr-1 text-xs text-muted">Nhãn:</span>{TASK_TAG_PRESETS.map(preset => { const activeTag = tags.includes(preset.id); return <button key={preset.id} type="button" disabled={archived||!organization.data?.canEdit||organization.busy||!!organization.error} aria-pressed={activeTag} onClick={() => void organization.save(data=>({checklist:data.checklist,tags:data.tags.includes(preset.id)?data.tags.filter(tag=>tag!==preset.id):[...data.tags,preset.id]}))} className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${activeTag ? 'border-accent bg-tint text-accent shadow-xs' : 'border-line bg-panel/60 text-muted opacity-75 hover:opacity-100'}`}>{activeTag ? `✓ ${preset.label}` : `+ ${preset.label}`}</button>; })}</div>{organization.error&&<p role="alert" className="mt-2 text-sm text-danger">{organization.error}<button className="ml-2 underline" onClick={()=>void organization.reload()}>Tải lại nhãn</button></p>}<p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted">{task.description||'Chưa có mô tả.'}</p>
 
         <TaskDeadlineAlert task={task} now={now} expanded />
 
@@ -112,6 +113,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
         {!['DONE','CANCELLED'].includes(task.status) && <TaskTimeBudget estimated={task.estimatedHours} logged={task.spentHours} />}
 
         <TaskChecklistPanel
+          projectId={task.projectId}
           taskId={task.id}
           taskTitle={task.title}
           description={task.description}
@@ -147,7 +149,7 @@ export function TaskDetailPage({ task }: { task: Task }) {
         </Panel>
       </div>
       <aside className="detail-side">
-        <Panel className="action-panel"><h2 className="text-xs font-bold uppercase tracking-wider text-accent">Thao tác của bạn</h2><p className="rounded-lg bg-field p-3 text-xs leading-5 text-muted">{!active?'Dự án đang lưu trữ, chỉ cho phép xem.':task.assignee.isCurrentUser?'Bạn là người phụ trách nhiệm vụ này.':project?.role==='Member'?'Bạn đang xem nhiệm vụ của thành viên khác.':'Bạn có quyền quản lý nhiệm vụ.'}</p>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}
+        <Panel className="action-panel"><h2 className="text-xs font-bold uppercase tracking-wider text-accent">Thao tác của bạn</h2><p className="rounded-lg bg-field p-3 text-xs leading-5 text-muted">{!active?'Dự án đang lưu trữ, chỉ cho phép xem.':task.assignee.isCurrentUser?'Bạn là người phụ trách nhiệm vụ này.':project?.role==='Customer'?'Bạn đang theo dõi dự án với tư cách khách hàng.':project?.role==='Member'?'Bạn đang xem nhiệm vụ của thành viên khác.':'Bạn có quyền quản lý nhiệm vụ.'}</p>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}
         {active && isAssignee && task.status === 'IN_PROGRESS' && !task.isBlocked && <InlineAiHint text={insights?.nextStep} existing={[task.decision?.nextStep ?? '', ...(task.decision?.reasons ?? [])]} />}
         {timerError && <p role="alert" className="text-xs text-danger">{timerError}</p>}
         {runningHere ? <Button icon="pause" loading={stopping} className="w-full" onClick={async () => { setStopping(true); try { await stopTimer(); } finally { setStopping(false); } }}>Dừng ghi giờ · {formatDuration(timer.elapsedSeconds)}</Button>

@@ -1,6 +1,6 @@
 export type ProjectStatus = 'ACTIVE' | 'ARCHIVED';
 
-export type ProjectRole = 'Owner' | 'Manager' | 'Member';
+export type ProjectRole = 'Owner' | 'Manager' | 'Member' | 'Customer';
 
 export interface MyProjectItem {
   id: string;

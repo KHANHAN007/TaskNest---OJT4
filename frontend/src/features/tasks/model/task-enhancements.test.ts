@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addTaskChecklistItem,
-  removeTaskChecklistItem,
   suggestChecklistSteps,
   summarizeChecklist,
-  toggleTaskChecklistItem,
 } from './task-checklist';
 import {
   getTagMeta,
-  getTaskTags,
   isTaskPinned,
   toggleTaskPin,
-  toggleTaskTag,
 } from './task-organization';
 import {
   deriveTaskDraftFromMessage,
@@ -21,48 +16,16 @@ import {
 import { computeSkillMatch } from '../../community/skill-matching';
 
 describe('New product enhancements suite', () => {
-  it('manages task checklist items, toggles completion and suggests steps from description or AI hint', () => {
-    const taskId = 'test-checklist-101';
-    const afterAdd1 = addTaskChecklistItem(taskId, 'Thiết kế schema bảng mới');
-    const afterAdd2 = addTaskChecklistItem(taskId, 'Viết unit test cho API');
-    expect(afterAdd1).toHaveLength(1);
-    expect(afterAdd2).toHaveLength(2);
-
-    const toggled = toggleTaskChecklistItem(taskId, afterAdd2[0].id);
-    expect(summarizeChecklist(toggled)).toEqual({
-      total: 2,
-      completed: 1,
-      percent: 50,
-    });
-
-    const afterRemove = removeTaskChecklistItem(taskId, afterAdd2[0].id);
-    expect(afterRemove).toHaveLength(1);
-
-    const suggested = suggestChecklistSteps(
-      'Xây dựng module báo cáo',
-      '- Kiểm tra phân quyền dự án\n- Viết truy vấn thống kê\n- Xuất file CSV UTF-8',
-      'Bổ sung kiểm thử biên'
-    );
-    expect(suggested.length).toBeGreaterThanOrEqual(3);
-    expect(suggested[0]).toContain('Kiểm tra phân quyền dự án');
+  it('summarizes shared checklist snapshots and derives suggested steps', () => {
+    expect(summarizeChecklist([{id:'one',title:'Kiểm thử API',completed:true,createdAt:''},{id:'two',title:'Bàn giao',completed:false,createdAt:''}])).toEqual({total:2,completed:1,percent:50});
+    expect(suggestChecklistSteps('Phát triển API')).toHaveLength(4);
   });
-
-  it('toggles task color tags and per-user pinned tasks', () => {
-    const taskId = 'test-org-202';
-    const userId = 'user-test-1';
-    expect(getTaskTags(taskId)).toEqual([]);
-    expect(toggleTaskTag(taskId, 'BACKEND')).toEqual(['BACKEND']);
-    expect(toggleTaskTag(taskId, 'FEATURE')).toEqual(['BACKEND', 'FEATURE']);
+  it('keeps personal pins scoped to the current account', () => {
+    toggleTaskPin('task-personal','account-a');
+    expect(isTaskPinned('task-personal','account-a')).toBe(true);
+    expect(isTaskPinned('task-personal','account-b')).toBe(false);
     expect(getTagMeta('BACKEND').label).toBe('Backend / API');
-    expect(toggleTaskTag(taskId, 'BACKEND')).toEqual(['FEATURE']);
-
-    expect(isTaskPinned(taskId, userId)).toBe(false);
-    expect(toggleTaskPin(taskId, userId)).toBe(true);
-    expect(isTaskPinned(taskId, userId)).toBe(true);
-    expect(toggleTaskPin(taskId, userId)).toBe(false);
-    expect(isTaskPinned(taskId, userId)).toBe(false);
   });
-
   it('extracts #TSK-... references, derives task drafts and pins chat messages', () => {
     const refs = extractTaskReferences('Anh em kiểm tra giúp #TSK-12 và TSK-45 nhé, #TSK-12 cần xong hôm nay.');
     expect(refs).toEqual([

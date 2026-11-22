@@ -37,8 +37,13 @@ public class RecruitmentService {
         """;
 
     public Map<String,Object> board(WorkActor actor,Long team,String search,int page) {return board(actor,team,search,page,null);}
-    public Map<String,Object> board(WorkActor actor,Long team,String search,int page,Long openingId) {
+    public record MatchCriteria(String skills,int hours,String sort,String mode,int maxHours,int minScore) {
+        public static MatchCriteria defaults(){return new MatchCriteria("",0,"NEWEST","ALL",0,0);}
+    }
+    public Map<String,Object> board(WorkActor actor,Long team,String search,int page,Long openingId) {return board(actor,team,search,page,openingId,MatchCriteria.defaults());}
+    public Map<String,Object> board(WorkActor actor,Long team,String search,int page,Long openingId,MatchCriteria criteria) {
         page(page);
+        if(criteria.skills().length()>1200||criteria.hours()<0||criteria.hours()>168||criteria.maxHours()<0||criteria.maxHours()>168||criteria.minScore()<0||criteria.minScore()>100||!Set.of("NEWEST","MATCH").contains(criteria.sort())||!Set.of("ALL","REMOTE","HYBRID","ONSITE").contains(criteria.mode()))throw invalid("Tiêu chí tìm kiếm không hợp lệ.");
         boolean owner=false;
         if(team!=null) {
             var row=one("SELECT owner_user_id FROM dev_teams WHERE id=?",team);
@@ -49,8 +54,16 @@ public class RecruitmentService {
         if(!owner) condition+=" AND o.status='OPEN' AND o.closes_on>=UTC_DATE() AND (SELECT COUNT(*) FROM team_applications a WHERE a.opening_id=o.id AND a.status='ACCEPTED')<o.slots";
         var parameters=new ArrayList<Object>(Arrays.asList(team,team,search));
         if(openingId!=null){if(openingId<1)throw invalid("Tin tuyển dụng không hợp lệ.");condition+=" AND o.id=?";parameters.add(openingId);}
-        var itemParameters=new ArrayList<Object>(parameters);itemParameters.add(page*12);
-        var items=rows(SUMMARY+condition+" ORDER BY o.id DESC LIMIT 12 OFFSET ?",itemParameters.toArray());
+        if(!criteria.mode().equals("ALL")){condition+=" AND o.work_mode=?";parameters.add(criteria.mode());}
+        if(criteria.maxHours()>0){condition+=" AND o.weekly_hours<=?";parameters.add(criteria.maxHours());}
+        // Score the full eligible result set in MySQL, then filter, order and paginate.
+        String canonical=canonicalSkill("s.skill");
+        String split="CONCAT('[',REPLACE(JSON_QUOTE(REGEXP_REPLACE(o.skills,'[,，;/|]+',',')),',','\",\"'),']')";
+        String cte="WITH preferences AS (SELECT ? user_skills,? available_hours), available AS ("+SUMMARY+condition+"), required_skills AS (SELECT o.id,"+canonical+" skill FROM available o JOIN JSON_TABLE("+split+", '$[*]' COLUMNS(skill VARCHAR(300) PATH '$')) s), counts AS (SELECT id,COUNT(DISTINCT skill) required_count,COUNT(DISTINCT CASE WHEN skill IN (SELECT "+canonical+" FROM preferences u JOIN JSON_TABLE(u.user_skills,'$[*]' COLUMNS(skill VARCHAR(300) PATH '$')) s) THEN skill END) matched_count FROM required_skills WHERE skill<>'' GROUP BY id), scored AS (SELECT o.*,CASE WHEN COALESCE(c.required_count,0)=0 OR JSON_LENGTH(u.user_skills)=0 THEN NULL WHEN u.available_hours=0 THEN ROUND(100.0*c.matched_count/c.required_count) ELSE ROUND(85.0*c.matched_count/c.required_count+IF(o.weekly_hours<=u.available_hours,15,ROUND(15.0*u.available_hours/o.weekly_hours))) END match_score FROM available o LEFT JOIN counts c ON c.id=o.id CROSS JOIN preferences u) ";
+        var all=new ArrayList<Object>();all.add(json.writeValueAsString(Arrays.stream(criteria.skills().split("[,，;/|]+" )).map(String::strip).filter(value->!value.isBlank()).toList()));all.add(criteria.hours());all.addAll(parameters);all.add(criteria.minScore());
+        long total=count(cte+"SELECT COUNT(*) FROM scored WHERE COALESCE(match_score,0)>=?",all.toArray());
+        all.add(page*12);
+        var items=rows(cte+"SELECT * FROM scored WHERE COALESCE(match_score,0)>=? ORDER BY "+(criteria.sort().equals("MATCH")?"match_score DESC,":"")+"id DESC LIMIT 12 OFFSET ?",all.toArray());
         for(var item:items) {
             long opening=((Number)item.get("id")).longValue();
             item.put("isMember",actor!=null&&member(((Number)item.get("team_id")).longValue(),actor.userId()));
@@ -59,7 +72,11 @@ public class RecruitmentService {
                 item.put("myApplication",application.isEmpty()?null:application.getFirst());
             }
         }
-        return Map.of("items",items,"total",count("SELECT COUNT(*) FROM team_openings o JOIN dev_teams t ON t.id=o.team_id"+condition,parameters.toArray()),"page",page);
+        return Map.of("items",items,"total",total,"page",page);
+    }
+
+    private String canonicalSkill(String expression){
+        return "CASE REGEXP_REPLACE(LOWER(TRIM("+expression+")),'[[:space:]]+',' ') WHEN 'reactjs' THEN 'react' WHEN 'react.js' THEN 'react' WHEN 'ts' THEN 'typescript' WHEN 'js' THEN 'javascript' WHEN 'nodejs' THEN 'node' WHEN 'node.js' THEN 'node' WHEN 'springboot' THEN 'spring boot' WHEN 'spring' THEN 'spring boot' WHEN 'postgres' THEN 'postgresql' WHEN 'mysql8' THEN 'mysql' WHEN 'tailwindcss' THEN 'tailwind' WHEN 'tailwind css' THEN 'tailwind' ELSE REGEXP_REPLACE(LOWER(TRIM("+expression+")),'[[:space:]]+',' ') END";
     }
 
     @Transactional
@@ -190,7 +207,7 @@ public class RecruitmentService {
         if(count("SELECT COUNT(*) FROM team_applications WHERE opening_id=? AND status='ACCEPTED'",id)>=((Number)opening.get("slots")).longValue())throw conflict("Vị trí này đã tuyển đủ số lượng.");
     }
     private void notCustomer(long team,String user) {
-        if(count("SELECT COUNT(*) FROM team_engagements WHERE team_id=? AND customer_user_id=?",team,user)>0)throw conflict("Khách hàng của đội không thể gia nhập đội thực hiện để giữ xác thực đánh giá.");
+        if(count("SELECT COUNT(*) FROM team_engagements WHERE team_id=? AND customer_user_id=? AND status IN ('PROPOSED','ACTIVE')",team,user)>0)throw conflict("Bạn đang có hợp tác chưa kết thúc với tư cách khách hàng của đội. Hoàn tất hợp tác trước khi gia nhập đội thực hiện.");
     }
     private boolean member(long team,String user){return count("SELECT COUNT(*) FROM dev_team_members WHERE team_id=? AND user_id=?",team,user)>0;}
     private Map<String,Object> opening(long team,long id){return one("SELECT * FROM team_openings WHERE team_id=? AND id=? FOR UPDATE",team,id);}

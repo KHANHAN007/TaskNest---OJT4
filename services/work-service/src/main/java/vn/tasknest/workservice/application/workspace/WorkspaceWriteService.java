@@ -35,8 +35,9 @@ public class WorkspaceWriteService {
             projectId,taskId,actor,action,String.valueOf(taskId),before,after,now());
     }
     @Transactional public Long createTask(WorkActor actor, Long projectId, CreateTaskRequest input) {
-        ProjectAccess access=permissions.requireWritable(projectId,actor);
-        if (access.role()==ProjectRole.MEMBER && !actor.userId().equals(input.assigneeId())) throw forbidden();
+        ProjectAccess access=permissions.requireDeveloper(projectId,actor);
+        if (!access.role().canManage() && !actor.userId().equals(input.assigneeId())) throw forbidden();
+        if(permissions.isCustomer(projectId,input.assigneeId())) throw conflict("Không phân công công việc phát triển cho đại diện khách hàng.");
         if (input.startsOn().isBefore(LocalDate.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh")))) || input.deadlineOn().isBefore(input.startsOn()))
             throw conflict("Ngày bắt đầu phải từ hôm nay; deadline không trước ngày bắt đầu.");
         if (Boolean.FALSE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM project_memberships WHERE project_id=? AND user_id=? AND status='ACTIVE')",Boolean.class,projectId,input.assigneeId()))) throw conflict("Người phụ trách không còn là thành viên dự án.");
@@ -52,7 +53,7 @@ public class WorkspaceWriteService {
         return id;
     }
     private Map<String,Object> task(WorkActor actor, Long projectId, Long taskId) {
-        permissions.requireWritable(projectId,actor);
+        permissions.requireDeveloper(projectId,actor);
         var rows=db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE",projectId,taskId);
         if(rows.isEmpty()) throw notFound();
         return rows.getFirst();

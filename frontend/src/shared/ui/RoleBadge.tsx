@@ -3,6 +3,7 @@ import { Badge, type BadgeTone } from './Badge';
 const roles: Record<string, { label: string; tone: BadgeTone }> = {
   owner: { label: 'Owner', tone: 'purple' },
   manager: { label: 'Manager', tone: 'green' },
+  customer: { label: 'Khách hàng', tone: 'neutral' },
   member: { label: 'Member', tone: 'blue' },
 };
 

@@ -338,8 +338,9 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                 <section className="space-y-3">
                   <h3 className="text-lg font-semibold">Ghi nhận thành viên</h3>
                   <p className="text-sm text-muted">
-                    Danh sách được ghi nhận từ các nhiệm vụ đã hoàn thành khi
-                    nghiệm thu. Lời ghi nhận sẽ xuất hiện trên hồ sơ thành viên.
+                    Danh sách được chốt từ nhiệm vụ hoàn thành, các lần nộp đã
+                    được duyệt và giờ làm trên những nhiệm vụ đó, kể cả người đã
+                    rời đội. Lời ghi nhận sẽ xuất hiện trên hồ sơ thành viên.
                   </p>
                   {data.contributors?.length ? (
                     data.contributors.map((member) => (
@@ -615,6 +616,7 @@ function RecognitionForm({
       >
         {member.display_name}
       </a>
+      {(member.completed_tasks != null || member.tracked_seconds != null) && <p className="text-xs text-muted">Dấu vết khi nghiệm thu: {member.completed_tasks ?? 0} nhiệm vụ hoàn thành · {((member.tracked_seconds ?? 0) / 3600).toLocaleString('vi-VN', {maximumFractionDigits: 1})} giờ đã ghi nhận trên nhiệm vụ hoàn thành.</p>}
       <fieldset>
         <legend className="mb-2 text-sm">Điểm mạnh bạn ghi nhận</legend>
         <div className="flex flex-wrap gap-3">

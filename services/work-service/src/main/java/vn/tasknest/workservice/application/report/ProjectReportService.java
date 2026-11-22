@@ -48,7 +48,7 @@ public class ProjectReportService {
         Instant start = from.atStartOfDay(BUSINESS_ZONE).toInstant();
         Instant end = to.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
         if (end.isAfter(now)) end = now;
-        boolean manager = access.role() != ProjectRole.MEMBER;
+        boolean manager = access.role().canManage();
         Map<String, Object> params = new HashMap<>();
         params.put("project", projectId);
         params.put("user", actor.userId());

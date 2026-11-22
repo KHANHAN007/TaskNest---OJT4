@@ -1,3 +1,5 @@
+import { useTaskOrganization } from '../model/task-organization.api';
+import { useWorkspace } from '../../workspace';
 import { AccountName } from '../../profile/components/AccountName';
 import { TaskDeadlineAlert } from './TaskDeadlineAlert';
 import type { ReactNode } from 'react';
@@ -6,8 +8,8 @@ import { UserAvatar as Avatar } from '../../profile/components/UserAvatar';
 import { Badge } from '../../../shared/ui/Badge';
 import { TaskPriorityBadge } from './TaskStatusBadge';
 import type { Task } from '../model/task.types';
-import { summarizeChecklist, useTaskChecklist } from '../model/task-checklist';
-import { getTagMeta, toggleTaskPin, usePinnedTasks, useTaskTags } from '../model/task-organization';
+import { summarizeChecklist } from '../model/task-checklist';
+import { getTagMeta, toggleTaskPin, usePinnedTasks } from '../model/task-organization';
 
 export function KanbanTaskContent({ task, actions }: { task: Task; actions?: ReactNode }) {
   const open = !['DONE', 'CANCELLED'].includes(task.status);
@@ -16,9 +18,11 @@ export function KanbanTaskContent({ task, actions }: { task: Task; actions?: Rea
   const deadline = task.deadline && /^\d{4}-\d{2}-\d{2}$/.test(task.deadline)
     ? new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${task.deadline}T00:00:00+07:00`))
     : task.deadline || 'Chưa đặt hạn';
-  const checklist = summarizeChecklist(useTaskChecklist(task.id));
-  const tags = useTaskTags(task.id);
-  const pinned = usePinnedTasks().includes(String(task.id));
+  const workspace=useWorkspace();
+  const shared=useTaskOrganization(workspace.userId,task.projectId,task.id);
+  const tags = shared.data?.tags??[];
+  const checklist=summarizeChecklist(shared.data?.checklist??[]);
+  const pinned = usePinnedTasks(workspace.userId).includes(String(task.id));
   return <>
     <div className="task-card-top">
       <span className="inline-flex items-center gap-1.5">

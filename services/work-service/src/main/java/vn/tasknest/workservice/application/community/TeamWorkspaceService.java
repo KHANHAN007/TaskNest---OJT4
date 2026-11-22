@@ -95,7 +95,7 @@ public class TeamWorkspaceService {
         return row;
     }
     private boolean member(long team,String user){return count("SELECT COUNT(*) FROM dev_team_members WHERE team_id=? AND user_id=?",team,user)>0;}
-    private boolean customer(long team,String user){return count("SELECT COUNT(*) FROM team_engagements WHERE team_id=? AND customer_user_id=?",team,user)>0;}
+    private boolean customer(long team,String user){return count("SELECT COUNT(*) FROM team_engagements WHERE team_id=? AND customer_user_id=? AND status IN ('PROPOSED','ACTIVE')",team,user)>0;}
     private boolean pending(long team,String user){return count("SELECT COUNT(*) FROM dev_team_invitations WHERE team_id=? AND user_id=? AND status='PENDING' AND created_at>?",team,user,expiryCutoff())>0;}
     private Instant instant(Object value){return value instanceof Timestamp timestamp?timestamp.toInstant():((LocalDateTime)value).toInstant(ZoneOffset.UTC);}
     private Timestamp expiryCutoff(){return Timestamp.from(clock.instant().minus(Duration.ofDays(7)));}

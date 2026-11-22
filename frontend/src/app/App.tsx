@@ -1,3 +1,4 @@
+import { CooperationsPage } from '../features/community/CooperationsPage';
 import { MessagesPage } from '../features/messaging/MessagesPage';
 import { TasksNeedingReviewPage } from '../features/tasks/pages/TasksNeedingReviewPage';
 import { OnboardingPage } from '../features/profile/pages/OnboardingPage';
@@ -264,6 +265,8 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     <p role="status">Đang mở thiết lập tài khoản…</p>
   ) : pathname === '/setup' && sessionUser ? (
     <OnboardingPage user={sessionUser} />
+  ) : pathname === '/cooperations' && sessionUser ? (
+    <CooperationsPage />
   ) : pathname === '/messages' && sessionUser ? (
     <MessagesPage user={sessionUser} />
   ) : route.kind === 'community' ? (

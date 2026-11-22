@@ -1,5 +1,6 @@
 export type SkillMatchResult = {
   score: number;
+  assessable: boolean;
   matchedSkills: string[];
   missingSkills: string[];
   hoursCompatible: boolean;
@@ -26,7 +27,9 @@ export function normalizeSkill(raw: string): string {
   return SKILL_ALIASES[cleaned] ?? cleaned;
 }
 
-export function splitSkills(raw: string | string[] | undefined | null): string[] {
+export function splitSkills(
+  raw: string | string[] | undefined | null,
+): string[] {
   if (!raw) return [];
   const list = Array.isArray(raw) ? raw : raw.split(/[,，;/|]+/);
   const seen = new Set<string>();
@@ -47,19 +50,20 @@ export function computeSkillMatch(
   requiredSkillsRaw: string | string[],
   userSkillsRaw: string | string[],
   requiredWeeklyHours?: number,
-  userAvailableHours?: number
+  userAvailableHours?: number,
 ): SkillMatchResult {
   const required = splitSkills(requiredSkillsRaw);
   const userSkills = splitSkills(userSkillsRaw);
   const userNormalized = new Set(userSkills.map(normalizeSkill));
 
-  if (required.length === 0) {
+  if (required.length === 0 || userSkills.length === 0) {
     return {
-      score: 100,
+      score: 0,
+      assessable: false,
       matchedSkills: [],
       missingSkills: [],
       hoursCompatible: true,
-      summaryLabel: 'Phù hợp 100%',
+      summaryLabel: 'Chưa đủ thông tin để đánh giá',
     };
   }
 
@@ -68,9 +72,7 @@ export function computeSkillMatch(
 
   for (const req of required) {
     const reqNorm = normalizeSkill(req);
-    const matched =
-      userNormalized.has(reqNorm) ||
-      [...userNormalized].some((u) => u.includes(reqNorm) || reqNorm.includes(u));
+    const matched = userNormalized.has(reqNorm);
     if (matched) matchedSkills.push(req);
     else missingSkills.push(req);
   }
@@ -81,13 +83,27 @@ export function computeSkillMatch(
     !userAvailableHours ||
     userAvailableHours >= requiredWeeklyHours;
 
-  let score = Math.round(skillRatio * 85 + (hoursCompatible ? 15 : Math.min(15, Math.round((userAvailableHours ?? 0) / (requiredWeeklyHours || 1) * 15))));
+  const hoursKnown = !!requiredWeeklyHours && !!userAvailableHours;
+  let score = hoursKnown
+    ? Math.round(
+        skillRatio * 85 +
+          (hoursCompatible
+            ? 15
+            : Math.min(
+                15,
+                Math.round(
+                  ((userAvailableHours ?? 0) / (requiredWeeklyHours || 1)) * 15,
+                ),
+              )),
+      )
+    : Math.round(skillRatio * 100);
   if (matchedSkills.length === 0) score = Math.min(score, 15);
   score = Math.max(0, Math.min(100, score));
 
   const summaryLabel = `Phù hợp ${score}% · Khớp ${matchedSkills.length}/${required.length} kỹ năng`;
   return {
     score,
+    assessable: true,
     matchedSkills,
     missingSkills,
     hoursCompatible,
@@ -95,27 +111,46 @@ export function computeSkillMatch(
   };
 }
 
-const PROFILE_SKILLS_KEY = 'tasknest:my-matching-skills';
-const DEFAULT_USER_SKILLS = 'React, TypeScript, Spring Boot, Java, MySQL, Docker, Tailwind CSS';
-
-export function getSavedMatchingSkills(): { skills: string; weeklyHours: number } {
+import type { ProfessionalProfile } from '../profile/model/professional-profile';
+const PROFILE_SKILLS_KEY = 'tasknest:matching-criteria:';
+export function getSavedMatchingSkills(
+  user?: string,
+  profile?: ProfessionalProfile,
+): { skills: string; weeklyHours: number } {
+  const base = {
+    skills: (profile?.skills ?? []).join(', '),
+    weeklyHours: profile?.weekly_hours ?? 0,
+  };
+  if (!user) return { skills: '', weeklyHours: 0 };
   try {
-    const raw = window.localStorage.getItem(PROFILE_SKILLS_KEY);
-    if (!raw) return { skills: DEFAULT_USER_SKILLS, weeklyHours: 25 };
+    const raw = window.localStorage.getItem(PROFILE_SKILLS_KEY + user);
+    if (!raw) return base;
     const parsed = JSON.parse(raw) as { skills?: string; weeklyHours?: number };
     return {
-      skills: typeof parsed.skills === 'string' && parsed.skills.trim() ? parsed.skills : DEFAULT_USER_SKILLS,
-      weeklyHours: typeof parsed.weeklyHours === 'number' && parsed.weeklyHours > 0 ? parsed.weeklyHours : 25,
+      skills: typeof parsed.skills === 'string' ? parsed.skills : base.skills,
+      weeklyHours:
+        typeof parsed.weeklyHours === 'number' &&
+        parsed.weeklyHours >= 0 &&
+        parsed.weeklyHours <= 168
+          ? parsed.weeklyHours
+          : base.weeklyHours,
     };
   } catch {
-    return { skills: DEFAULT_USER_SKILLS, weeklyHours: 25 };
+    return base;
   }
 }
-
-export function saveMatchingSkills(skills: string, weeklyHours: number) {
+export function saveMatchingSkills(
+  skills: string,
+  weeklyHours: number,
+  user?: string,
+) {
+  if (!user) return;
   try {
-    window.localStorage.setItem(PROFILE_SKILLS_KEY, JSON.stringify({ skills, weeklyHours }));
+    window.localStorage.setItem(
+      PROFILE_SKILLS_KEY + user,
+      JSON.stringify({ skills, weeklyHours }),
+    );
   } catch {
-    // Ignore storage error
+    /* Criteria remain usable in memory. */
   }
 }

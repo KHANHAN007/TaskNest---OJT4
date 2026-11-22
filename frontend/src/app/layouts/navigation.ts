@@ -15,6 +15,7 @@ export const workNavigation: NavigationItem[] = [
   { href: '/my-tasks', label: 'Công việc của tôi', icon: 'check', badge: true },
   { href: '/tasks-needing-review', label: 'Nhiệm vụ cần duyệt', icon: 'list' },
   { href: '/my-projects', label: 'Dự án của tôi', icon: 'folder' },
+  {href:'/cooperations',label:'Hợp tác của tôi',icon:'users'},
   messages,
   { href: '/my-time', label: 'Giờ làm của tôi', icon: 'clock' },
   {
@@ -30,6 +31,7 @@ export const discoveryNavigation: NavigationItem[] = [
   { href: '/teams?view=recruiting', label: 'Cơ hội tham gia', icon: 'plus' },
 ];
 export const connectionNavigation: NavigationItem[] = [
+  {href:'/cooperations?area=discovery',label:'Hợp tác của tôi',icon:'users'},
   discoveryMessages,
   { href: '/requests?view=mine', label: 'Yêu cầu đã đăng', icon: 'folder' },
   { href: '/teams?view=mine', label: 'Đội của tôi', icon: 'users' },
@@ -37,6 +39,7 @@ export const connectionNavigation: NavigationItem[] = [
 ];
 
 export function selectedNavigation(pathname: string, search: string) {
+  if (pathname === '/cooperations') return new URLSearchParams(search).get('area') === 'discovery'?'/cooperations?area=discovery':'/cooperations';
   if (pathname === '/messages')
     return new URLSearchParams(search).get('area') === 'discovery'
       ? '/messages?area=discovery'

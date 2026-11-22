@@ -14,10 +14,8 @@ export const TASK_TAG_PRESETS: TaskTagPreset[] = [
   { id: 'HOTFIX', label: 'Cần gấp', tone: 'amber' },
 ];
 
-const TAGS_PREFIX = 'tasknest:task-tags:';
 const PINS_PREFIX = 'tasknest:pinned-tasks:';
 const listeners = new Set<() => void>();
-const tagsCache = new Map<string, string[]>();
 const pinsCache = new Map<string, string[]>();
 
 function emit() {
@@ -27,46 +25,6 @@ function emit() {
 export function subscribeTaskOrganization(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-export function getTaskTags(taskId: string): string[] {
-  const key = String(taskId);
-  const cached = tagsCache.get(key);
-  if (cached) return cached;
-  try {
-    const raw = window.localStorage.getItem(TAGS_PREFIX + key);
-    if (!raw) {
-      const empty: string[] = [];
-      tagsCache.set(key, empty);
-      return empty;
-    }
-    const parsed = JSON.parse(raw) as unknown;
-    const normalized = Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-      : [];
-    tagsCache.set(key, normalized);
-    return normalized;
-  } catch {
-    const empty: string[] = [];
-    tagsCache.set(key, empty);
-    return empty;
-  }
-}
-
-export function toggleTaskTag(taskId: string, tagId: string): string[] {
-  const clean = tagId.trim();
-  if (!clean) return getTaskTags(taskId);
-  const current = getTaskTags(taskId);
-  const exists = current.includes(clean);
-  const next = exists ? current.filter((item) => item !== clean) : [...current, clean];
-  tagsCache.set(String(taskId), next);
-  try {
-    window.localStorage.setItem(TAGS_PREFIX + String(taskId), JSON.stringify(next));
-  } catch {
-    // Keep in-memory state
-  }
-  emit();
-  return next;
 }
 
 export function getTagMeta(tagId: string): TaskTagPreset {
@@ -121,14 +79,6 @@ export function toggleTaskPin(taskId: string, userId = 'default'): boolean {
   }
   emit();
   return !pinned;
-}
-
-export function useTaskTags(taskId: string) {
-  return useSyncExternalStore(
-    subscribeTaskOrganization,
-    () => getTaskTags(taskId),
-    () => []
-  );
 }
 
 export function usePinnedTasks(userId = 'default') {

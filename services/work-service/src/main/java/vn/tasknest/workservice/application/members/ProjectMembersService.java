@@ -29,7 +29,7 @@ public class ProjectMembersService {
     private WorkException conflict(String text) { return new WorkException(HttpStatus.CONFLICT,"MEMBER_CONFLICT",text); }
     private WorkException forbidden() { return new WorkException(HttpStatus.FORBIDDEN,"PROJECT_FORBIDDEN","Bạn không có quyền thực hiện thao tác này."); }
     private WorkException missing() { return new WorkException(HttpStatus.NOT_FOUND,"MEMBER_NOT_FOUND","Không tìm thấy dữ liệu trong dự án."); }
-    private void manager(ProjectAccess access) { if(access.role()==ProjectRole.MEMBER) throw forbidden(); }
+    private void manager(ProjectAccess access) { if(!access.role().canManage()) throw forbidden(); }
     private void audit(Long project,String actor,String action,String id) {
         db.update("INSERT INTO activity_logs(project_id,actor_user_id,action,entity_type,entity_id,created_at) VALUES(?,?,?,'PROJECT_MEMBER',?,?)",project,actor,action,id,now());
     }
@@ -53,7 +53,7 @@ public class ProjectMembersService {
         },projectId,size,page*size);
         Set<String> ids=new HashSet<>(); items.forEach(i->{ids.add(i.userId());if(i.actorId()!=null)ids.add(i.actorId());});
         var names=directory.names(ids);
-        return new Snapshot(items.stream().map(i->new Item(i.id(),i.userId(),names.getOrDefault(i.userId(),i.userId()),i.role(),i.status(),i.actorId(),names.get(i.actorId()),i.createdAt(),i.expiresAt(),i.reason())).toList(),total,page,size,access.role().name(),access.project().getStatus().name().equals("ARCHIVED"));
+        return new Snapshot(items.stream().map(i->new Item(i.id(),i.userId(),names.getOrDefault(i.userId(),i.userId()),(permissions.isCustomer(projectId,i.userId())?"Customer":i.role()),i.status(),i.actorId(),names.get(i.actorId()),i.createdAt(),i.expiresAt(),i.reason())).toList(),total,page,size,access.role().name(),access.project().getStatus().name().equals("ARCHIVED"));
     }
     @Transactional
     public Long invite(WorkActor actor,Long project,String email) {
@@ -99,6 +99,7 @@ public class ProjectMembersService {
         // requireOwner permits archived reads; writes must additionally require ACTIVE.
         permissions.requireWritable(project,actor);
         if(user.equals(access.project().getOwnerUserId())) throw conflict("Không thể thay đổi vai trò Owner.");
+        if(permissions.isCustomer(project,user)) throw conflict("Khách hàng của dự án được quản lý qua quan hệ hợp tác, không thể xoá hoặc đổi vai trò như thành viên dev.");
         activeMember(project,user);
         String previous=access.project().getManagerUserId();
         if(role.equals("Manager")&&user.equals(previous)||role.equals("Member")&&!user.equals(previous))return;
@@ -114,6 +115,7 @@ public class ProjectMembersService {
     public void remove(WorkActor actor,Long project,String user) {
         var access=permissions.requireOwner(project,actor); permissions.requireWritable(project,actor);
         if(user.equals(access.project().getOwnerUserId())) throw conflict("Không thể xóa Owner.");
+        if(permissions.isCustomer(project,user)) throw conflict("Khách hàng của dự án được quản lý qua quan hệ hợp tác, không thể xoá hoặc đổi vai trò như thành viên dev.");
         activeMember(project,user);
         if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM tasks WHERE project_id=? AND assignee_user_id=? AND status NOT IN ('DONE','CANCELLED'))",Boolean.class,project,user))) throw conflict("Không thể xóa thành viên vì còn "+db.queryForObject("SELECT COUNT(*) FROM tasks WHERE project_id=? AND assignee_user_id=? AND status NOT IN ('DONE','CANCELLED')",Long.class,project,user)+" nhiệm vụ đang phụ trách. Cần phân công lại hoặc xử lý xong.");
         db.update("UPDATE projects SET manager_user_id=NULL,version=version+1,updated_at=? WHERE id=? AND manager_user_id=?",now(),project,user);

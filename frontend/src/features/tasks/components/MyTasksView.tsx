@@ -1,3 +1,5 @@
+import { useWorkspace } from '../../workspace';
+import { useTaskOrganizations } from '../model/task-organization.api';
 import { TaskDeadlineAlert } from './TaskDeadlineAlert';
 import { useState } from 'react';
 import { Pagination } from '../../../shared/ui/Pagination';
@@ -8,7 +10,6 @@ import { TaskStatusBadge } from './TaskStatusBadge';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import {
   getTagMeta,
-  getTaskTags,
   TASK_TAG_PRESETS,
   toggleTaskPin,
   usePinnedTasks,
@@ -21,6 +22,8 @@ export function MyTasksView({
   tasks: MyTaskItem[];
   now: number;
 }) {
+  const workspace=useWorkspace();
+  const sharedTags=useTaskOrganizations(workspace.userId,tasks);
   const [page, setPage] = useState(0);
   const [deadlineFilter, setDeadlineFilter] = useState(
     () => new URLSearchParams(window.location.search).get('filter') ?? 'ALL',
@@ -39,7 +42,7 @@ export function MyTasksView({
   const [selectedTag, setSelectedTag] = useState<string>('ALL');
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState('deadline_asc');
-  const pinnedIds = usePinnedTasks();
+  const pinnedIds = usePinnedTasks(workspace.userId);
 
   // Filter tasks
   const filteredTasks = tasks
@@ -62,7 +65,7 @@ export function MyTasksView({
         selectedPriority === 'ALL' || task.priority === selectedPriority;
 
       const matchesTag =
-        selectedTag === 'ALL' || getTaskTags(task.id).includes(selectedTag);
+        selectedTag === 'ALL' || sharedTags(task).includes(selectedTag);
 
       const matchesPin =
         !pinnedOnly || pinnedIds.includes(String(task.id));
@@ -364,7 +367,7 @@ export function MyTasksView({
                               type="button"
                               aria-label={pinnedIds.includes(String(task.id)) ? `Bỏ ghim ${task.title}` : `Ghim ${task.title}`}
                               title={pinnedIds.includes(String(task.id)) ? 'Bỏ ghim ưu tiên' : 'Ghim nhiệm vụ lên đầu'}
-                              onClick={() => toggleTaskPin(task.id)}
+                              onClick={() => toggleTaskPin(task.id,workspace.userId)}
                               className={`text-sm transition ${pinnedIds.includes(String(task.id)) ? 'text-amber-500' : 'text-muted/40 hover:text-amber-500'}`}
                             >
                               {pinnedIds.includes(String(task.id)) ? '★' : '☆'}
@@ -372,7 +375,7 @@ export function MyTasksView({
                             <span className="font-mono text-[11px] font-semibold text-muted">
                               {task.code}
                             </span>
-                            {getTaskTags(task.id).map((tagId) => {
+                            {sharedTags(task).map((tagId) => {
                               const meta = getTagMeta(tagId);
                               return <Badge key={tagId} tone={meta.tone}>{meta.label}</Badge>;
                             })}

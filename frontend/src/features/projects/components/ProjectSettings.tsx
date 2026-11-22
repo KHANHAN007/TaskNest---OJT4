@@ -14,7 +14,7 @@ export function ProjectSettings({ project, editable, canArchive, pending, hasRun
 }) {
   const workspace = useWorkspace();
   const archived = project.status === 'ARCHIVED';
-  const leaders = workspace.data?.members.filter(member => member.projectId === project.id && member.role !== 'Member') ?? [];
+  const leaders = workspace.data?.members.filter(member => member.projectId === project.id && ['Owner','Manager'].includes(member.role)) ?? [];
   return <section className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">Cài đặt dự án</h2><p className="mt-2 text-xs text-muted">Quản lý thông tin chung, lịch dự kiến và trạng thái dự án.</p></div><RoleBadge role={project.role} prefix="Bạn là " /></div>
     <div className="settings-layout">

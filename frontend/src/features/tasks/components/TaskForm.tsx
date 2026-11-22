@@ -15,7 +15,7 @@ export interface TaskFormProps {
   onSubmit: (input: CreateTaskInput) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
-  role: 'Owner' | 'Manager' | 'Member';
+  role: 'Owner' | 'Manager' | 'Member' | 'Customer';
 }
 
 export function TaskForm({
@@ -155,7 +155,7 @@ export function TaskForm({
               className="mt-1.5 block w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-sm text-ink transition focus:border-accent focus:outline-hidden"
             >
               {members
-                .filter((member) => role !== 'Member' || member.isCurrentUser)
+                .filter((member) => member.role !== 'Customer' && (role !== 'Member' || member.isCurrentUser))
                 .map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.name}

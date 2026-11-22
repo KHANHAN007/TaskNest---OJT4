@@ -46,7 +46,7 @@ public class ProjectPermissionService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public ProjectAccess requireManager(Long projectId, WorkActor actor) {
         ProjectAccess access = requireWritable(projectId, actor);
-        if (access.role() == ProjectRole.MEMBER)
+        if (!access.role().canManage())
             throw forbidden();
         return access;
     }
@@ -61,14 +61,24 @@ public class ProjectPermissionService {
         return access;
     }
 
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public ProjectAccess requireDeveloper(Long projectId, WorkActor actor) {
+        var access=requireWritable(projectId,actor);
+        if(access.role()==ProjectRole.CUSTOMER) throw forbidden();
+        if(memberships.pendingKickoff(projectId)>0) throw new WorkException(HttpStatus.CONFLICT,"KICKOFF_REQUIRED","Chủ đội cần xác nhận nhân sự và khởi động dự án trước khi giao việc.");
+        return access;
+    }
+    public boolean isCustomer(Long project,String user) { return memberships.isCustomer(project,user); }
+
     public ProjectRole resolveRole(Project project, String userId) {
+        if (memberships.isCustomer(project.getId(),userId)) return ProjectRole.CUSTOMER;
         return userId.equals(project.getOwnerUserId()) ? ProjectRole.OWNER
                 : userId.equals(project.getManagerUserId()) ? ProjectRole.MANAGER : ProjectRole.MEMBER;
     }
 
     private ProjectAccess membership(Project project, WorkActor actor) {
         if (!memberships.existsByIdAndStatus(new MembershipId(project.getId(), actor.userId()),
-                MembershipStatus.ACTIVE))
+                MembershipStatus.ACTIVE) && !memberships.isConfirmedCustomer(project.getId(),actor.userId()))
             throw notFound();
         return new ProjectAccess(project, resolveRole(project, actor.userId()));
     }

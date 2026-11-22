@@ -1,3 +1,5 @@
+import { useSession } from '../auth';
+import type { ProfessionalProfile } from '../profile/model/professional-profile';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
@@ -99,14 +101,38 @@ export function RecruitmentBoard({
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [mySkills, setMySkills] = useState(() => getSavedMatchingSkills().skills);
-  const [myHours, setMyHours] = useState(() => getSavedMatchingSkills().weeklyHours);
+  const [criteria, setCriteria] = useState<{
+    user?: string;
+    skills: string;
+    weeklyHours: number;
+  } | null>(null);
   const [sortByMatch, setSortByMatch] = useState(true);
+  const session = useSession();
+  const user = session.status === 'authenticated' ? session.user.id : undefined;
+  const profile = useCommunityResource<ProfessionalProfile>(
+    user ? 'community/profile' : null,
+  );
+  const matching =
+    criteria && criteria.user === user
+      ? criteria
+      : getSavedMatchingSkills(user, profile.data);
+  const mySkills = matching.skills;
+  const myHours = matching.weeklyHours;
+  const [mode, setMode] = useState('ALL');
+  const [minScore, setMinScore] = useState(0);
   const resource = useCommunityResource<Page<Opening>>(
     team
       ? `community/teams/${team}/openings?page=${page}${communityQueryId('opening') ? '&openingId=' + communityQueryId('opening') : ''}`
-      : `community/openings?search=${encodeURIComponent(query)}&page=${page}`,
+      : `community/openings?search=${encodeURIComponent(query)}&page=${page}&skills=${encodeURIComponent(mySkills)}&hours=${myHours}&sort=${sortByMatch ? 'MATCH' : 'NEWEST'}&mode=${mode}&minScore=${minScore}`,
   );
+  function setMySkills(skills: string) {
+    setCriteria({ user, skills, weeklyHours: myHours });
+    setPage(0);
+  }
+  function setMyHours(weeklyHours: number) {
+    setCriteria({ user, skills: mySkills, weeklyHours });
+    setPage(0);
+  }
   if (resource.error)
     return <ResourceError message={resource.error} reload={resource.reload} />;
   const opportunityCount = resource.data?.total ?? 0;
@@ -119,6 +145,15 @@ export function RecruitmentBoard({
         >
           Xem tất cả vị trí của đội →
         </a>
+      )}
+      {!mySkills.trim() && (
+        <p className="rounded-xl border border-line bg-panel p-3 text-sm text-muted">
+          Chưa có kỹ năng để đánh giá độ phù hợp.{' '}
+          <a href="/profile" className="font-semibold text-accent">
+            Hoàn thiện hồ sơ nghề nghiệp
+          </a>{' '}
+          hoặc nhập tiêu chí tìm kiếm của bạn.
+        </p>
       )}
       <header
         className={
@@ -139,7 +174,13 @@ export function RecruitmentBoard({
               CƠ HỘI THAM GIA ĐỘI
             </span>
           )}
-          <h1 className={team ? 'text-2xl font-bold' : 'text-3xl font-bold tracking-tight sm:text-4xl'}>
+          <h1
+            className={
+              team
+                ? 'text-2xl font-bold'
+                : 'text-3xl font-bold tracking-tight sm:text-4xl'
+            }
+          >
             {team ? 'Vị trí đang tuyển' : 'Tìm đội phù hợp với bạn'}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
@@ -150,7 +191,9 @@ export function RecruitmentBoard({
           {!team && resource.data && (
             <p className="mt-4 text-sm font-medium text-ink">
               <span className="text-accent">{opportunityCount}</span>{' '}
-              {opportunityCount === 1 ? 'cơ hội đang được đăng' : 'cơ hội đang được đăng'}
+              {opportunityCount === 1
+                ? 'cơ hội đang được đăng'
+                : 'cơ hội đang được đăng'}
             </p>
           )}
         </div>
@@ -190,18 +233,27 @@ export function RecruitmentBoard({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <Button type="submit" className="min-h-[42px]">Tìm cơ hội</Button>
+            <Button type="submit" className="min-h-[42px]">
+              Tìm cơ hội
+            </Button>
           </form>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/20 bg-tint/40 p-3.5 text-xs">
             <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <span className="font-semibold text-accent">✦ Kỹ năng của bạn để chấm điểm phù hợp:</span>
+              <span className="font-semibold text-accent">
+                ✦ Tiêu chí tìm kiếm (mặc định từ hồ sơ):
+              </span>
               <input
                 type="text"
                 aria-label="Kỹ năng của bạn để so khớp"
+                maxLength={1200}
                 value={mySkills}
                 onChange={(event) => {
                   setMySkills(event.target.value);
-                  saveMatchingSkills(event.target.value, myHours);
+                  saveMatchingSkills(
+                    event.target.value,
+                    myHours,
+                    resource.user,
+                  );
                 }}
                 className="min-w-[220px] flex-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink outline-none focus:border-accent"
               />
@@ -211,13 +263,17 @@ export function RecruitmentBoard({
               <input
                 type="number"
                 min={1}
-                max={80}
+                max={168}
                 aria-label="Số giờ rảnh mỗi tuần"
-                value={myHours}
+                value={myHours || ''}
+                placeholder="Chưa cập nhật"
                 onChange={(event) => {
-                  const val = Math.max(1, Math.min(80, Number(event.target.value) || 20));
+                  const val = Math.max(
+                    0,
+                    Math.min(168, Number(event.target.value) || 0),
+                  );
                   setMyHours(val);
-                  saveMatchingSkills(mySkills, val);
+                  saveMatchingSkills(mySkills, val, resource.user);
                 }}
                 className="w-16 rounded-xl border border-line bg-surface px-2 py-1.5 text-center text-xs font-semibold text-ink"
               />
@@ -225,26 +281,77 @@ export function RecruitmentBoard({
             <button
               type="button"
               aria-pressed={sortByMatch}
-              onClick={() => setSortByMatch((v) => !v)}
+              onClick={() => {
+                setSortByMatch((v) => !v);
+                setPage(0);
+              }}
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 sortByMatch
                   ? 'border-accent bg-accent text-on-accent shadow-xs'
                   : 'border-line bg-surface text-muted hover:text-ink'
               }`}
             >
-              {sortByMatch ? '✓ Đang ưu tiên phù hợp nhất' : 'Sắp theo độ phù hợp'}
+              {sortByMatch
+                ? '✓ Đang ưu tiên phù hợp nhất'
+                : 'Sắp theo độ phù hợp'}
             </button>
+            <label className="flex items-center gap-2">
+              Hình thức
+              <select
+                aria-label="Lọc hình thức làm việc"
+                className={inputClass}
+                value={mode}
+                onChange={(event) => {
+                  setMode(event.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="ALL">Tất cả</option>
+                <option value="REMOTE">Từ xa</option>
+                <option value="HYBRID">Kết hợp</option>
+                <option value="ONSITE">Tại văn phòng</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              Độ phù hợp tối thiểu
+              <select
+                aria-label="Độ phù hợp tối thiểu"
+                className={inputClass}
+                value={minScore}
+                onChange={(event) => {
+                  setMinScore(Number(event.target.value));
+                  setPage(0);
+                }}
+              >
+                <option value={0}>Không giới hạn</option>
+                <option value={50}>50%</option>
+                <option value={75}>75%</option>
+                <option value={100}>100%</option>
+              </select>
+            </label>
           </div>
         </div>
       )}
       {!resource.data ? (
-        <p role="status" className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">Đang tải tin tuyển dụng…</p>
+        <p
+          role="status"
+          className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted"
+        >
+          Đang tải tin tuyển dụng…
+        </p>
       ) : (
         <>
           {!resource.data.items.length && (
             <div className="rounded-3xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-              <span aria-hidden="true" className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-accent/10 text-xl text-accent">⌕</span>
-              <h2 className="text-lg font-semibold">Chưa tìm thấy cơ hội phù hợp</h2>
+              <span
+                aria-hidden="true"
+                className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-accent/10 text-xl text-accent"
+              >
+                ⌕
+              </span>
+              <h2 className="text-lg font-semibold">
+                Chưa tìm thấy cơ hội phù hợp
+              </h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
                 {query
                   ? 'Thử một từ khóa khác hoặc xóa nội dung tìm kiếm để xem thêm vị trí đang tuyển.'
@@ -267,25 +374,18 @@ export function RecruitmentBoard({
           )}
           {resource.data.items.length > 0 && (
             <div className="grid gap-4 xl:grid-cols-2">
-              {[...resource.data.items]
-                .sort((a, b) => {
-                  if (!sortByMatch) return 0;
-                  const scoreA = computeSkillMatch(a.skills, mySkills, a.weekly_hours, myHours).score;
-                  const scoreB = computeSkillMatch(b.skills, mySkills, b.weekly_hours, myHours).score;
-                  return scoreB - scoreA;
-                })
-                .map((opening) => (
-                  <OpeningCard
-                    key={opening.id}
-                    opening={opening}
-                    owner={owner}
-                    user={resource.user}
-                    userSkills={mySkills}
-                    userHours={myHours}
-                    onChanged={resource.reload}
-                    onJoined={onJoined}
-                  />
-                ))}
+              {resource.data.items.map((opening) => (
+                <OpeningCard
+                  key={opening.id}
+                  opening={opening}
+                  owner={owner}
+                  user={resource.user}
+                  userSkills={mySkills}
+                  userHours={myHours}
+                  onChanged={resource.reload}
+                  onJoined={onJoined}
+                />
+              ))}
             </div>
           )}
           <Pagination
@@ -501,7 +601,12 @@ function OpeningCard({
   onChanged: () => Promise<void>;
   onJoined?: () => Promise<void>;
 }) {
-  const match = computeSkillMatch(opening.skills, userSkills, opening.weekly_hours, userHours);
+  const match = computeSkillMatch(
+    opening.skills,
+    userSkills,
+    opening.weekly_hours,
+    userHours,
+  );
   const [viewing, setViewing] = useState(
     () =>
       communityQueryId('opening') === String(opening.id) &&
@@ -535,12 +640,19 @@ function OpeningCard({
     <article className="group flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="break-words text-xl font-bold leading-snug tracking-tight">{opening.title}</h2>
+          <h2 className="break-words text-xl font-bold leading-snug tracking-tight">
+            {opening.title}
+          </h2>
           <a
             className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
             href={'/teams/' + opening.team_id}
           >
-            <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-lg bg-accent/10 text-[10px]">✦</span>
+            <span
+              aria-hidden="true"
+              className="flex size-6 items-center justify-center rounded-lg bg-accent/10 text-[10px]"
+            >
+              ✦
+            </span>
             {opening.team_name}
           </a>
         </div>
@@ -557,7 +669,9 @@ function OpeningCard({
           >
             ✦ {match.summaryLabel}
           </span>
-          <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${available ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-line bg-panel text-muted'}`}>
+          <span
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${available ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-line bg-panel text-muted'}`}
+          >
             {expired
               ? 'Đã hết hạn'
               : full
@@ -571,17 +685,30 @@ function OpeningCard({
       </p>
       {opening.skills && (
         <div className="flex flex-wrap gap-2" aria-label="Kỹ năng cần có">
-          {opening.skills.split(/[,，]/).map((skill) => skill.trim()).filter(Boolean).map((skill) => (
-            <span key={skill} className="rounded-lg bg-accent/8 px-2.5 py-1 text-xs font-medium text-accent">
-              {skill}
-            </span>
-          ))}
+          {opening.skills
+            .split(/[,，]/)
+            .map((skill) => skill.trim())
+            .filter(Boolean)
+            .map((skill) => (
+              <span
+                key={skill}
+                className="rounded-lg bg-accent/8 px-2.5 py-1 text-xs font-medium text-accent"
+              >
+                {skill}
+              </span>
+            ))}
         </div>
       )}
       <div className="grid gap-2 border-y border-line py-3 text-xs text-muted sm:grid-cols-3">
-        <span className="rounded-lg bg-panel/70 px-3 py-2">{modes[opening.work_mode]} · {opening.weekly_hours} giờ/tuần</span>
-        <span className="rounded-lg bg-panel/70 px-3 py-2">Đã tuyển {opening.filled_slots}/{opening.slots} người</span>
-        <span className="rounded-lg bg-panel/70 px-3 py-2">Hạn: {dateLabel(opening.closes_on)}</span>
+        <span className="rounded-lg bg-panel/70 px-3 py-2">
+          {modes[opening.work_mode]} · {opening.weekly_hours} giờ/tuần
+        </span>
+        <span className="rounded-lg bg-panel/70 px-3 py-2">
+          Đã tuyển {opening.filled_slots}/{opening.slots} người
+        </span>
+        <span className="rounded-lg bg-panel/70 px-3 py-2">
+          Hạn: {dateLabel(opening.closes_on)}
+        </span>
       </div>
       {message && (
         <p role="status" className="text-sm">
@@ -627,7 +754,9 @@ function OpeningCard({
           </a>
         </p>
       ) : opening.isMember ? (
-        <p className="mt-auto rounded-xl bg-panel p-3 text-sm text-muted">Bạn đang là thành viên đội này.</p>
+        <p className="mt-auto rounded-xl bg-panel p-3 text-sm text-muted">
+          Bạn đang là thành viên đội này.
+        </p>
       ) : (
         available &&
         (user ? (
@@ -702,7 +831,8 @@ function ApplicationForm({
     if (!trimmedIntro) {
       errors.introduction = 'Vui lòng điền vào trường này.';
     } else if (trimmedIntro.length < 20) {
-      errors.introduction = 'Kinh nghiệm và lý do phù hợp cần tối thiểu 20 ký tự.';
+      errors.introduction =
+        'Kinh nghiệm và lý do phù hợp cần tối thiểu 20 ký tự.';
     }
     if (!skills.trim()) {
       errors.skills = 'Vui lòng điền vào trường này.';

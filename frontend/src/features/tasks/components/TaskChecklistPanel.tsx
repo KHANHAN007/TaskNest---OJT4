@@ -1,37 +1,42 @@
+import { useWorkspace } from '../../workspace';
+import { useTaskOrganization } from '../model/task-organization.api';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../shared/ui/Button';
 import { Icon } from '../../../shared/ui/Icon';
 import {
-  addTaskChecklistItem,
-  applySuggestedChecklist,
-  removeTaskChecklistItem,
+  suggestChecklistSteps,
   summarizeChecklist,
-  toggleTaskChecklistItem,
-  useTaskChecklist,
+
 } from '../model/task-checklist';
 
 export function TaskChecklistPanel({
   taskId,
+  projectId,
   taskTitle,
   description,
   aiHint,
-  readOnly = false,
+  readOnly: suppliedReadOnly = false,
 }: {
   taskId: string;
+  projectId: string;
   taskTitle: string;
   description?: string;
   aiHint?: string;
   readOnly?: boolean;
 }) {
-  const items = useTaskChecklist(taskId);
+  const workspace=useWorkspace();
+  const shared=useTaskOrganization(workspace.userId,projectId,taskId);
+  const items=shared.data?.checklist??[];
+  const readOnly=suppliedReadOnly||!shared.data?.canEdit||shared.busy||!!shared.error;
+  async function update(checklist: typeof items) {return shared.save(data=>({tags:data.tags,checklist}));}
+  async function suggest() {const additions=suggestChecklistSteps(taskTitle,description,aiHint).filter(title=>!items.some(item=>item.title===title)).map(title=>({id:crypto.randomUUID(),title,completed:false,createdAt:new Date().toISOString()}));await update([...items,...additions]);}
   const [draft, setDraft] = useState('');
   const { total, completed, percent } = summarizeChecklist(items);
 
-  function handleAdd(event: FormEvent) {
+  async function handleAdd(event: FormEvent) {
     event.preventDefault();
     if (readOnly || !draft.trim()) return;
-    addTaskChecklistItem(taskId, draft);
-    setDraft('');
+    if(await update([...items,{id:crypto.randomUUID(),title:draft.trim(),completed:false,createdAt:new Date().toISOString()}]))setDraft('');
   }
 
   return (
@@ -55,13 +60,16 @@ export function TaskChecklistPanel({
             type="button"
             kind="secondary"
             size="sm"
-            onClick={() => applySuggestedChecklist(taskId, taskTitle, description, aiHint)}
+            onClick={() => void suggest()}
           >
             ✦ Gợi ý bước từ mô tả / AI
           </Button>
         )}
       </div>
 
+      {shared.busy&&<p role="status" className="mt-3 text-xs text-muted">Đang lưu checklist và nhãn…</p>}
+      {!shared.data&&!shared.error&&<p role="status" className="mt-3 text-xs text-muted">Đang tải checklist…</p>}
+      {shared.error&&<div role="alert" className="mt-3 text-sm text-danger">{shared.error}<Button kind="ghost" size="sm" onClick={()=>void shared.reload()}>Tải lại</Button></div>}
       {total > 0 && (
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-line/60" aria-label={`Tiến độ checklist ${percent}%`}>
           <div
@@ -80,7 +88,7 @@ export function TaskChecklistPanel({
                   type="checkbox"
                   checked={item.completed}
                   disabled={readOnly}
-                  onChange={() => toggleTaskChecklistItem(taskId, item.id)}
+                  onChange={() => void update(items.map(step=>step.id===item.id?{...step,completed:!step.completed}:step))}
                   className="size-4 shrink-0 rounded border-line accent-accent"
                 />
                 <span className={`break-words ${item.completed ? 'text-muted line-through' : 'text-ink'}`}>
@@ -92,7 +100,7 @@ export function TaskChecklistPanel({
                   type="button"
                   aria-label={`Xóa bước ${item.title}`}
                   title="Xóa bước này"
-                  onClick={() => removeTaskChecklistItem(taskId, item.id)}
+                  onClick={() => void update(items.filter(step=>step.id!==item.id))}
                   className="rounded-lg p-1 text-muted transition hover:bg-danger/10 hover:text-danger"
                 >
                   <Icon name="close" size={14} />
@@ -104,7 +112,7 @@ export function TaskChecklistPanel({
       )}
 
       {!readOnly && (
-        <form onSubmit={handleAdd} className="mt-3 flex gap-2">
+        <form onSubmit={event=>void handleAdd(event)} className="mt-3 flex gap-2">
           <input
             type="text"
             value={draft}

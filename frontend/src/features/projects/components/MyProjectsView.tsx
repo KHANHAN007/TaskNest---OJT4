@@ -304,6 +304,7 @@ export function MyProjectsView({
               <option value="Owner">Chủ dự án</option>
               <option value="Manager">Quản lý</option>
               <option value="Member">Thành viên</option>
+              <option value="Customer">Khách hàng</option>
             </select>
           </label>
           {/* Sort order */}

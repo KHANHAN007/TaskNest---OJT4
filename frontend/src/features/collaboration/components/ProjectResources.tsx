@@ -11,7 +11,7 @@ import {useReloadableData as useCollaborationData} from '../../../shared/hooks/u
 import type {Resource} from '../model/collaboration.types';
 import {FilePicker,type PickedFile} from './FilePicker';
 import {ProtectedFile} from './ProtectedFile';
-export function ProjectResources({project,role,archived}:{project:string;role:'Owner'|'Manager'|'Member';archived:boolean}) {
+export function ProjectResources({project,role,archived}:{project:string;role:'Owner'|'Manager'|'Member'|'Customer';archived:boolean}) {
   const workspace=useWorkspace();const [search,setSearch]=useState('');const [type,setType]=useState('ALL');const [page,setPage]=useState(0);const [size,setSize]=useState(20);const [editor,setEditor]=useState<{item?:Resource}>();const [removing,setRemoving]=useState<Resource>();const [error,setError]=useState('');const [pending,setPending]=useState(false);
   const load=useCallback(()=>listResources(project,search,type,page,size),[project,search,type,page,size]);const state=useCollaborationData(load);
   async function remove(){if(!removing||pending)return;setPending(true);setError('');try{await deleteResource(project,removing.id,removing.version);setRemoving(undefined);state.refresh();}catch(error){setError(error instanceof Error?error.message:'Không thể xóa.');}finally{setPending(false);}}
@@ -45,7 +45,7 @@ export function ProjectResources({project,role,archived}:{project:string;role:'O
         <div className="mt-auto space-y-3 pt-4">
           <div className="break-all text-xs">{item.resource_type === 'LINK' && item.link_url ? <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent">Mở {new URL(item.link_url).hostname} ↗</a> : item.stored_file_id && <ProtectedFile project={project} id={item.stored_file_id} name={item.original_name ?? item.title} />}</div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11px] text-muted"><span>{workspace.data?.members.find(member => member.id === item.created_by && member.projectId === project)?.name ?? 'Thành viên cũ'}</span><span>{new Date(item.created_at).toLocaleDateString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'})}{item.size_bytes ? ` · ${(item.size_bytes / 1048576).toFixed(2)} MiB` : ''}</span></div>
-          {!archived && (role !== 'Member' || item.created_by === workspace.userId) && <div className="flex justify-end gap-2"><Button kind="ghost" size="sm" onClick={() => setEditor({item})}>Chỉnh sửa</Button><Button kind="danger" size="sm" onClick={() => {setRemoving(item);setError('');}}>Xóa</Button></div>}
+          {!archived && ((role === 'Owner' || role === 'Manager') || item.created_by === workspace.userId) && <div className="flex justify-end gap-2"><Button kind="ghost" size="sm" onClick={() => setEditor({item})}>Chỉnh sửa</Button><Button kind="danger" size="sm" onClick={() => {setRemoving(item);setError('');}}>Xóa</Button></div>}
         </div>
       </article>)}
     </div>

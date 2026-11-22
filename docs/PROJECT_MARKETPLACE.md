@@ -53,3 +53,33 @@ Trong dự án đã liên kết khách hàng với đội, mở tab **Mốc bàn
 Migration `V12__milestone_delivery_and_customer_acceptance.sql` bổ sung ba bảng. API nằm dưới `/api/work/projects/{project}/milestones`, chỉ thành viên dự án được đọc; chỉ khách hàng được chỉ định trong quan hệ hợp tác được xác nhận kế hoạch và nghiệm thu. Dự án chưa liên kết khách hàng không mở thao tác bàn giao.
 
 Kiểm thử `scripts/test-community.py` chạy MySQL riêng để kiểm tra quyền khách hàng/thành viên, liên kết nhiệm vụ cùng dự án, giữ nguyên kế hoạch đã xác nhận, gửi lại thao tác, yêu cầu sửa, lưu lịch sử và chặn nghiệm thu toàn dự án khi còn mốc chưa xử lý.
+
+
+## Củng cố quyền và dữ liệu cộng tác — đợt 1
+
+- `CUSTOMER` được suy ra từ quan hệ đội–khách hàng của từng dự án, không từ lựa chọn nhu cầu của tài khoản. Một người vẫn làm dev ở dự án khác. Khách hàng có màn hình tổng quan theo dõi tiến độ, bàn giao và nghiệm thu.
+- Khách hàng không tạo/nhận task phát triển, đổi trạng thái task, sửa checklist/nhãn hoặc ghi giờ mới. Họ vẫn trao đổi, cung cấp tài liệu của mình và xử lý nghiệm thu đúng quyền. Quản lý không được xoá hoặc đổi vai trò của khách hàng qua API quản lý thành viên.
+- Hợp tác ACTIVE/COMPLETED tiếp tục là căn cứ đọc dự án và đánh giá sau nghiệm thu, ngay cả khi membership cũ bị xoá. Quan hệ PROPOSED chưa được xác nhận không tự cấp quyền ngoài membership. Khách hàng không được nâng quyền quản lý dù có trường manager cũ.
+- Flyway V19 tạo `task_organization`, lưu checklist và nhãn trên Work database. API `GET/PUT /api/work/projects/{project}/tasks/{task}/organization` kiểm tra task thuộc dự án, quyền người phụ trách/quản lý, trạng thái lưu trữ và version. Tối đa 100 bước, mỗi tiêu đề 200 ký tự; nhãn giới hạn theo danh mục. Timestamp do server tạo; phiên bản cũ trả 409.
+- Giao diện checklist, nhãn, Kanban và bộ lọc Công việc của tôi sử dụng dữ liệu API chung. Không tự nhập checklist/nhãn localStorage cũ vì dữ liệu đó không ghi nhận được chủ tài khoản. Không xoá dữ liệu local cũ; ghim ưu tiên vẫn là tuỳ chọn cá nhân theo tài khoản trên trình duyệt.
+- Matching lấy mặc định từ hồ sơ nghề nghiệp. Không tự gán kỹ năng hoặc giờ rảnh; tiêu chí tìm kiếm người dùng chỉnh riêng được lưu theo tài khoản. Alias kỹ năng được kiểm soát, Java không khớp JavaScript theo chuỗi con. Chưa có kỹ năng thì chưa đưa điểm phù hợp.
+
+Đợt này chưa thay luồng chọn roster, trung tâm hợp tác, lịch sử phạm vi hay xếp hạng backend trước phân trang; các phần đó thuộc các đợt tiếp theo. Khi phát hành cần cập nhật cả frontend và Work service; V19 chỉ thêm bảng, không sửa/xoá dữ liệu dự án hiện tại.
+
+### Kết nối hợp tác và khởi động dự án
+
+- `Hợp tác của tôi` tổng hợp yêu cầu của khách hàng, đề xuất của các đội do người dùng quản lý và các dự án người dùng được phép truy cập; các đề xuất không được chọn không dẫn tới dự án của đội thắng.
+- Chấp nhận đề xuất chỉ thêm chủ đội và khách hàng. Chủ đội xác nhận nhân sự thực hiện trước khi bắt đầu thao tác phát triển; thành viên đội không tự động có quyền xem dự án.
+- Bản thỏa thuận lưu phạm vi, phiên bản yêu cầu, đề xuất, thời gian và chi phí tại thời điểm chọn đội. Chi phí và lịch sử trao đổi riêng chỉ dành cho chủ đội và khách hàng; phòng dự án có quyền theo thành viên dự án.
+- Lịch sử phiên bản giữ các nội dung đã gửi, không đưa bản nháp yêu cầu cho đội. Có thể tạo một mốc bàn giao **DRAFT** từ kế hoạch đã chốt; không tự xác nhận kế hoạch hoặc nghiệm thu.
+- V20 bổ sung thỏa thuận và lịch sử. Dự án đã hoạt động trước nâng cấp được giữ trạng thái đã khởi động; lịch sử cũ chưa lưu không được dựng lại thành các lần chỉnh sửa giả.
+- Kiểm chứng: Work service 123 kiểm thử; frontend 274 kiểm thử, lint/build; integration Gateway/Work/MySQL riêng cho quyền, chọn nhân sự, phiên bản, bản nháp mốc và trung tâm hợp tác; browser kiểm tra luồng khởi động và bố cục 390px.
+
+### Tìm cơ hội và giữ ghi nhận đóng góp
+
+- Tin tuyển dụng được lọc, tính độ phù hợp, sắp thứ tự rồi mới phân trang trong MySQL. Điểm dùng alias kỹ năng chính xác như giao diện; thiếu kỹ năng thì điểm chưa xác định, thiếu quỹ giờ thì chỉ so kỹ năng. Java không khớp JavaScript. Có bộ lọc hình thức làm việc và điểm phù hợp tối thiểu; tổng kết quả theo đúng bộ lọc.
+- Tiêu chí lấy từ hồ sơ thật hoặc lựa chọn riêng của tài khoản; xóa giờ rảnh không tự gán một số giờ giả. Thẻ yêu cầu dự án cũng dùng đúng tiêu chí theo tài khoản.
+- Khi nghiệm thu, danh sách đóng góp tổng hợp người phụ trách nhiệm vụ hoàn thành, người phụ trách trong các lần nộp đã được duyệt và người có giờ làm trên các nhiệm vụ hoàn thành. Không phụ thuộc vào danh sách thành viên đội hiện tại. Khách hàng của dự án không được tự ghi nhận. Danh sách này được chốt theo dự án, giữ tên và dấu vết số nhiệm vụ/giờ làm, hỗ trợ hồ sơ của người đã rời đội.
+- Người từng là khách hàng có thể gia nhập đội khi không còn hợp tác PROPOSED/ACTIVE với đội đó. Vai trò và đánh giá của các dự án đã kết thúc được giữ theo quan hệ khách hàng đã xác nhận.
+- V21 thêm số liệu chứng cứ cho lần nghiệm thu mới. Các bản ghi nhận cũ được giữ nguyên; số liệu chứng cứ chưa được lưu trong quá khứ để NULL, không dựng lại số liệu giả.
+- Kiểm chứng: 274 frontend tests; 123 Work tests; lint/build; real MySQL integration với 15 tin tuyển dụng để kiểm tra thứ tự toàn cục, trang không lặp, tổng theo bộ lọc, tiêu chí chưa xác định; nhiệm vụ đổi người và người làm cũ rời đội vẫn được ghi nhận; khách hàng cũ gia nhập đội vẫn giữ quyền đánh giá. Browser kiểm tra tiêu chí gửi lên máy chủ, bộ lọc, xóa giờ và bố cục 390px.
