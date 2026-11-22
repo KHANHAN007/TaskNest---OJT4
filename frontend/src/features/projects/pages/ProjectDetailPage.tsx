@@ -1,3 +1,4 @@
+import { CreateTaskModal } from '../../tasks/components/modals/CreateTaskModal';
 import { canDevelopProject, developmentReadOnlyReason } from '../model/project.validation';
 import { ProjectAgreement } from '../../community/ProjectAgreement';
 import { CustomerProjectOverview } from '../components/overview/CustomerProjectOverview';
@@ -11,7 +12,6 @@ import { useSession } from '../../auth';
 import { useWorkspace } from '../../workspace';
 import { ProjectMembersView } from '../components/members/ProjectMembersView';
 import {
-  CreateTaskModal,
   TaskBoard,
   type Task,
   type TaskStatus,
