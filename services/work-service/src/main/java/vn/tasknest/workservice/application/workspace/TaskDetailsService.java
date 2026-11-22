@@ -31,6 +31,7 @@ public class TaskDetailsService {
     }
     @Transactional public void update(WorkActor actor,long project,long task,long version,CreateTaskRequest input){
         permissions.requireManager(project,actor);
+        if(permissions.isCustomer(project,input.assigneeId()))throw conflict("Không phân công công việc phát triển cho đại diện khách hàng.");
         var before=lock(project,task,version);
         if(input.deadlineOn().isBefore(input.startsOn()))throw conflict("Deadline không trước ngày bắt đầu.");
         LocalDate old=((java.sql.Date)before.get("starts_on")).toLocalDate();
@@ -46,10 +47,10 @@ public class TaskDetailsService {
         audit(project,task,actor.userId(),"TASK_UPDATED",snapshot(before),Map.of("title",input.title(),"description",Objects.toString(input.description(),""),"assigneeId",input.assigneeId(),"priority",input.priority(),"startsOn",input.startsOn().toString(),"deadlineOn",input.deadlineOn().toString(),"estimatedSeconds",input.estimatedSeconds()));
     }
     @Transactional public void block(WorkActor actor,long project,long task,long version,boolean blocked,String reason){
-        var access=permissions.requireWritable(project,actor);var before=lock(project,task,version);
+        var access=permissions.requireDeveloper(project,actor);var before=lock(project,task,version);
         boolean isAssignee=actor.userId().equals(before.get("assignee_user_id"));
         boolean currentlyBlocked=Boolean.TRUE.equals(before.get("is_blocked")) || (before.get("is_blocked") instanceof Number flag && flag.intValue()!=0);
-        boolean managerUnblock=access.role()!=ProjectRole.MEMBER && !blocked && currentlyBlocked;
+        boolean managerUnblock=access.role().canManage() && !blocked && currentlyBlocked;
         if(!isAssignee&&!managerUnblock)throw new WorkException(HttpStatus.FORBIDDEN,"TASK_FORBIDDEN","Chỉ người phụ trách được bật cờ; Owner hoặc Manager chỉ được gỡ cờ đang chặn kèm lý do.");
         if(reason==null||reason.isBlank()||reason.strip().length()>2000)throw conflict("Cần lý do từ 1 đến 2000 ký tự.");
         if(blocked){

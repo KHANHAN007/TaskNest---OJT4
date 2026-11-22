@@ -1,3 +1,4 @@
+import { CustomerProjectOverview } from '../components/overview/CustomerProjectOverview';
 import { RoleBadge } from '../../../shared/ui/RoleBadge';
 import { ProjectSettings } from '../components/ProjectSettings';
 import { ProjectResources } from '../../collaboration';
@@ -206,7 +207,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         { value: 'settings', label: 'Cài đặt' },
       ]} />
       {tab === 'overview' ? (
-        <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
+        project.role === 'Customer' ? <CustomerProjectOverview project={project} tasks={tasks} onNavigate={setTab}/> : <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
       ) : tab === 'tasks' ? (
         <TaskBoard
           key={filter ?? 'ALL'}
@@ -214,7 +215,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           role={project.role}
           archived={archived}
           initialStatus={filter}
-          onOpenCreateModal={archived ? undefined : (deadline) => {
+          onOpenCreateModal={archived || project.role === 'Customer' ? undefined : (deadline) => {
             setTaskDeadline(deadline);
             setModalOpen(true);
           }}

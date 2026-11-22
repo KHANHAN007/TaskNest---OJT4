@@ -18,7 +18,7 @@ export interface ProjectMembersSnapshot {
   total: number;
   page: number;
   size: number;
-  role: 'OWNER' | 'MANAGER' | 'MEMBER';
+  role: 'OWNER' | 'MANAGER' | 'MEMBER' | 'CUSTOMER';
   archived: boolean;
 }
 export interface ProjectShareLink {

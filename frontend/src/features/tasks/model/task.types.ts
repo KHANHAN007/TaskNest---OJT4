@@ -12,7 +12,7 @@ export interface TaskAssignee {
   id: string;
   name: string;
   avatarText?: string;
-  role: 'Owner' | 'Manager' | 'Member';
+  role: 'Owner' | 'Manager' | 'Member' | 'Customer';
   isCurrentUser?: boolean;
 }
 

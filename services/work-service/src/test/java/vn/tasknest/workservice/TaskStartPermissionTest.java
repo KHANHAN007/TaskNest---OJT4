@@ -21,7 +21,7 @@ class TaskStartPermissionTest {
             var db = mock(JdbcTemplate.class);
             var permissions = mock(ProjectPermissionService.class);
             var actor = new WorkActor("00000000-0000-4000-8000-000000000001", true);
-            when(permissions.requireWritable(1L, actor)).thenReturn(new ProjectAccess(null, role));
+            when(permissions.requireDeveloper(1L, actor)).thenReturn(new ProjectAccess(null, role));
             when(db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE", 1L, 2L))
                 .thenReturn(List.of(Map.of("version", 0L, "status", "TODO", "assignee_user_id", "member")));
             var service = new TaskWorkflowService(db, permissions, Clock.systemUTC(), mock(ProjectFileService.class));

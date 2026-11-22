@@ -54,7 +54,7 @@ public class TaskWorkflowService {
     @Transactional
     public void transition(WorkActor actor, Long projectId, Long taskId, long version,
             String target, String note, boolean confirmed, java.time.LocalDate deadlineOn, Long estimatedSeconds, String resultUrl, Long resultFileId) {
-        var access = permissions.requireWritable(projectId, actor);
+        var access = permissions.requireDeveloper(projectId, actor);
         var rows = db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE", projectId, taskId);
         if (rows.isEmpty()) throw new WorkException(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "Không tìm thấy nhiệm vụ trong dự án.");
         Map<String, Object> task = rows.getFirst();
@@ -62,7 +62,7 @@ public class TaskWorkflowService {
             throw conflict("Nhiệm vụ đã thay đổi. Vui lòng tải lại trước khi thao tác.");
         String before = (String) task.get("status");
         String after = "REVIEW".equals(target) ? "IN_REVIEW" : target;
-        boolean manager = access.role() != ProjectRole.MEMBER;
+        boolean manager = access.role().canManage();
         boolean assignee = actor.userId().equals(task.get("assignee_user_id"));
         boolean start = "TODO".equals(before) && "IN_PROGRESS".equals(after);
         boolean submit = "IN_PROGRESS".equals(before) && "IN_REVIEW".equals(after);

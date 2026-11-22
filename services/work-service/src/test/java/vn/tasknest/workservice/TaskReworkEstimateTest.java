@@ -20,7 +20,7 @@ class TaskReworkEstimateTest {
         var db = mock(JdbcTemplate.class);
         var permissions = mock(ProjectPermissionService.class);
         var actor = new WorkActor("00000000-0000-4000-8000-000000000001", true);
-        when(permissions.requireWritable(1L, actor)).thenReturn(new ProjectAccess(null, ProjectRole.OWNER));
+        when(permissions.requireDeveloper(1L, actor)).thenReturn(new ProjectAccess(null, ProjectRole.OWNER));
         when(db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE", 1L, 2L))
             .thenReturn(List.of(Map.of("version", 0L, "status", "IN_REVIEW", "assignee_user_id", "member", "estimated_seconds", 3600L)));
         var service = new TaskWorkflowService(db, permissions, Clock.systemUTC(), mock(ProjectFileService.class));
@@ -37,7 +37,7 @@ class TaskReworkEstimateTest {
         });
         var permissions = mock(ProjectPermissionService.class);
         var actor = new WorkActor("00000000-0000-4000-8000-000000000001", true);
-        when(permissions.requireWritable(1L, actor)).thenReturn(new ProjectAccess(null, ProjectRole.OWNER));
+        when(permissions.requireDeveloper(1L, actor)).thenReturn(new ProjectAccess(null, ProjectRole.OWNER));
         when(db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE", 1L, 2L))
             .thenReturn(List.of(Map.of("version", 0L, "status", "IN_REVIEW", "assignee_user_id", "member",
                 "estimated_seconds", 3600L, "latest_submission_id", 3L)));

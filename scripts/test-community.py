@@ -559,7 +559,14 @@ def main():
             assert int(sql("SELECT COUNT(*) FROM projects;")) == before_projects + 1
             request(offers + "/" + str(second_offer) + "/accept", token="valid-other", body={"version": 1}, method="PUT", expected=409)
             assert request(f"/api/work/projects/{awarded_project}")["role"] == "OWNER"
-            assert request(f"/api/work/projects/{awarded_project}", token="valid-other")["role"] == "MEMBER"
+            assert request(f"/api/work/projects/{awarded_project}", token="valid-other")["role"] == "CUSTOMER"
+            task_input={"title":"Công việc thử quyền khách hàng","description":"Xác minh quyền theo quan hệ hợp tác dự án.","assigneeId":base.OTHER,"priority":"MEDIUM","startsOn":str(fixture_day),"deadlineOn":str(fixture_day+timedelta(days=3)),"estimatedSeconds":3600}
+            request(f"/api/work/projects/{awarded_project}/tasks",token="valid-other",body=task_input,expected=403)
+            request(f"/api/work/projects/{awarded_project}/tasks",body=task_input,expected=409)
+            request(f"/api/work/projects/{awarded_project}/members/{base.OTHER}/remove",method="PUT",body={},expected=409)
+            request(f"/api/work/projects/{awarded_project}/members/{base.OTHER}/role",method="PUT",body={"role":"Manager"},expected=409)
+            assert request(f"/api/work/projects?role=CUSTOMER",token="valid-other")["content"][0]["role"] == "CUSTOMER"
+
             request(f"/api/work/projects/{awarded_project}", token="valid-member")
             request(f"/api/work/projects/{awarded_project}", token="valid-outsider", expected=404)
             partnership = request(f"/api/work/projects/{awarded_project}/reputation", token="valid-other")
@@ -647,9 +654,28 @@ def main():
             existing_team_openings = public + "/teams/" + str(team) + "/openings"
             blocked = request(existing_team_openings, body={**opening_body, "requestId": str(uuid.uuid4())}, expected=201)
             request(existing_team_openings + "/" + str(blocked) + "/applications", body=application_body, token="valid-other", expected=409)
-            # A customer's removed project membership must revoke review access immediately.
+            # Shared organization is visible across accounts and fails closed for customers/stale saves.
+            organization = f"/api/work/projects/{project}/tasks/{task}/organization"
+            assert request(organization)["version"] == 0
+            step = {"id": str(uuid.uuid4()), "title": "Kiểm thử kết quả bàn giao", "completed": False, "createdAt": "fake-client-time"}
+            saved_org = request(organization, body={"version": 0, "checklist": [step], "tags": ["BACKEND"]}, method="PUT")
+            assert saved_org["version"] == 1 and saved_org["checklist"][0]["createdAt"] != "fake-client-time"
+            assert request(organization, token="valid-member")["tags"] == ["BACKEND"]
+            assert request(organization, token="valid-other")["canEdit"] is False
+            request(organization, token="valid-outsider", expected=404)
+            request(organization, token="valid-other", body={"version":1,"checklist":[step],"tags":[]},method="PUT",expected=403)
+            request(organization, body={"version":0,"checklist":[step],"tags":[]},method="PUT",expected=409)
+            request(organization, body={"version":1,"checklist":[step],"tags":["INVALID"]},method="PUT",expected=400)
+            print("PASS shared task organization: cross-account persistence, permissions, optimistic version and server timestamps.")
+            # The commercial relationship retains customer review access independently of roster changes.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
-            request(reputation + "/review", token="valid-other", body={**review, "version": 2}, method="PUT", expected=404)
+            current_review = request(reputation, token="valid-other")["review"]
+            request(reputation + "/review", token="valid-other", body={**review,"version":current_review["version"]},method="PUT")
+            assert request(f"/api/work/projects/{project}",token="valid-other")["role"] == "CUSTOMER"
+            assert any(p["id"]==project for p in request("/api/work/projects/index",token="valid-other"))
+            workspace_customer=request("/api/work/projects/workspace",token="valid-other")
+            assert any(t["projectId"]==project for t in workspace_customer["tasks"])
+            print("PASS customer project role: developer writes denied, roster removal/promotion denied, historical cooperation and reviews retained.")
             check_messaging(request, sql, project, team)
             discovery_events = json.loads(bytes.fromhex(sql("SELECT HEX(COALESCE(JSON_ARRAYAGG(payload),JSON_ARRAY())) FROM outbox_events WHERE payload->>'$.type' LIKE 'discovery.%';")).decode("utf-8"))
             event_types = {event["type"] for event in discovery_events}
@@ -661,7 +687,7 @@ def main():
             for log in logs:
                 log.flush()
                 log.seek(0)
-                print(log.read()[-10000:])
+                print(log.read()[-30000:])
             raise
         finally:
             for process in processes:

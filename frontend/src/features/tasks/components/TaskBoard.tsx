@@ -19,7 +19,7 @@ import { TaskCalendarView } from './TaskCalendarView';
 
 export interface TaskBoardProps {
   tasks: Task[];
-  role: 'Owner' | 'Manager' | 'Member';
+  role: 'Owner' | 'Manager' | 'Member' | 'Customer';
   archived: boolean;
   initialStatus?: TaskStatus | 'ALL';
   onOpenCreateModal?: (deadline?: string) => void;

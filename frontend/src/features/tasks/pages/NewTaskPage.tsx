@@ -6,7 +6,7 @@ import { Panel } from '../../../shared/ui/Panel';
 import { Button } from '../../../shared/ui/Button';
 export function NewTaskPage() {
   const projects = useProjects().filter(
-    (project) => project.status === 'ACTIVE',
+    (project) => project.status === 'ACTIVE' && project.role !== 'Customer',
   );
   const [projectId, setProjectId] = useState('');
   const [open, setOpen] = useState(false);

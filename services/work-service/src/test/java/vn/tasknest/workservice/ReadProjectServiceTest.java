@@ -16,8 +16,9 @@ class ReadProjectServiceTest {
         Project owner = mock(Project.class), manager = mock(Project.class), member = mock(Project.class);
         String user = "00000000-0000-4000-8000-000000000001";
         WorkActor actor = new WorkActor(user, true);
-        when(owner.getOwnerUserId()).thenReturn(user);
-        when(manager.getManagerUserId()).thenReturn(user);
+        when(permissions.resolveRole(owner,user)).thenReturn(ProjectRole.OWNER);
+        when(permissions.resolveRole(manager,user)).thenReturn(ProjectRole.MANAGER);
+        when(permissions.resolveRole(member,user)).thenReturn(ProjectRole.MEMBER);
         when(projects.findAccessible(user, MembershipStatus.ACTIVE)).thenReturn(List.of(owner, manager, member));
         var result = new ReadProjectService(projects, permissions).list(actor);
         assertEquals(List.of(ProjectRole.OWNER, ProjectRole.MANAGER, ProjectRole.MEMBER), result.stream().map(item -> item.role()).toList());

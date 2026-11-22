@@ -33,6 +33,7 @@ const statuses: Record<string, string> = {
   CLOSED: 'Đã đóng',
 };
 const roles: Record<string, string> = {
+  Customer: 'Khách hàng',
   Owner: 'Chủ dự án',
   Manager: 'Quản lý',
   Member: 'Thành viên',
@@ -76,7 +77,7 @@ function Members({
     error: loadError,
     refresh,
   } = useProjectMembers(userId, project.id, tab, page, size);
-  const manager = !!data && data.role !== 'MEMBER';
+  const manager = !!data && ['OWNER', 'MANAGER'].includes(data.role);
   const editable = manager && !data?.archived && project.status !== 'ARCHIVED';
   const owner = data?.role === 'OWNER' && editable;
   const reload = async () => {
@@ -196,7 +197,7 @@ function Members({
                           Nhắn tin
                         </ChatLink>
                       )}
-                      {owner && item.role !== 'Owner' ? (
+                      {owner && item.role !== 'Owner' && item.role !== 'Customer' ? (
                         <label className="text-xs text-muted">
                           Vai trò
                           <select
@@ -218,7 +219,7 @@ function Members({
                       ) : (
                         <RoleBadge role={item.role} label={roles[item.role]} className="rounded-full px-3" />
                       )}
-                      {owner && item.role !== 'Owner' && (
+                      {owner && item.role !== 'Owner' && item.role !== 'Customer' && (
                         <button
                           disabled={pending}
                           className="text-xs font-semibold text-red-500 disabled:opacity-50"

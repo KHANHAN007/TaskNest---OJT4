@@ -8,7 +8,7 @@ import { TaskForm } from '../TaskForm';
 export interface CreateTaskModalProps {
   open: boolean;
   projectId: string;
-  role: 'Owner' | 'Manager' | 'Member';
+  role: 'Owner' | 'Manager' | 'Member' | 'Customer';
   initialDeadline?: string;
   onClose: () => void;
   onCreated: () => void;

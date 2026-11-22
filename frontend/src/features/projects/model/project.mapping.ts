@@ -3,7 +3,7 @@ import type { MyProjectItem, ProjectRole } from './project.types';
 import { formatProjectDateRange, generateProjectCode } from './project.validation';
 
 export function mapProject(project: ProjectApiResponse): MyProjectItem {
-  const roles: Record<string, ProjectRole> = { OWNER: 'Owner', MANAGER: 'Manager', MEMBER: 'Member', Owner: 'Owner', Manager: 'Manager', Member: 'Member' };
+  const roles: Record<string, ProjectRole> = { CUSTOMER: 'Customer', Customer: 'Customer', OWNER: 'Owner', MANAGER: 'Manager', MEMBER: 'Member', Owner: 'Owner', Manager: 'Manager', Member: 'Member' };
   return {
     id: String(project.id), name: project.name, description: project.description,
     code: generateProjectCode(project.name), role: roles[project.role] ?? 'Member',

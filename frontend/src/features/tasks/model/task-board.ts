@@ -68,6 +68,7 @@ export function availableTransitions(
   role: string,
   archived: boolean,
 ): TaskStatus[] {
+  if (role === 'Customer') return [];
   if (archived || !userId) return [];
   const manager = role === 'Owner' || role === 'Manager';
   const assignee = task.assignee.id === userId;

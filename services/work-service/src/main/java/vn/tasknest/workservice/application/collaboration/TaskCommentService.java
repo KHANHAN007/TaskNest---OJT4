@@ -79,7 +79,7 @@ public class TaskCommentService {
     private void reason(Map<String,Set<String>> recipients,String user,String reason){if(user!=null)recipients.computeIfAbsent(user,k->new LinkedHashSet<>()).add(reason);}
     @Transactional public void delete(WorkActor actor,long project,long task,long id,long version){
         var access=permissions.requireWritable(project,actor);var rows=db.queryForList("SELECT * FROM task_comments WHERE id=? AND project_id=? AND task_id=? FOR UPDATE",id,project,task);if(rows.isEmpty())throw conflict("Bình luận không tồn tại.");var row=rows.getFirst();
-        if(!actor.userId().equals(row.get("author_user_id"))&&access.role()==ProjectRole.MEMBER)throw new WorkException(HttpStatus.FORBIDDEN,"COMMENT_FORBIDDEN","Bạn không có quyền xóa bình luận.");
+        if(!actor.userId().equals(row.get("author_user_id"))&&!access.role().canManage())throw new WorkException(HttpStatus.FORBIDDEN,"COMMENT_FORBIDDEN","Bạn không có quyền xóa bình luận.");
         if(row.get("deleted_at")!=null)return;if(((Number)row.get("version")).longValue()!=version)throw conflict("Bình luận đã thay đổi. Vui lòng tải lại.");
         for(long file:db.queryForList("SELECT stored_file_id FROM comment_attachments WHERE comment_id=?",Long.class,id))files.remove(project,file,actor.userId());
         db.update("DELETE FROM comment_attachments WHERE comment_id=?",id);db.update("UPDATE comment_mentions SET removed_at=? WHERE comment_id=? AND removed_at IS NULL",Timestamp.from(clock.instant()),id);

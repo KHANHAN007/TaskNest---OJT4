@@ -15,7 +15,7 @@ export function TaskManagement({ task, onSaved }: { task: Task; onSaved: () => v
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
-  const writable = project?.status === 'ACTIVE' && !['DONE', 'CANCELLED'].includes(task.status);
+  const writable = project?.role !== 'Customer' && project?.status === 'ACTIVE' && !['DONE', 'CANCELLED'].includes(task.status);
   const canManage = project?.role === 'Owner' || project?.role === 'Manager';
 
   function open(kind: 'edit' | 'block') {

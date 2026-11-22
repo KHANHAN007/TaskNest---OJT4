@@ -1,3 +1,4 @@
+import type { ProfessionalProfile } from '../profile/model/professional-profile';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
@@ -99,14 +100,19 @@ export function RecruitmentBoard({
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [mySkills, setMySkills] = useState(() => getSavedMatchingSkills().skills);
-  const [myHours, setMyHours] = useState(() => getSavedMatchingSkills().weeklyHours);
+  const [criteria, setCriteria] = useState<{user?: string;skills:string;weeklyHours:number} | null>(null);
   const [sortByMatch, setSortByMatch] = useState(true);
   const resource = useCommunityResource<Page<Opening>>(
     team
       ? `community/teams/${team}/openings?page=${page}${communityQueryId('opening') ? '&openingId=' + communityQueryId('opening') : ''}`
       : `community/openings?search=${encodeURIComponent(query)}&page=${page}`,
   );
+  const profile = useCommunityResource<ProfessionalProfile>(resource.user ? 'community/profile' : null);
+  const matching = criteria && criteria.user === resource.user ? criteria : getSavedMatchingSkills(resource.user, profile.data);
+  const mySkills = matching.skills;
+  const myHours = matching.weeklyHours;
+  function setMySkills(skills: string) { setCriteria({user:resource.user,skills,weeklyHours:myHours}); }
+  function setMyHours(weeklyHours: number) { setCriteria({user:resource.user,skills:mySkills,weeklyHours}); }
   if (resource.error)
     return <ResourceError message={resource.error} reload={resource.reload} />;
   const opportunityCount = resource.data?.total ?? 0;
@@ -120,6 +126,7 @@ export function RecruitmentBoard({
           Xem tất cả vị trí của đội →
         </a>
       )}
+      {!mySkills.trim() && <p className="rounded-xl border border-line bg-panel p-3 text-sm text-muted">Chưa có kỹ năng để đánh giá độ phù hợp. <a href="/profile" className="font-semibold text-accent">Hoàn thiện hồ sơ nghề nghiệp</a> hoặc nhập tiêu chí tìm kiếm của bạn.</p>}
       <header
         className={
           team
@@ -194,14 +201,14 @@ export function RecruitmentBoard({
           </form>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/20 bg-tint/40 p-3.5 text-xs">
             <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <span className="font-semibold text-accent">✦ Kỹ năng của bạn để chấm điểm phù hợp:</span>
+              <span className="font-semibold text-accent">✦ Tiêu chí tìm kiếm (mặc định từ hồ sơ):</span>
               <input
                 type="text"
                 aria-label="Kỹ năng của bạn để so khớp"
                 value={mySkills}
                 onChange={(event) => {
                   setMySkills(event.target.value);
-                  saveMatchingSkills(event.target.value, myHours);
+                  saveMatchingSkills(event.target.value, myHours, resource.user);
                 }}
                 className="min-w-[220px] flex-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink outline-none focus:border-accent"
               />
@@ -213,11 +220,12 @@ export function RecruitmentBoard({
                 min={1}
                 max={80}
                 aria-label="Số giờ rảnh mỗi tuần"
-                value={myHours}
+                value={myHours || ''}
+                placeholder="Chưa cập nhật"
                 onChange={(event) => {
                   const val = Math.max(1, Math.min(80, Number(event.target.value) || 20));
                   setMyHours(val);
-                  saveMatchingSkills(mySkills, val);
+                  saveMatchingSkills(mySkills, val, resource.user);
                 }}
                 className="w-16 rounded-xl border border-line bg-surface px-2 py-1.5 text-center text-xs font-semibold text-ink"
               />

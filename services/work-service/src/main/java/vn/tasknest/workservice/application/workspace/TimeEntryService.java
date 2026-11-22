@@ -31,7 +31,7 @@ public class TimeEntryService {
         return new WorkException(HttpStatus.NOT_FOUND, "TIME_NOT_FOUND", "Không tìm thấy phiên hoặc nhiệm vụ trong phạm vi được phép.");
     }
     private Map<String,Object> task(WorkActor actor, Long projectId, Long taskId) {
-        permissions.requireWritable(projectId, actor);
+        permissions.requireDeveloper(projectId, actor);
         var rows = db.queryForList("SELECT * FROM tasks WHERE project_id=? AND id=? FOR UPDATE", projectId, taskId);
         if (rows.isEmpty()) throw notFound();
         var task = rows.getFirst();
@@ -80,7 +80,7 @@ public class TimeEntryService {
     @Transactional
     public void edit(WorkActor actor, Long projectId, Long entryId, long version, Instant startedAt, Instant endedAt, String reason) {
         // Acquire project/task before the user mutex, just like timer and task workflow writes.
-        permissions.requireWritable(projectId, actor);
+        permissions.requireDeveloper(projectId, actor);
         var ids = db.queryForList("SELECT task_id FROM time_entries WHERE id=? AND project_id=? AND user_id=?", entryId,projectId,actor.userId());
         if (ids.isEmpty()) throw notFound();
         Long taskId = ((Number) ids.getFirst().get("task_id")).longValue();

@@ -33,7 +33,7 @@ export interface DirectInvitation {
   invitedAt: string;
   inviterName: string;
   inviterRole: string;
-  role: 'Owner' | 'Manager' | 'Member' | 'Viewer';
+  role: 'Owner' | 'Manager' | 'Member' | 'Customer' | 'Viewer';
   message: string;
   status: InvitationStatus;
   projectArchived?: boolean;
