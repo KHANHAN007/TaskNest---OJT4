@@ -492,8 +492,13 @@ def main():
             detail = market + "/" + str(posted)
             request(detail + "/status", token="valid-other", body={"status": "CLOSED", "version": 0}, method="PUT", expected=400)
             request(detail, token=None, expected=404)
+            assert request(public + "/feed?kind=REQUEST", token=None)["total"] == 0
+
             request(detail + "/status", token="valid-other", body={"status": "OPEN", "version": 0}, method="PUT")
             assert request(detail, token=None)["status"] == "OPEN"
+            requests_in_feed = request(public + "/feed?kind=REQUEST", token=None)["items"]
+            assert any(item["id"] == posted and item["kind"] == "REQUEST" for item in requests_in_feed)
+
             assert request(market, token=None)["total"] == 1
             request(detail, token="valid-outsider", body={**request_body, "version": 1}, method="PUT", expected=403)
             second_team = request(public + "/teams", token="valid-outsider", body={"name": "Đội phát triển độc lập", "description": "Nhận phát triển phần mềm theo yêu cầu.", "skills": "React", "acceptingWork": True}, expected=201)
@@ -657,6 +662,13 @@ def main():
             request(openings, body={**opening_body, "closesOn": "2020-01-01"}, expected=400)
             opening = request(openings, body=opening_body, expected=201)
             assert request(openings, body=opening_body, expected=201) == opening
+            feed = public + "/feed"
+            react_posts = request(feed + "?skill=react", token=None)["items"]
+            assert any(item["kind"] == "OPENING" and item["id"] == opening for item in react_posts)
+            assert not any(item["kind"] == "REQUEST" and item["id"] == posted for item in react_posts)
+            assert request(feed + "?kind=OPENING&skill=Reac", token=None)["total"] == 0
+            request(feed + "?kind=DRAFT", token=None, expected=400)
+
             opening_path = openings + "/" + str(opening)
             public_opening = next(row for row in request(public + "/openings", token=None)["items"] if row["id"] == opening)
             assert "request_hash" not in public_opening and "applications" not in public_opening
@@ -748,11 +760,16 @@ def main():
             print("PASS discovery notifications: transactional recipients, idempotent retries, precise destinations and private application filters.")
             # Ranking must consider all candidates, not just the first page of newest posts.
             ranking_team = request(public + "/teams", body={"name": "Đội kiểm tra độ phù hợp", "description": "Kiểm chứng kết quả được chấm trên toàn bộ tin đang mở.", "skills": "Java, React", "acceptingWork": True}, expected=201)
+            assert any(row["id"] == ranking_team for row in request(public + "/teams?skill=java", token=None)["items"])
+            assert request(public + "/teams?skill=jav", token=None)["total"] == 0
             ranked_ids=[]
             for index in range(15):
                 body={**opening_body,"title":f"Vị trí kiểm tra toàn cục {index}","skills":"Java" if index==0 else "JavaScript", "workMode":"REMOTE" if index==0 else "ONSITE", "requestId":str(uuid.uuid4())}
                 # Bulk fixtures bypass the write-rate budget, not the search API under test.
                 ranked_ids.append(int(sql(f"INSERT INTO team_openings(team_id,title,description,skills,work_mode,weekly_hours,slots,closes_on,request_id,request_hash) VALUES({ranking_team},'{body['title']}','Tin tuyển dụng kiểm chứng toàn cục.','{body['skills']}','{body['workMode']}',20,1,'{body['closesOn']}','{body['requestId']}',UNHEX(SHA2('fixture',256))); SELECT LAST_INSERT_ID();")))
+            matching_feed = request(feed + "?kind=OPENING&skill=java", token=None)
+            assert any(row["id"] == ranked_ids[0] for row in matching_feed["items"])
+            assert not any(row["id"] in ranked_ids[1:] for row in matching_feed["items"])
             ranked=request(public + "/openings?search=" + urllib.parse.quote("kiểm tra toàn cục") + "&skills=Java&hours=20&sort=MATCH",token=None)
             assert ranked["total"]==15 and len(ranked["items"])==12 and ranked["items"][0]["id"]==ranked_ids[0], (ranked_ids,ranked)
             assert ranked["items"][0]["match_score"]==100 and ranked["items"][1]["match_score"]==15

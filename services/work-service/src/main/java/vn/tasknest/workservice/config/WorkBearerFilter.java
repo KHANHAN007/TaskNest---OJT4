@@ -24,6 +24,7 @@ public class WorkBearerFilter extends OncePerRequestFilter {
             boolean publicRead = request.getMethod().equals("GET") && (
                 path.equals("/api/work/community/teams")
                 || path.equals("/api/work/community/requests")
+                || path.equals("/api/work/community/feed")
                 || path.equals("/api/work/community/openings")
                 || path.matches("/api/work/community/teams/[1-9][0-9]*/openings")
                 || path.matches("/api/work/community/requests/[1-9][0-9]*")

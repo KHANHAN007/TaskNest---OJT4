@@ -1,6 +1,6 @@
 import { Icon, type IconName } from '../../shared/ui/Icon';
 
-type DiscoverySection = 'requests' | 'teams' | 'opportunities';
+type DiscoverySection = 'feed' | 'requests' | 'teams' | 'opportunities';
 
 const sections: {
   id: DiscoverySection;
@@ -8,6 +8,7 @@ const sections: {
   label: string;
   icon: IconName;
 }[] = [
+  { id: 'feed', href: '/discovery', label: 'Bảng tin', icon: 'list' },
   {
     id: 'requests',
     href: '/requests',
@@ -29,6 +30,7 @@ const sections: {
 ];
 
 function activeSection(pathname: string, search: string): DiscoverySection {
+  if (pathname === '/discovery') return 'feed';
   if (pathname === '/requests' || pathname.startsWith('/requests/'))
     return 'requests';
   if (
@@ -52,7 +54,7 @@ export function DiscoveryNavigation({
   return (
     <nav
       aria-label="Khám phá dự án và đội phát triển"
-      className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-panel p-1 lg:hidden"
+      className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-panel p-1 lg:hidden"
     >
       {sections.map((section) => {
         const selected = section.id === active;

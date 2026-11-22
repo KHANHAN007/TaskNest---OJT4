@@ -46,10 +46,23 @@ public class CommunityService {
             boolean wouldRehire, Long version) {}
 
     public Map<String, Object> teams(String search, int page) {
+        return teams(search, page, "");
+    }
+
+    public Map<String, Object> teams(String search, int page, String skill) {
         checkPage(page);
+        if (skill.length() > 300) throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_SKILL", "Kỹ năng quá dài.");
         String condition = " WHERE LOCATE(LOWER(?),LOWER(CONCAT(t.name,' ',t.skills)))>0";
-        return Map.of("items", rows(TEAM_SUMMARY + condition + " ORDER BY t.created_at DESC,t.id DESC LIMIT 12 OFFSET ?", search, page*12),
-            "total", db.queryForObject("SELECT COUNT(*) FROM dev_teams t" + condition, Long.class, search), "page", page);
+        var arguments = new ArrayList<Object>();
+        arguments.add(search);
+        if (!skill.isBlank()) {
+            condition += " AND LOCATE(CONCAT(',', LOWER(?), ','), CONCAT(',', REGEXP_REPLACE(LOWER(TRIM(t.skills)), '[[:space:]]*[,，;/|]+[[:space:]]*', ','), ',')) > 0";
+            arguments.add(skill.strip());
+        }
+        Long total = db.queryForObject("SELECT COUNT(*) FROM dev_teams t" + condition, Long.class, arguments.toArray());
+        arguments.add(page * 12);
+        return Map.of("items", rows(TEAM_SUMMARY + condition + " ORDER BY t.created_at DESC,t.id DESC LIMIT 12 OFFSET ?", arguments.toArray()),
+            "total", total, "page", page);
     }
 
     public Map<String, Object> team(long team, WorkActor actor, int page) {

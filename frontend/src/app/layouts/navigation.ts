@@ -26,6 +26,7 @@ export const workNavigation: NavigationItem[] = [
   },
 ];
 export const discoveryNavigation: NavigationItem[] = [
+  { href: '/discovery', label: 'Bảng tin', icon: 'list' },
   { href: '/teams', label: 'Tìm đội phát triển', icon: 'users' },
   { href: '/requests', label: 'Tìm dự án', icon: 'search' },
   { href: '/teams?view=recruiting', label: 'Cơ hội tham gia', icon: 'plus' },
@@ -62,6 +63,7 @@ export function selectedNavigation(pathname: string, search: string) {
   return pathname;
 }
 export function navigationTitle(pathname: string, search: string) {
+  if (pathname === '/discovery') return 'Bảng tin';
   if (/^\/requests\//.test(pathname)) return 'Chi tiết yêu cầu';
   if (/^\/teams\//.test(pathname)) return 'Hồ sơ đội';
   if (/^\/members\//.test(pathname)) return 'Hồ sơ thành viên';

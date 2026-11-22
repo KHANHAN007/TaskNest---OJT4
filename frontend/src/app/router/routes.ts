@@ -33,7 +33,7 @@ type Route =
   | { kind: 'workspace'; title: string };
 
 export function resolveRoute(pathname: string): Route {
-  if (pathname === '/requests' || /^\/requests\/[1-9]\d*$/.test(pathname))
+  if (pathname === '/discovery' || pathname === '/requests' || /^\/requests\/[1-9]\d*$/.test(pathname))
     return { kind: 'community' };
   if (
     pathname === '/teams' ||

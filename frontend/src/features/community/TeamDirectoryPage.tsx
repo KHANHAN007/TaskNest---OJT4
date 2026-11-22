@@ -1,3 +1,4 @@
+import { DiscoveryFeed } from './DiscoveryFeed';
 import { TeamMembersPanel } from './TeamMembersPanel';
 import { DraftButton } from './DraftButton';
 import { composerDraftStorageKey } from './draftStorage';
@@ -37,7 +38,7 @@ export function CommunityPage({ pathname }: { pathname: string }) {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
       <DiscoveryNavigation pathname={pathname} search={window.location.search} />
-      {pathname === '/requests' || pathname.startsWith('/requests/') ? (
+      {pathname === '/discovery' ? <DiscoveryFeed /> : pathname === '/requests' || pathname.startsWith('/requests/') ? (
         <MarketplacePage pathname={pathname} />
       ) : teamId ? (
         <TeamDetails id={teamId} />
@@ -77,6 +78,7 @@ function Status({
   return children;
 }
 function TeamDirectory() {
+  const skill = (new URLSearchParams(window.location.search).get('skill') ?? '').slice(0, 300);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -88,7 +90,7 @@ function TeamDirectory() {
       : 'all',
   );
   const resource = useCommunityResource<{ items: Team[]; total: number }>(
-    `community/teams?search=${encodeURIComponent(query)}&page=${page}`,
+    `community/teams?search=${encodeURIComponent(query)}&page=${page}&skill=${encodeURIComponent(skill)}`,
   );
   const mine = useCommunityResource<MyTeams>(
     resource.user ? 'community/me' : null,
@@ -158,6 +160,12 @@ function TeamDirectory() {
           )}
         </div>
       </section>
+      {!!skill && !isMine && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="max-w-full break-words rounded-lg bg-tint px-3 py-1 font-semibold text-accent">#{skill}</span>
+          <a className="font-semibold text-accent underline" href="/teams">Bỏ lọc kỹ năng</a>
+        </div>
+      )}
       {resource.user && (
         <div className="flex gap-2" role="group" aria-label="Lọc đội">
           <Button

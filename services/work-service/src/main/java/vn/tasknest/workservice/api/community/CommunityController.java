@@ -42,8 +42,8 @@ public class CommunityController {
 
     @GetMapping("/community/teams")
     public WorkResponse<Map<String,Object>> teams(@RequestParam(defaultValue="") @Size(max=100) String search,
-            @RequestParam(defaultValue="0") int page) {
-        return WorkResponse.read(community.teams(search.strip(), page));
+            @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="") String skill) {
+        return WorkResponse.read(community.teams(search.strip(), page, skill));
     }
     @GetMapping("/community/teams/{team}")
     public WorkResponse<Map<String,Object>> team(@PathVariable long team, @AuthenticationPrincipal WorkActor actor,
