@@ -57,7 +57,7 @@ function SidebarContent({
                 href={areaHref(item.href)}
                 aria-current={selected === item.href ? 'page' : undefined}
                 className={
-                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ' +
+                  'workspace-nav-link group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ' +
                   (selected === item.href
                     ? 'bg-tint font-semibold text-accent'
                     : 'text-muted hover:bg-field hover:text-ink')
@@ -70,7 +70,7 @@ function SidebarContent({
                 {item.href.startsWith('/messages') && unreadMessages > 0 && (
                   <span
                     aria-label={unreadMessages + ' tin nhắn chưa đọc'}
-                    className="rounded-full bg-accent px-2 text-[11px] font-semibold text-white"
+                    className="rounded-full bg-accent px-2 text-[11px] font-semibold text-on-accent"
                   >
                     {unreadMessages > 99 ? '99+' : unreadMessages}
                   </span>
@@ -124,7 +124,7 @@ function SidebarContent({
             onClick={onClose}
             aria-label="Đóng menu"
             data-close-menu
-            className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-field lg:hidden"
+            className="ml-auto inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-field lg:hidden"
           >
             <Icon name="close" size={18} />
           </button>
@@ -275,7 +275,7 @@ export function SideBar({
     <>
       <aside
         aria-label="Điều hướng chính"
-        className="sticky top-0 hidden h-screen w-[228px] shrink-0 border-r border-line bg-surface text-ink lg:block"
+        className="workspace-sidebar sticky top-0 hidden h-dvh w-[228px] shrink-0 border-r border-line bg-surface text-ink lg:block"
       >
         <SidebarContent
           {...data}
@@ -289,7 +289,7 @@ export function SideBar({
         ref={dialogRef}
         id="app-sidebar"
         aria-label="Điều hướng chính"
-        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[228px] max-w-none border-0 bg-surface p-0 text-ink backdrop:bg-black/40 lg:hidden"
+        className="workspace-sidebar fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(18rem,88vw)] max-w-none border-0 bg-surface p-0 text-ink backdrop:bg-black/40 lg:hidden"
         onCancel={(event) => {
           event.preventDefault();
           onClose();

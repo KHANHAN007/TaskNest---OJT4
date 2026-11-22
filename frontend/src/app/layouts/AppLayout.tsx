@@ -36,8 +36,17 @@ export function AppLayout({
   const unread = useChatResource<number>(userId ? '/unread' : null, userId, 30000);
   const unreadCount = unread.data ?? 0;
 
+  const showChat = pathname !== '/messages' && pathname !== '/setup';
+  const showAssistant = !guest && assistant;
+
   return (
-    <div className="app-shell flex min-h-screen bg-canvas text-ink">
+    <div className={'app-shell flex min-h-screen bg-canvas text-ink' + (showChat || showAssistant ? ' with-launchers' : '')}>
+      <a
+        href="#tasknest-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-accent focus:px-4 focus:py-3 focus:text-on-accent"
+      >
+        Đi tới nội dung chính
+      </a>
       <SideBar
         unreadMessages={unreadCount}
         guest={guest}
@@ -58,15 +67,20 @@ export function AppLayout({
           menuOpen={sidebarOpen}
           onMenuClick={() => setSidebarOpen(true)}
         />
-        <main className="page min-w-0 w-full flex-1">
+        {timer && (
+          <div className="flex justify-end border-b border-line bg-surface px-4 py-2 sm:hidden">
+            {timer}
+          </div>
+        )}
+        <main id="tasknest-main" tabIndex={-1} className="page min-w-0 w-full flex-1">
           <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </main>
       </div>
-      {pathname !== '/messages' && pathname !== '/setup' && (
+      {showChat && (
         <ChatLauncher guest={guest} unreadCount={unreadCount} />
       )}
-      {!guest && assistant && (
-        <div className="fixed bottom-5 right-5 z-30">
+      {showAssistant && (
+        <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-5 z-30">
           <AiAssistant />
         </div>
       )}

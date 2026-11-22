@@ -24,10 +24,17 @@ export function DashboardPage({ data, timer, onCreateTask, onStopTimer }: Dashbo
   const insights = ai.brief?.insights;
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5">
-      <PageHeader eyebrow={formatToday(new Date())} title={`Chào ${data.userName},`} description="Đây là những việc cần bạn tập trung hôm nay." actions={<Button icon="plus" size="sm" onClick={onCreateTask}>Tạo nhiệm vụ</Button>} />
-
-      <TaskStatCards stats={data.stats} />
-
+      <section className="dashboard-summary rounded-2xl border border-line bg-surface p-4 shadow-panel sm:p-6">
+        <PageHeader
+          eyebrow={formatToday(new Date())}
+          title={`Chào ${data.userName}`}
+          description="Đây là những việc cần bạn tập trung hôm nay."
+          actions={<Button icon="plus" onClick={onCreateTask}>Tạo nhiệm vụ</Button>}
+        />
+        <div className="mt-4 sm:mt-5">
+          <TaskStatCards stats={data.stats} />
+        </div>
+      </section>
 
       {timer && <ActiveTimerCard timer={timer} onStop={onStopTimer} />}
 
