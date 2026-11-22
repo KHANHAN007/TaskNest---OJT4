@@ -114,6 +114,15 @@ body {
   color: var(--ink);
 }
 
+:where(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--danger) !important;
+}
+
+:where(input, select, textarea)[aria-invalid="true"]:focus {
+  --tw-ring-color: color-mix(in srgb, var(--danger) 20%, transparent);
+  border-color: var(--danger) !important;
+}
+
 button, select, a {
   outline-offset: 4px;
 }

@@ -31,6 +31,8 @@ class MessagingServiceTest {
         match.put("body", "Bàn về %_ kế hoạch");
         match.put("created_at", "2026-11-20T00:00:00Z");
         match.put("image_id", null);
+        match.put("image_count", 0L);
+        match.put("reply_image_count", 0L);
         when(db.queryForList(contains("LOCATE(LOWER(?),LOWER(m.body))"), eq(7L), eq("%_"))).thenReturn(List.of(match));
         var service = service(db);
 
@@ -108,11 +110,13 @@ class MessagingServiceTest {
         match.put("body", "Đồng ý");
         match.put("created_at", "2026-11-20T00:00:00Z");
         match.put("image_id", null);
+        match.put("image_count", 0L);
         match.put("reply_to_message_id", 12L);
         match.put("reply_sender_user_id", PEER);
         match.put("reply_sender_name", "Minh");
         match.put("reply_body", "Bàn giao vào thứ Hai");
         match.put("reply_image_id", null);
+        match.put("reply_image_count", 0L);
         when(db.queryForList(contains("LEFT JOIN chat_messages r"), eq(7L), eq("đồng ý")))
             .thenReturn(List.of(match));
 
@@ -123,6 +127,58 @@ class MessagingServiceTest {
         assertEquals(Map.of("id", 12L, "sender_user_id", PEER, "sender_name", "Minh",
             "body", "Bàn giao vào thứ Hai", "has_image", false), result.get("reply_to"));
         assertFalse(result.containsKey("reply_image_id"));
+    }
+
+    @Test void reactionAggregatesIncludeCountAndWhetherTheViewerReacted() {
+        var db = mock(JdbcTemplate.class);
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=?", 7L)).thenReturn(List.of(directRoom(USER, PEER)));
+        var match = new HashMap<String, Object>();
+        match.put("id", 15L);
+        match.put("sender_user_id", PEER);
+        match.put("sender_name", "Minh");
+        match.put("body", "Đồng ý");
+        match.put("created_at", "2026-11-20T00:00:00Z");
+        match.put("image_count", 2L);
+        match.put("reply_image_count", 0L);
+        var heart = new HashMap<String, Object>();
+        heart.put("message_id", 15L);
+        heart.put("emoji", "❤️");
+        heart.put("reaction_count", 3L);
+        heart.put("reacted_by_me", 1L);
+        when(db.queryForList(contains("LOCATE(LOWER(?),LOWER(m.body))"), eq(7L), eq("đồng ý")))
+            .thenReturn(List.of(match));
+        when(db.queryForList(startsWith("SELECT message_id, emoji"), any(Object[].class)))
+            .thenReturn(List.of(heart));
+
+        var result = service(db).search(actor, 7L, "đồng ý").getFirst();
+
+        assertEquals(2, result.get("image_count"));
+        assertEquals(List.of(Map.of("emoji", "❤️", "count", 3, "reactedByMe", true)), result.get("reactions"));
+    }
+
+    @Test void reactionsAreUpsertedOnlyForMessagesInsideTheAuthorizedConversation() {
+        var db = mock(JdbcTemplate.class);
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=?", 7L)).thenReturn(List.of(directRoom(USER, PEER)));
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=? FOR UPDATE", 7L))
+            .thenReturn(List.of(directRoom(USER, PEER)));
+        when(db.queryForObject("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?", Long.class, 7L, 15L))
+            .thenReturn(1L);
+
+        service(db).react(actor, 7L, 15L, "❤️");
+
+        verify(db).update(contains("INSERT INTO chat_message_reactions"), eq(15L), eq(USER), eq("❤️"));
+    }
+
+    @Test void rejectsUnsupportedMessageReactionsWithoutWriting() {
+        var db = mock(JdbcTemplate.class);
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=?", 7L)).thenReturn(List.of(directRoom(USER, PEER)));
+        when(db.queryForList("SELECT * FROM chat_conversations WHERE id=? FOR UPDATE", 7L))
+            .thenReturn(List.of(directRoom(USER, PEER)));
+
+        var error = assertThrows(WorkException.class, () -> service(db).react(actor, 7L, 15L, "🔥"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+        verify(db, never()).update(contains("chat_message_reactions"), any(Object[].class));
     }
 
     private MessagingService service(JdbcTemplate db) {

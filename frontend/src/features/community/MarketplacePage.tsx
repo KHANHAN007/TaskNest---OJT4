@@ -36,6 +36,7 @@ import {
   clearRequestDraft,
 } from './requestDraft';
 import { Pagination } from './CommunityPagination';
+import { computeSkillMatch, getSavedMatchingSkills } from './skill-matching';
 import {
   budgetLabel,
   money,
@@ -176,9 +177,26 @@ function RequestDirectory() {
                 }
               >
                 <div className="flex flex-wrap justify-between gap-2">
-                  <span className="rounded-full bg-tint px-2.5 py-1 text-[11px] font-semibold text-accent">
-                    {requestStatuses[request.status]}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-tint px-2.5 py-1 text-[11px] font-semibold text-accent">
+                      {requestStatuses[request.status]}
+                    </span>
+                    {(() => {
+                      const saved = getSavedMatchingSkills();
+                      const match = computeSkillMatch(request.skills, saved.skills);
+                      return (
+                        <span
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                            match.score >= 70
+                              ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          ✦ {match.summaryLabel}
+                        </span>
+                      );
+                    })()}
+                  </div>
                   <span className="text-xs text-muted">
                     {dateLabel(request.updated_at)}
                   </span>

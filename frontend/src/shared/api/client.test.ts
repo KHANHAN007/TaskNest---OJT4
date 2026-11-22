@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, getJson, requestBlob } from './client';
+import { ApiError, getJson, requestBlob, requestJson } from './client';
 afterEach(() => vi.unstubAllGlobals());
 describe('Gateway client', () => {
   it('reports HTTP errors instead of treating them as successful data', async () => {
@@ -22,6 +22,21 @@ describe('Gateway client', () => {
   it('preserves server errors when a report download is denied or too large', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ message: 'Chọn khoảng ngày ngắn hơn.', code: 'REPORT_TOO_LARGE' }, { status: 422 })));
     await expect(requestBlob('/api/work/projects/7/reports/export', 'session')).rejects.toMatchObject({ status: 422, code: 'REPORT_TOO_LARGE', message: 'Chọn khoảng ngày ngắn hơn.' });
+  });
+
+  it('sends authenticated JSON bodies with DELETE requests', async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ data: { removed: true } }));
+    vi.stubGlobal('fetch', fetch);
+    await expect(requestJson('/api/work/community/chat/4/messages/9/reaction', {
+      method: 'DELETE',
+      body: { emoji: '❤️' },
+      accessToken: 'session',
+    })).resolves.toEqual({ data: { removed: true } });
+    expect(fetch.mock.calls[0][1]).toMatchObject({
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer session', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emoji: '❤️' }),
+    });
   });
 
 });

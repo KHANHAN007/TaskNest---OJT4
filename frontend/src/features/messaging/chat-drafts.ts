@@ -82,7 +82,7 @@ export function clearChatReplyTarget(userId: string, id: number) {
   if (current.sending || !current.draft?.replyTo) return;
   const draft = { ...current.draft };
   delete draft.replyTo;
-  if (!draft.body && !draft.image) updateChatComposerState(userId, id, {});
+  if (!draft.body && !draft.images?.length) updateChatComposerState(userId, id, {});
   else updateChatComposerState(userId, id, { draft: { ...draft, clientId: crypto.randomUUID() } });
 }
 

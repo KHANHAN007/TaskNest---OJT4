@@ -1,10 +1,18 @@
 import { TaskDeadlineAlert } from './TaskDeadlineAlert';
 import { useState } from 'react';
 import { Pagination } from '../../../shared/ui/Pagination';
+import { Badge } from '../../../shared/ui/Badge';
 import { businessToday } from '../../../shared/utils/business-date';
 import type { MyTaskItem, TaskPriority, TaskStatus } from '../model/task.types';
 import { TaskStatusBadge } from './TaskStatusBadge';
 import { PageHeader } from '../../../shared/ui/PageHeader';
+import {
+  getTagMeta,
+  getTaskTags,
+  TASK_TAG_PRESETS,
+  toggleTaskPin,
+  usePinnedTasks,
+} from '../model/task-organization';
 
 export function MyTasksView({
   tasks,
@@ -28,7 +36,10 @@ export function MyTasksView({
       ] ?? 'ALL',
   );
   const [selectedPriority, setSelectedPriority] = useState<string>('ALL');
+  const [selectedTag, setSelectedTag] = useState<string>('ALL');
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState('deadline_asc');
+  const pinnedIds = usePinnedTasks();
 
   // Filter tasks
   const filteredTasks = tasks
@@ -50,6 +61,12 @@ export function MyTasksView({
       const matchesPriority =
         selectedPriority === 'ALL' || task.priority === selectedPriority;
 
+      const matchesTag =
+        selectedTag === 'ALL' || getTaskTags(task.id).includes(selectedTag);
+
+      const matchesPin =
+        !pinnedOnly || pinnedIds.includes(String(task.id));
+
       const open = task.status === 'TODO' || task.status === 'IN_PROGRESS';
       const matchesDeadline =
         deadlineFilter === 'ALL' ||
@@ -62,10 +79,15 @@ export function MyTasksView({
         matchesSearch &&
         matchesProject &&
         matchesStatus &&
-        matchesPriority
+        matchesPriority &&
+        matchesTag &&
+        matchesPin
       );
     })
     .sort((a, b) => {
+      const aPinned = pinnedIds.includes(String(a.id)) ? 1 : 0;
+      const bPinned = pinnedIds.includes(String(b.id)) ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
       if (sortOrder === 'priority_desc') {
         const rank = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
         return rank[b.priority] - rank[a.priority];
@@ -88,6 +110,8 @@ export function MyTasksView({
     setSelectedProject('ALL');
     setSelectedStatus('ALL');
     setSelectedPriority('ALL');
+    setSelectedTag('ALL');
+    setPinnedOnly(false);
     setSortOrder('deadline_asc');
   };
 
@@ -96,7 +120,9 @@ export function MyTasksView({
     search !== '' ||
     selectedProject !== 'ALL' ||
     selectedStatus !== 'ALL' ||
-    selectedPriority !== 'ALL';
+    selectedPriority !== 'ALL' ||
+    selectedTag !== 'ALL' ||
+    pinnedOnly;
 
   return (
     <div className="my-work-page space-y-6">
@@ -235,6 +261,41 @@ export function MyTasksView({
             <option value="LOW">Thấp</option>
           </select>
 
+          {/* Tag Filter */}
+          <select
+            aria-label="Lọc theo nhãn"
+            value={selectedTag}
+            onChange={(e) => {
+              setSelectedTag(e.target.value);
+              setPage(0);
+            }}
+            className="rounded-xl border border-line bg-field px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-hidden"
+          >
+            <option value="ALL">Nhãn: Tất cả</option>
+            {TASK_TAG_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
+
+          {/* Pinned Filter Toggle */}
+          <button
+            type="button"
+            aria-pressed={pinnedOnly}
+            onClick={() => {
+              setPinnedOnly((v) => !v);
+              setPage(0);
+            }}
+            className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+              pinnedOnly
+                ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                : 'border-line bg-field text-muted hover:text-ink'
+            }`}
+          >
+            ★ Đã ghim ({pinnedIds.length})
+          </button>
+
           {/* Sort Order */}
           <div className="flex items-center gap-1.5 text-xs text-muted">
             <span className="hidden xl:inline">Sắp xếp</span>
@@ -298,9 +359,24 @@ export function MyTasksView({
                       {/* Column 1: Task Code & Title */}
                       <td className="py-3.5 px-4">
                         <div>
-                          <span className="font-mono text-[11px] font-semibold text-muted">
-                            {task.code}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label={pinnedIds.includes(String(task.id)) ? `Bỏ ghim ${task.title}` : `Ghim ${task.title}`}
+                              title={pinnedIds.includes(String(task.id)) ? 'Bỏ ghim ưu tiên' : 'Ghim nhiệm vụ lên đầu'}
+                              onClick={() => toggleTaskPin(task.id)}
+                              className={`text-sm transition ${pinnedIds.includes(String(task.id)) ? 'text-amber-500' : 'text-muted/40 hover:text-amber-500'}`}
+                            >
+                              {pinnedIds.includes(String(task.id)) ? '★' : '☆'}
+                            </button>
+                            <span className="font-mono text-[11px] font-semibold text-muted">
+                              {task.code}
+                            </span>
+                            {getTaskTags(task.id).map((tagId) => {
+                              const meta = getTagMeta(tagId);
+                              return <Badge key={tagId} tone={meta.tone}>{meta.label}</Badge>;
+                            })}
+                          </div>
                           <p className="mt-0.5 font-semibold text-ink transition-colors group-hover:text-accent">
                             {task.title}
                           </p>

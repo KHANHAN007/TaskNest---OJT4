@@ -109,7 +109,7 @@ export async function communityRequest<T>(
   path: string,
   userId?: string,
   body?: unknown,
-  method?: 'POST' | 'PUT',
+  method?: 'POST' | 'PUT' | 'DELETE',
 ) {
   const accessToken = userId
     ? await authenticatedAccessToken(userId)

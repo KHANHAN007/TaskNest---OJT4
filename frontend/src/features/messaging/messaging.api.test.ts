@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chatLaunch,
+  chatImageCount,
   chatMessageInput,
   chatMessagePreview,
   chatSearchPath,
@@ -116,11 +117,18 @@ describe('messaging destinations', () => {
       has_image: true,
     };
     expect(chatMessagePreview(message)).toBe('Đã gửi ảnh');
+    expect(chatMessagePreview({ ...message, image_count: 4 })).toBe('Đã gửi 4 ảnh');
     expect(chatMessagePreview({ ...message, body: 'Đã xong', has_image: 1 })).toBe(
       '📷 Đã xong',
     );
     expect(
       chatMessagePreview({ ...message, body: 'Tin nhắn', has_image: false }),
     ).toBe('Tin nhắn');
+  });
+  it('normalizes legacy and multi-image message counts for rendering', () => {
+    expect(chatImageCount({ id: 1, sender_user_id: 'u', sender_name: 'An', body: '', created_at: '2026-11-20T00:00:00Z', has_image: true })).toBe(1);
+    expect(chatImageCount({ id: 2, sender_user_id: 'u', sender_name: 'An', body: '', created_at: '2026-11-20T00:00:00Z', image_count: 5 })).toBe(5);
+    expect(chatImageCount({ id: 3, sender_user_id: 'u', sender_name: 'An', body: '', created_at: '2026-11-20T00:00:00Z', image_count: 99 })).toBe(5);
+    expect(chatImageCount({ id: 4, sender_user_id: 'u', sender_name: 'An', body: '', created_at: '2026-11-20T00:00:00Z', image_count: -1 })).toBe(0);
   });
 });
