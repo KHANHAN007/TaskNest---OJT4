@@ -10,6 +10,7 @@ const workspacePages: Record<string, string> = {
   '/notifications': 'Thông báo',
   '/tasks/new': 'Tạo nhiệm vụ',
   '/messages': 'Tin nhắn',
+  '/cooperations': 'Hợp tác của tôi',
   '/setup': 'Thiết lập tài khoản',
 };
 
@@ -99,7 +100,7 @@ export function safeReturnTo(value: string | null) {
     : '/dashboard';
 }
 
-const sharedAreaPages = new Set(['/messages', '/notifications', '/profile']);
+const sharedAreaPages = new Set(['/messages', '/notifications', '/profile', '/cooperations']);
 
 export function navigationArea(pathname: string, search = '') {
   return resolveRoute(pathname).kind === 'community' ||

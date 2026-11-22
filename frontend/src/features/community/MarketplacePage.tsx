@@ -935,7 +935,7 @@ function RequestProposals({
       await onChanged();
       if (action === 'accept') {
         window.dispatchEvent(new Event('tasknest:sync'));
-        navigateTo('/projects/' + project + '?tab=reputation');
+        navigateTo('/projects/' + project + '?tab=overview');
       } else setMessage('Đã rút đề xuất.');
     } catch (error) {
       setMessage(errorMessage(error));

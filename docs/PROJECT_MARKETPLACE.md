@@ -65,3 +65,12 @@ Kiểm thử `scripts/test-community.py` chạy MySQL riêng để kiểm tra qu
 - Matching lấy mặc định từ hồ sơ nghề nghiệp. Không tự gán kỹ năng hoặc giờ rảnh; tiêu chí tìm kiếm người dùng chỉnh riêng được lưu theo tài khoản. Alias kỹ năng được kiểm soát, Java không khớp JavaScript theo chuỗi con. Chưa có kỹ năng thì chưa đưa điểm phù hợp.
 
 Đợt này chưa thay luồng chọn roster, trung tâm hợp tác, lịch sử phạm vi hay xếp hạng backend trước phân trang; các phần đó thuộc các đợt tiếp theo. Khi phát hành cần cập nhật cả frontend và Work service; V19 chỉ thêm bảng, không sửa/xoá dữ liệu dự án hiện tại.
+
+### Kết nối hợp tác và khởi động dự án
+
+- `Hợp tác của tôi` tổng hợp yêu cầu của khách hàng, đề xuất của các đội do người dùng quản lý và các dự án người dùng được phép truy cập; các đề xuất không được chọn không dẫn tới dự án của đội thắng.
+- Chấp nhận đề xuất chỉ thêm chủ đội và khách hàng. Chủ đội xác nhận nhân sự thực hiện trước khi bắt đầu thao tác phát triển; thành viên đội không tự động có quyền xem dự án.
+- Bản thỏa thuận lưu phạm vi, phiên bản yêu cầu, đề xuất, thời gian và chi phí tại thời điểm chọn đội. Chi phí và lịch sử trao đổi riêng chỉ dành cho chủ đội và khách hàng; phòng dự án có quyền theo thành viên dự án.
+- Lịch sử phiên bản giữ các nội dung đã gửi, không đưa bản nháp yêu cầu cho đội. Có thể tạo một mốc bàn giao **DRAFT** từ kế hoạch đã chốt; không tự xác nhận kế hoạch hoặc nghiệm thu.
+- V20 bổ sung thỏa thuận và lịch sử. Dự án đã hoạt động trước nâng cấp được giữ trạng thái đã khởi động; lịch sử cũ chưa lưu không được dựng lại thành các lần chỉnh sửa giả.
+- Kiểm chứng: Work service 123 kiểm thử; frontend 274 kiểm thử, lint/build; integration Gateway/Work/MySQL riêng cho quyền, chọn nhân sự, phiên bản, bản nháp mốc và trung tâm hợp tác; browser kiểm tra luồng khởi động và bố cục 390px.

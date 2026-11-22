@@ -567,6 +567,39 @@ def main():
             request(f"/api/work/projects/{awarded_project}/members/{base.OTHER}/role",method="PUT",body={"role":"Manager"},expected=409)
             assert request(f"/api/work/projects?role=CUSTOMER",token="valid-other")["content"][0]["role"] == "CUSTOMER"
 
+            # Award grants no implicit access to the whole dev team. Kickoff is explicit.
+            agreement = f"/api/work/projects/{awarded_project}/agreement"
+            request(f"/api/work/projects/{awarded_project}", token="valid-member", expected=404)
+            pending = request(agreement)
+            assert pending["canKickoff"] and pending["kickoffAt"] is None
+            assert pending["snapshot"]["plan"] == proposal_body["plan"]
+            request(agreement + "/kickoff", token="valid-other", body={"version": 0, "userIds": [base.MEMBER]}, method="PUT", expected=403)
+            request(agreement + "/kickoff", body={"version": 1, "userIds": [base.MEMBER]}, method="PUT", expected=409)
+            request(agreement + "/kickoff", body={"version": 0, "userIds": [base.OTHER]}, method="PUT", expected=409)
+            request(agreement + "/kickoff", body={"version": 0, "userIds": [base.MEMBER]}, method="PUT")
+            request(agreement + "/kickoff", body={"version": 0, "userIds": [base.MEMBER]}, method="PUT", expected=409)
+            staff_agreement = request(agreement, token="valid-member")
+            assert staff_agreement["kickoffAt"] and not staff_agreement["canViewPrivateDiscussion"]
+            assert "amount" not in staff_agreement["snapshot"] and not staff_agreement["candidates"]
+            request(detail + "/history?proposal=" + str(first_offer), token="valid-member", expected=404)
+            request(detail + "/history?proposal=" + str(first_offer), token="valid-outsider", expected=404)
+            revisions = request(detail + "/history?proposal=" + str(first_offer), token="valid-other")
+            assert len(revisions) >= 4 and revisions[-1]["snapshot"]["amount"] == proposal_body["amount"]
+            history = request(detail + "/history", token="valid-other")
+            assert len(history) >= 3
+            assert all(row["snapshot"]["status"] != "DRAFT" for row in request(detail + "/history"))
+            milestones_draft = {"dueOn": proposal_body["endsOn"], "requestId": str(uuid.uuid4())}
+            request(agreement + "/milestone", token="valid-other", body=milestones_draft, expected=403)
+            milestone_draft = request(agreement + "/milestone", body=milestones_draft)
+            assert request(agreement + "/milestone", body=milestones_draft) == milestone_draft
+            assert sql(f"SELECT status FROM project_milestones WHERE id={milestone_draft}") == "DRAFT"
+            hub = public + "/cooperations"
+            assert any(row["project_id"] == awarded_project for row in request(hub)["items"])
+            assert any(row["project_id"] == awarded_project for row in request(hub, token="valid-member")["items"])
+            assert not any(row["project_id"] == awarded_project for row in request(hub, token="valid-outsider")["items"])
+            assert any(row["id"] == posted for row in request(hub + "?view=requests", token="valid-other")["items"])
+            assert all(row["project_id"] is None for row in request(hub + "?view=proposals", token="valid-outsider")["items"])
+            print("PASS cooperation: explicit kickoff roster, private agreement/history, safe proposal links, milestone draft and private hub.")
             request(f"/api/work/projects/{awarded_project}", token="valid-member")
             request(f"/api/work/projects/{awarded_project}", token="valid-outsider", expected=404)
             partnership = request(f"/api/work/projects/{awarded_project}/reputation", token="valid-other")

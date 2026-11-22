@@ -102,7 +102,9 @@ public class MarketplaceService {
             for(int index=0;index<values.length;index++) statement.setObject(index+1,values[index]);
             return statement;
         },key);
-        return Objects.requireNonNull(key.getKey()).longValue();
+        long created=Objects.requireNonNull(key.getKey()).longValue();
+        revision("REQUEST",created,actor);
+        return created;
     }
     @Transactional
     public void edit(WorkActor actor,long id,RequestInput input) {
@@ -110,6 +112,7 @@ public class MarketplaceService {
         writable(request);
         requireVersion(request,input.version());
         validate(input);
+        revision("REQUEST",id,actor);
         String status="DRAFT".equals(request.get("status")) && input.publish() ? "OPEN" : (String)request.get("status");
         if ("OPEN".equals(status)) requireFutureDelivery(input.desiredDelivery());
         db.update("""
@@ -117,6 +120,7 @@ public class MarketplaceService {
               reference_url=?,status=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?
             """,input.title().strip(),input.description().strip(),input.skills().strip(),input.budgetMin(),input.budgetMax(),
             input.desiredDelivery(),ProfessionalProfileService.safeUrl(input.referenceUrl()),status,id);
+        revision("REQUEST",id,actor);
         notifyProposers(actor,id,"discovery.request.updated",String.valueOf(((Number)request.get("version")).longValue()+1),"Yêu cầu dự án đã được cập nhật","Khách hàng đã thay đổi yêu cầu. Hãy kiểm tra phạm vi và gửi lại đề xuất nếu cần.");
     }
     @Transactional
@@ -128,7 +132,9 @@ public class MarketplaceService {
         if ("DRAFT".equals(request.get("status")) && !"OPEN".equals(status)) throw invalid("Bản nháp chỉ được chuyển sang đăng công khai sau khi bạn xác nhận.");
         if (status.equals(request.get("status"))) return;
         if ("OPEN".equals(status)) requireFutureDelivery((LocalDate)request.get("desired_delivery"));
+        revision("REQUEST",id,actor);
         db.update("UPDATE customer_project_requests SET status=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",status,id);
+        revision("REQUEST",id,actor);
         notifyProposers(actor,id,"discovery.request.status",String.valueOf(version+1),"Yêu cầu dự án đổi trạng thái","Khách hàng đã cập nhật trạng thái nhận đề xuất. Mở yêu cầu để xem trạng thái hiện tại.");
     }
     public Map<String,Object> proposals(WorkActor actor,long requestId,int page,Long teamId) {return proposals(actor,requestId,page,teamId,null);}
@@ -184,12 +190,14 @@ public class MarketplaceService {
                 """,requestId,input.teamId(),actor.userId(),input.requestVersion(),input.plan().strip(),input.amount(),input.startsOn(),input.endsOn());
         } else {
             requireVersion(prior.getFirst(),input.version());
+            revision("PROPOSAL",((Number)prior.getFirst().get("id")).longValue(),actor);
             db.update("""
                 UPDATE team_project_proposals SET request_version=?,plan=?,amount=?,starts_on=?,ends_on=?,status='SUBMITTED',
                   version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?
                 """,input.requestVersion(),input.plan().strip(),input.amount(),input.startsOn(),input.endsOn(),prior.getFirst().get("id"));
         }
         var saved=one("SELECT id,version FROM team_project_proposals WHERE request_id=? AND team_id=?",requestId,input.teamId());
+        revision("PROPOSAL",((Number)saved.get("id")).longValue(),actor);
         discovery.request(actor.userId(),requestId,request.get("customer_user_id").toString(),prior.isEmpty()?"discovery.proposal.created":"discovery.proposal.updated",saved.get("id")+":"+saved.get("version"),prior.isEmpty()?"Có đội gửi đề xuất thực hiện":"Đội đã cập nhật đề xuất","Mở yêu cầu dự án để xem kế hoạch, chi phí và trao đổi với đội.","/requests/"+requestId+"?proposal="+saved.get("id"));
 
     }
@@ -201,7 +209,9 @@ public class MarketplaceService {
         if (!actor.userId().equals(proposal.get("owner_user_id"))) throw forbidden();
         requireVersion(proposal,version);
         if (!"SUBMITTED".equals(proposal.get("status"))) throw conflict("Đề xuất không còn chờ xét.");
+        revision("PROPOSAL",proposalId,actor);
         db.update("UPDATE team_project_proposals SET status='WITHDRAWN',version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",proposalId);
+        revision("PROPOSAL",proposalId,actor);
         discovery.request(actor.userId(),requestId,one("SELECT customer_user_id FROM customer_project_requests WHERE id=?",requestId).get("customer_user_id").toString(),"discovery.proposal.withdrawn",proposalId+":"+(version+1),"Đội đã rút đề xuất","Một đội đã rút đề xuất thực hiện. Mở yêu cầu dự án để xem danh sách cập nhật.","/requests/"+requestId+"?proposal="+proposalId);
     }
     @Transactional
@@ -226,7 +236,7 @@ public class MarketplaceService {
         String title=limit(request.get("title").toString(),75)+" · YC-"+requestId;
         Project project=projects.saveAndFlush(Project.create(team.get("owner_user_id").toString(),title,
             limit(request.get("description").toString(),500),starts,ends,now));
-        var users=new LinkedHashSet<String>(db.queryForList("SELECT user_id FROM dev_team_members WHERE team_id=? ORDER BY user_id",String.class,teamId));
+        var users=new LinkedHashSet<String>();
         users.add(team.get("owner_user_id").toString());
         users.add(actor.userId());
         for(String user:users) memberships.save(ProjectMembership.join(project.getId(),user,actor.userId(),now));
@@ -235,6 +245,9 @@ public class MarketplaceService {
         activity.recordCreated(project,actor.userId());
         db.update("INSERT INTO team_engagements(project_id,team_id,customer_user_id,customer_name,status,accepted_at) VALUES(?,?,?,?,'ACTIVE',?)",
             project.getId(),teamId,actor.userId(),request.get("customer_name"),java.sql.Timestamp.from(now));
+        var agreement=new LinkedHashMap<String,Object>();
+        agreement.put("title",request.get("title"));agreement.put("description",request.get("description"));agreement.put("skills",request.get("skills"));agreement.put("plan",proposal.get("plan"));agreement.put("amount",proposal.get("amount"));agreement.put("startsOn",starts.toString());agreement.put("endsOn",ends.toString());agreement.put("teamId",teamId);agreement.put("teamName",team.get("name"));agreement.put("customerId",actor.userId());agreement.put("customerName",request.get("customer_name"));agreement.put("requestVersion",proposal.get("request_version"));agreement.put("proposalVersion",version);
+        db.update("INSERT INTO project_agreements(project_id,request_id,proposal_id,snapshot) VALUES(?,?,?,?)",project.getId(),requestId,proposalId,json.writeValueAsString(agreement));
         for(var other:rows("SELECT p.id,t.owner_user_id FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=? AND p.id<>? AND p.status='SUBMITTED'",requestId,proposalId))
             discovery.request(actor.userId(),requestId,other.get("owner_user_id").toString(),"discovery.proposal.declined",other.get("id")+":"+project.getId(),"Yêu cầu đã chọn đội thực hiện","Khách hàng đã chọn một đội khác. Mở đề xuất của bạn để xem kết quả.","/requests/"+requestId+"?proposal="+other.get("id"));
         db.update("UPDATE team_project_proposals SET status=CASE WHEN id=? THEN 'ACCEPTED' ELSE 'DECLINED' END,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE request_id=? AND status='SUBMITTED'",proposalId,requestId);
@@ -242,6 +255,11 @@ public class MarketplaceService {
         for(String user:users) notifications.send(project.getId(),null,actor.userId(),user,"work.project-awarded",
             "Dự án hợp tác đã được tạo","Khách hàng đã chọn đội thực hiện. Mở dự án để xem và bắt đầu công việc.",false,List.of(),false);
         return project.getId();
+    }
+    private void revision(String type,long id,WorkActor actor) {
+        var value=one("SELECT * FROM "+("REQUEST".equals(type)?"customer_project_requests":"team_project_proposals")+" WHERE id=?",id);
+        removeCreationFields(value);
+        db.update("INSERT IGNORE INTO marketplace_revisions(resource_type,resource_id,version,actor_user_id,snapshot) VALUES(?,?,?,?,?)",type,id,value.get("version"),actor.userId(),json.writeValueAsString(value));
     }
     private void notifyProposers(WorkActor actor,long request,String type,String version,String title,String body) {
         for(var row:rows("SELECT p.id,t.owner_user_id FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=? AND p.status='SUBMITTED'",request))

@@ -65,6 +65,7 @@ public class ProjectPermissionService {
     public ProjectAccess requireDeveloper(Long projectId, WorkActor actor) {
         var access=requireWritable(projectId,actor);
         if(access.role()==ProjectRole.CUSTOMER) throw forbidden();
+        if(memberships.pendingKickoff(projectId)>0) throw new WorkException(HttpStatus.CONFLICT,"KICKOFF_REQUIRED","Chủ đội cần xác nhận nhân sự và khởi động dự án trước khi giao việc.");
         return access;
     }
     public boolean isCustomer(Long project,String user) { return memberships.isCustomer(project,user); }
