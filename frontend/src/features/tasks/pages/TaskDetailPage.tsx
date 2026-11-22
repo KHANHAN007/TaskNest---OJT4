@@ -1,5 +1,13 @@
 import { TaskSubmissionHistory } from '../components/TaskSubmissionHistory';
 import { TaskUpdateHistory } from '../components/TaskUpdateHistory';
+import { TaskChecklistPanel } from '../components/TaskChecklistPanel';
+import {
+  TASK_TAG_PRESETS,
+  toggleTaskPin,
+  toggleTaskTag,
+  usePinnedTasks,
+  useTaskTags,
+} from '../model/task-organization';
 import { InlineAiHint, useTaskAiBrief } from '../../ai';
 import { AccountName } from '../../profile/components/AccountName';
 import { TaskDeadlineAlert } from '../components/TaskDeadlineAlert';
@@ -37,6 +45,9 @@ export function TaskDetailPage({ task }: { task: Task }) {
   const archived = project?.status === 'ARCHIVED';
   const ai = useTaskAiBrief(task, project?.role ?? 'Member', active && !workspace.error);
   const insights = ai.brief?.insights;
+  const tags = useTaskTags(task.id);
+  const pinnedIds = usePinnedTasks(workspace.userId);
+  const isPinned = pinnedIds.includes(String(task.id));
   const tabId = useId();
   const historyTabId = useId();
   const [tab, setTab] = useState<'comments' | 'history'>('comments');
@@ -92,13 +103,21 @@ export function TaskDetailPage({ task }: { task: Task }) {
     {archived && <p role="status" className="rounded-xl border border-line bg-panel p-3.5 text-sm text-muted">Dự án đã được lưu trữ. Nhiệm vụ đang ở chế độ chỉ xem; không thể bắt đầu thực hiện hoặc ghi giờ.</p>}
     <div className="detail-layout">
       <div className="detail-main min-w-0">
-        <Panel className="task-heading"><div className="task-kicker mb-3 flex items-center gap-3"><span className="text-xs text-muted">{task.code}</span><TaskStatusBadge status={task.status}/></div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{task.title}</h1><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted">{task.description||'Chưa có mô tả.'}</p>
+        <Panel className="task-heading"><div className="task-kicker mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="text-xs text-muted">{task.code}</span><TaskStatusBadge status={task.status}/></div><button type="button" onClick={() => toggleTaskPin(task.id, workspace.userId)} aria-pressed={isPinned} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${isPinned ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'border-line bg-panel text-muted hover:text-ink'}`}>{isPinned ? '★ Đã ghim ưu tiên' : '☆ Ghim nhiệm vụ'}</button></div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{task.title}</h1><div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Nhãn phân loại nhiệm vụ"><span className="mr-1 text-xs text-muted">Nhãn:</span>{TASK_TAG_PRESETS.map(preset => { const activeTag = tags.includes(preset.id); return <button key={preset.id} type="button" disabled={archived} aria-pressed={activeTag} onClick={() => toggleTaskTag(task.id, preset.id)} className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${activeTag ? 'border-accent bg-tint text-accent shadow-xs' : 'border-line bg-panel/60 text-muted opacity-75 hover:opacity-100'}`}>{activeTag ? `✓ ${preset.label}` : `+ ${preset.label}`}</button>; })}</div><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted">{task.description||'Chưa có mô tả.'}</p>
 
         <TaskDeadlineAlert task={task} now={now} expanded />
 
         {task.isBlocked&&<p className="mt-5 rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">Đang bị chặn · {task.blockedReason}</p>}
 
         {!['DONE','CANCELLED'].includes(task.status) && <TaskTimeBudget estimated={task.estimatedHours} logged={task.spentHours} />}
+
+        <TaskChecklistPanel
+          taskId={task.id}
+          taskTitle={task.title}
+          description={task.description}
+          aiHint={insights?.nextStep}
+          readOnly={!active || ['DONE', 'CANCELLED'].includes(task.status)}
+        />
 
         </Panel>
         <Panel className="discussion">

@@ -43,4 +43,8 @@ public class InboxController {
         if(db.queryForObject("SELECT COUNT(*) FROM notifications WHERE id=? AND recipient_user_id=?",Long.class,id,user)!=1) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         db.update("UPDATE notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP(6)) WHERE id=? AND recipient_user_id=?",id,user);
     }
+    @PutMapping("/read-all") public java.util.Map<String, Object> readAll(@AuthenticationPrincipal String user) {
+        int updated = db.update("UPDATE notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP(6)) WHERE recipient_user_id=? AND read_at IS NULL", user);
+        return java.util.Map.of("updated", updated);
+    }
 }

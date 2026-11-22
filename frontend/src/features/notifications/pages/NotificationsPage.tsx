@@ -22,7 +22,12 @@ const icons: Record<string, IconName> = { comment: 'message', invite: 'users', w
 export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
   const { unreadOnly, setUnreadOnly, category: filter, setCategory: setFilter } = inbox;
   const [pending, setPending] = useState(false);
-  const items = inbox.data?.items ?? [];
+  const [searchQuery, setSearchQuery] = useState('');
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase('vi');
+  const items = (inbox.data?.items ?? []).filter(item =>
+    !normalizedSearch ||
+    `${item.title} ${item.body}`.toLocaleLowerCase('vi').includes(normalizedSearch)
+  );
 
   async function open(item: NotificationItem) {
     if (pending) return;
@@ -48,13 +53,26 @@ export function NotificationsPage({ inbox }: { inbox: ReturnType<typeof useInbox
           <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Tất cả <span>{inbox.data?.matchingTotal ?? inbox.data?.total ?? 0}</span></button>
           <button type="button" className={unreadOnly ? 'active' : ''} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Chưa đọc <span>{inbox.data?.matchingUnreadCount ?? inbox.data?.unreadCount ?? 0}</span></button>
         </div>
-        <label className="button secondary">
-          <Icon name="filter" />
-          <select aria-label="Loại thông báo" className="bg-surface text-ink outline-none" value={filter} onChange={event => setFilter(event.target.value)}>
-            <option value="all">Loại thông báo</option><option value="task">Nhiệm vụ</option><option value="discovery">Khám phá</option>
-            <option value="comment">Bình luận</option><option value="invite">Lời mời & thành viên</option><option value="warning">Cảnh báo</option>
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="button secondary">
+            <Icon name="search" size={16} />
+            <input
+              type="search"
+              aria-label="Tìm thông báo"
+              placeholder="Tìm tiêu đề hoặc nội dung…"
+              value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)}
+              className="w-44 bg-transparent text-xs text-ink outline-none sm:w-56"
+            />
+          </label>
+          <label className="button secondary">
+            <Icon name="filter" />
+            <select aria-label="Loại thông báo" className="bg-surface text-ink outline-none" value={filter} onChange={event => setFilter(event.target.value)}>
+              <option value="all">Loại thông báo</option><option value="task">Nhiệm vụ</option><option value="discovery">Khám phá</option>
+              <option value="comment">Bình luận</option><option value="invite">Lời mời & thành viên</option><option value="warning">Cảnh báo</option>
+            </select>
+          </label>
+        </div>
       </div>
       {inbox.error && <p role="alert" className="rounded-xl bg-danger-soft p-4 text-sm text-danger">{inbox.error} <button type="button" className="ml-3 underline" onClick={() => void inbox.refresh()}>Thử lại</button></p>}
       <section className="panel notification-list" aria-label="Danh sách thông báo">

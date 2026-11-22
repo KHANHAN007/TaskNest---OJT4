@@ -28,6 +28,7 @@ import {
   reopenStoredProject,
 } from '../model/project.store';
 import { ProjectOverviewView } from '../components/overview/ProjectOverviewView';
+import { ProjectActivityFeed } from '../components/overview/ProjectActivityFeed';
 import { useProjects } from '../hooks/useProjects';
 import { EditProjectModal } from '../components/modals/EditProjectModal';
 import { ProjectAvatar } from '../components/ProjectAvatar';
@@ -42,10 +43,10 @@ interface Props {
   tasks: Task[];
 }
 export function ProjectDetailPage({ project, tasks }: Props) {
-  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'resources' | 'milestones' | 'reputation' | 'settings'>(
+  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'resources' | 'milestones' | 'reputation' | 'activities' | 'settings'>(
     () => {
       const requested=new URLSearchParams(window.location.search).get('tab');
-      return requested==='tasks'||requested==='members'||requested==='resources'||requested==='milestones'||requested==='reputation'||requested==='settings'?requested:'overview';
+      return requested==='tasks'||requested==='members'||requested==='resources'||requested==='milestones'||requested==='reputation'||requested==='activities'||requested==='settings'?requested:'overview';
     },
   );
   const [filter, setFilter] = useState<TaskStatus | undefined>();
@@ -201,6 +202,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         { value: 'resources', label: 'Tài liệu & Liên kết' },
         { value: 'milestones', label: 'Mốc bàn giao' },
         { value: 'reputation', label: 'Nghiệm thu & Đánh giá' },
+        { value: 'activities', label: 'Hoạt động' },
         { value: 'settings', label: 'Cài đặt' },
       ]} />
       {tab === 'overview' ? (
@@ -221,6 +223,8 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         <ProjectMilestones project={project} tasks={tasks} />
       ) : tab === 'reputation' ? (
         <ProjectReputation project={project} />
+      ) : tab === 'activities' ? (
+        <ProjectActivityFeed projectId={project.id} tasks={tasks} />
       ) : tab === 'resources' ? (
         <ProjectResources project={project.id} role={project.role} archived={archived} />
       ) : tab === 'members' ? (
