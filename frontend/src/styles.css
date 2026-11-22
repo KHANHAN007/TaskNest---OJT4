@@ -25,26 +25,26 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   color-scheme: light;
-  --canvas: #f5f6fb;
+  --canvas: #f4f6fb;
   --surface: #ffffff;
   --field: #ffffff;
-  --panel: #f8f9fc;
-  --line: #e5e9f2;
-  --ink: #222b40;
-  --muted: #68758c;
-  --accent: #4359db;
-  --accent-hover: #3549c7;
+  --panel: #f6f8fc;
+  --line: #dfe5f0;
+  --ink: #1d2940;
+  --muted: #58677e;
+  --accent: #3d51cf;
+  --accent-hover: #3043b8;
   --on-accent: #ffffff;
   --tint: #edf0ff;
-  --danger: #d94b56;
+  --danger: #b73145;
   --danger-soft: #fff0f1;
-  --success: #18865a;
+  --success: #13734e;
   --success-soft: #eaf8f1;
-  --warning: #a9660d;
+  --warning: #87520d;
   --warning-soft: #fff7e6;
   --review: #7651c8;
   --review-soft: #f3edff;
-  --panel-shadow: 0 8px 28px rgb(15 23 42 / 0.035);
+  --panel-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(33 52 95 / .045);
   --auth-card-shadow: 0 18px 48px rgb(31 41 61 / 0.09), 0 0 64px rgb(81 79 196 / 0.06);
   --auth-action-shadow: 0 6px 18px rgb(81 79 196 / 0.18);
 }
@@ -52,11 +52,11 @@
 :root.dark,
 .dark {
   color-scheme: dark;
-  --canvas: #151a25;
-  --surface: #202737;
-  --field: #202737;
-  --panel: #252d3e;
-  --line: #394258;
+  --canvas: #131927;
+  --surface: #1c2536;
+  --field: #202a3c;
+  --panel: #222d40;
+  --line: #364359;
   --ink: #edf0fa;
   --muted: #aab4c9;
   --accent: #a1afff;
@@ -73,6 +73,7 @@
   --review-soft: #3c3154;
   --auth-card-shadow: 0 22px 64px rgb(0 0 0 / 0.18), 0 0 80px rgb(163 173 255 / 0.12);
   --auth-action-shadow: 0 6px 22px rgb(163 173 255 / 0.2);
+  --panel-shadow: 0 1px 2px rgb(0 0 0 / .15), 0 8px 24px rgb(0 0 0 / .12);
 }
 
 /* Use semantic utilities in components; the theme changes their values here. */
@@ -318,4 +319,100 @@ button {
 
 .ai-answer-markdown th {
   background: var(--panel);
+}
+
+/* Shared workspace surfaces and interaction states. */
+.app-shell .workspace-sidebar {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 40%, var(--surface)), var(--surface) 15rem);
+}
+
+.workspace-nav-link {
+  position: relative;
+}
+
+.workspace-nav-link[aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  inset: .7rem auto .7rem .2rem;
+  width: 3px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.app-shell .page:focus { outline: none; }
+
+.app-shell.with-launchers .page {
+  padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+}
+
+.app-shell .page-title {
+  align-items: flex-start;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell .page-title h1 {
+  font-size: clamp(1.7rem, 3vw, 2.15rem);
+  overflow-wrap: anywhere;
+}
+
+.app-shell .page-title .page-description {
+  max-width: 65ch;
+  margin-top: .45rem;
+}
+
+.app-shell .page-title .page-eyebrow { color: var(--accent); }
+
+.app-shell .project-tabs {
+  gap: .9rem;
+  scrollbar-width: thin;
+  scroll-padding-inline: .5rem;
+}
+
+.app-shell .project-tabs button[role="tab"] {
+  min-height: 44px;
+  padding-inline: .5rem;
+  font-size: .8125rem;
+  border-bottom: 2px solid transparent;
+}
+
+.app-shell .project-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.app-shell .stat-card {
+  border-radius: 16px;
+  background: linear-gradient(150deg, var(--surface) 55%, color-mix(in srgb, var(--tint) 50%, var(--surface)));
+}
+
+.app-shell .task-card { border-radius: 12px; }
+.app-shell .task-card :is(.task-card-top, .task-card-foot, .task-card-meta > span) { font-size: .6875rem; }
+
+@media (min-width: 640px) {
+  .app-shell .page-title { align-items: flex-end; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(.stat-card, .task-card, .workspace-nav-link) { transition: none; }
+  .app-shell :is(.stat-card, .task-card):hover { transform: none; }
+}
+
+.dashboard-summary {
+  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--tint) 75%, var(--surface)), transparent 65%), var(--surface);
+}
+
+.app-shell .dashboard-summary .stat-card {
+  min-height: 6rem;
+  padding: clamp(.75rem, 2vw, 1.125rem);
+}
+
+.auth-card, .join-card {
+  border-radius: 20px;
+}
+
+.auth-card :where(button, a, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

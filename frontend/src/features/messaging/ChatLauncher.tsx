@@ -20,7 +20,7 @@ import {
   type Conversation,
 } from './messaging.api';
 
-const launcherClass = 'fixed bottom-20 right-5 z-30 grid size-14 place-items-center rounded-full border-2 border-surface bg-accent text-on-accent shadow-[0_12px_30px_rgba(37,99,235,0.28)] transition duration-200 hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-[0_16px_36px_rgba(37,99,235,0.34)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
+const launcherClass = 'fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-5 z-30 grid size-14 place-items-center rounded-full border-2 border-surface bg-accent text-on-accent shadow-[0_12px_30px_rgba(37,99,235,0.28)] transition duration-200 hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-[0_16px_36px_rgba(37,99,235,0.34)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
 const headerActionClass = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-accent transition hover:bg-tint focus-visible:outline-2 focus-visible:outline-accent';
 
 export function ChatLauncher({
