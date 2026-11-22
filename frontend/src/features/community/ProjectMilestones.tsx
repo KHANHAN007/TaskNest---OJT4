@@ -5,6 +5,7 @@ import { ComposerDialog, ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
+import { TextAreaField } from '../../shared/ui/TextAreaField';
 import type { MyProjectItem } from '../projects/model/project.types';
 import type { Task } from '../tasks';
 import {
@@ -205,21 +206,37 @@ function MilestonePlanForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    due?: string;
+    criteria?: string;
+  }>({});
   const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     setError('');
+    const errors: typeof fieldErrors = {};
+    if (!title.trim()) {
+      errors.title = 'Vui lòng điền vào trường này.';
+    }
+    if (!due) {
+      errors.due = 'Vui lòng điền vào trường này.';
+    }
     const items = criteria
       .split('\n')
       .map((value) => value.trim())
       .filter(Boolean);
-    if (
-      !items.length ||
+    if (!items.length) {
+      errors.criteria = 'Vui lòng điền vào trường này.';
+    } else if (
       items.length > 20 ||
       items.some((value) => value.length > 300)
     ) {
-      setError('Nhập từ 1–20 tiêu chí, mỗi tiêu chí tối đa 300 ký tự.');
+      errors.criteria = 'Nhập từ 1–20 tiêu chí, mỗi tiêu chí tối đa 300 ký tự.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
     setBusy(true);
@@ -248,6 +265,7 @@ function MilestonePlanForm({
   return (
     <form
       id={composer?.formId}
+      noValidate
       className={(composer ? '' : panelClass) + ' space-y-4'}
       onSubmit={(event) => void submit(event)}
     >
@@ -261,27 +279,39 @@ function MilestonePlanForm({
           required
           maxLength={150}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          error={fieldErrors.title}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            if (fieldErrors.title)
+              setFieldErrors((prev) => ({ ...prev, title: undefined }));
+          }}
         />
         <TextField
           label="Ngày bàn giao dự kiến"
           type="date"
           required
           value={due}
-          onChange={(event) => setDue(event.target.value)}
+          error={fieldErrors.due}
+          onChange={(event) => {
+            setDue(event.target.value);
+            if (fieldErrors.due)
+              setFieldErrors((prev) => ({ ...prev, due: undefined }));
+          }}
         />
-        <label className="block text-sm font-medium">
-          Tiêu chí nghiệm thu
-          <textarea
-            rows={5}
-            required
-            maxLength={6020}
-            value={criteria}
-            onChange={(event) => setCriteria(event.target.value)}
-            className={inputClass}
-            placeholder="Mỗi dòng một tiêu chí cụ thể để khách hàng kiểm tra."
-          />
-        </label>
+        <TextAreaField
+          label="Tiêu chí nghiệm thu"
+          rows={5}
+          required
+          maxLength={6020}
+          value={criteria}
+          error={fieldErrors.criteria}
+          onChange={(event) => {
+            setCriteria(event.target.value);
+            if (fieldErrors.criteria)
+              setFieldErrors((prev) => ({ ...prev, criteria: undefined }));
+          }}
+          placeholder="Mỗi dòng một tiêu chí cụ thể để khách hàng kiểm tra."
+        />
         <div className="space-y-3">
           <p className="text-sm font-medium">
             Nhiệm vụ liên kết · {selected.length}/100
@@ -680,14 +710,27 @@ function DeliveryForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ note?: string; url?: string }>({});
   const composer = useComposerStatus(busy, error);
   return (
     <form
       id={composer?.formId}
+      noValidate
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy) return;
+        const errors: typeof fieldErrors = {};
+        if (!note.trim()) errors.note = 'Vui lòng điền vào trường này.';
+        if (!url.trim()) {
+          errors.url = 'Vui lòng điền vào trường này.';
+        } else if (!/^https?:\/\//i.test(url.trim())) {
+          errors.url = 'Đường dẫn phải bắt đầu bằng http:// hoặc https://';
+        }
+        if (Object.keys(errors).length > 0) {
+          setFieldErrors(errors);
+          return;
+        }
         setError('');
         setBusy(true);
         void onSubmit({
@@ -704,24 +747,29 @@ function DeliveryForm({
       <fieldset disabled={disabled || busy} className="space-y-3">
         <legend className="sr-only">Gửi kết quả mốc bàn giao</legend>
         <h4 className="font-semibold">Gửi kết quả nghiệm thu</h4>
-        <label className="block text-sm">
-          Kết quả và hướng dẫn kiểm tra
-          <textarea
-            className={inputClass}
-            required
-            maxLength={4000}
-            rows={4}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </label>
+        <TextAreaField
+          label="Kết quả và hướng dẫn kiểm tra"
+          rows={4}
+          required
+          maxLength={4000}
+          value={note}
+          error={fieldErrors.note}
+          onChange={(event) => {
+            setNote(event.target.value);
+            if (fieldErrors.note) setFieldErrors((prev) => ({ ...prev, note: undefined }));
+          }}
+        />
         <TextField
           label="Liên kết kết quả bàn giao"
           type="url"
           required
           maxLength={2048}
           value={url}
-          onChange={(event) => setUrl(event.target.value)}
+          error={fieldErrors.url}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            if (fieldErrors.url) setFieldErrors((prev) => ({ ...prev, url: undefined }));
+          }}
           placeholder="https://..."
         />
         {error && (
