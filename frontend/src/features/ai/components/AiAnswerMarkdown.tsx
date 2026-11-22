@@ -1,11 +1,12 @@
-import { Component, type ReactNode } from 'react';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { Component, lazy, Suspense, type ReactNode } from 'react';
+const FormattedAnswer = lazy(() => import('./FormattedAiAnswer'));
 
 export function AiAnswerMarkdown({ text }: { text: string }) {
   return (
     <AnswerRenderBoundary key={text} text={text}>
-      <FormattedAnswer text={text} />
+      <Suspense fallback={<p role="status" className="text-sm text-muted">Đang định dạng câu trả lời…</p>}>
+        <FormattedAnswer text={text} />
+      </Suspense>
     </AnswerRenderBoundary>
   );
 }
@@ -22,22 +23,4 @@ class AnswerRenderBoundary extends Component<{ text: string; children: ReactNode
       ? <p className="whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-ink">{this.props.text}</p>
       : this.props.children;
   }
-}
-
-function FormattedAnswer({ text }: { text: string }) {
-  return (
-    <div className="ai-answer-markdown text-sm leading-relaxed text-ink">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
-        disallowedElements={['a', 'img']}
-        unwrapDisallowed
-        components={{
-          table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
-        }}
-      >
-        {text}
-      </Markdown>
-    </div>
-  );
 }

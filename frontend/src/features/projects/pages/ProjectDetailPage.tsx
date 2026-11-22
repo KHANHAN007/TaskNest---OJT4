@@ -1,3 +1,5 @@
+import { CreateTaskModal } from '../../tasks/components/modals/CreateTaskModal';
+import { canDevelopProject, developmentReadOnlyReason } from '../model/project.validation';
 import { ProjectAgreement } from '../../community/ProjectAgreement';
 import { CustomerProjectOverview } from '../components/overview/CustomerProjectOverview';
 import { RoleBadge } from '../../../shared/ui/RoleBadge';
@@ -10,7 +12,6 @@ import { useSession } from '../../auth';
 import { useWorkspace } from '../../workspace';
 import { ProjectMembersView } from '../components/members/ProjectMembersView';
 import {
-  CreateTaskModal,
   TaskBoard,
   type Task,
   type TaskStatus,
@@ -74,6 +75,8 @@ export function ProjectDetailPage({ project, tasks }: Props) {
     }, 3200);
   };
   const archived = isProjectReadOnly(project);
+  const taskReadOnly = !canDevelopProject(project);
+  const developmentReason = developmentReadOnlyReason(project);
   const members = workspace.data?.members.filter(member => member.projectId === project.id) ?? [];
   const readOnlyReason = getProjectReadOnlyReason(project);
   const openTasks = (status?: TaskStatus) => {
@@ -207,6 +210,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         { value: 'activities', label: 'Hoạt động' },
         { value: 'settings', label: 'Cài đặt' },
       ]} />
+      {!archived && developmentReason && <p role="status" className="rounded-xl border border-line bg-panel p-4 text-sm text-muted">{developmentReason}</p>}
       {tab === 'overview' && <ProjectAgreement project={project.id} onChanged={()=>void workspace.refresh()}/>}
       {tab === 'overview' ? (
         project.role === 'Customer' ? <CustomerProjectOverview project={project} tasks={tasks} onNavigate={setTab}/> : <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
@@ -215,9 +219,9 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           key={filter ?? 'ALL'}
           tasks={tasks}
           role={project.role}
-          archived={archived}
+          archived={taskReadOnly}
           initialStatus={filter}
-          onOpenCreateModal={archived || project.role === 'Customer' ? undefined : (deadline) => {
+          onOpenCreateModal={taskReadOnly ? undefined : (deadline) => {
             setTaskDeadline(deadline);
             setModalOpen(true);
           }}
@@ -253,7 +257,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         }}
       />
       <CreateTaskModal
-        open={modalOpen && !archived}
+        open={modalOpen && !taskReadOnly}
         projectId={project.id}
         role={project.role}
         initialDeadline={taskDeadline}

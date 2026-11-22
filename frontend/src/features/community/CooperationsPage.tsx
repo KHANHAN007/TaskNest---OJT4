@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { PageHeader } from '../../shared/ui/PageHeader';
 import { Tabs } from '../../shared/ui/Tabs';
 import { Button } from '../../shared/ui/Button';
-import { areaHref } from '../../app/router/location';
+import {
+  areaHref,
+  navigateTo,
+  subscribeToLocation,
+} from '../../app/router/location';
 import { useCommunityResource, panelClass } from './community.api';
 import { Pagination } from './CommunityPagination';
 import { proposalStatuses, requestStatuses } from './marketplace.api';
@@ -24,33 +28,59 @@ const views = {
   proposals: 'Đề xuất đội tôi',
 };
 export function CooperationsPage() {
-  const [view, setView] = useState<keyof typeof views>(() => {
-    const value = new URLSearchParams(location.search).get('view');
-    return value && value in views ? (value as keyof typeof views) : 'projects';
-  });
-  const [status, setStatus] = useState('ALL');
-  const [page, setPage] = useState(0);
+  const search = useSyncExternalStore(
+    subscribeToLocation,
+    () => location.search,
+  );
+  const params = new URLSearchParams(search);
+  const rawView = params.get('view') ?? 'projects';
+  const view: keyof typeof views = Object.hasOwn(views, rawView)
+    ? (rawView as keyof typeof views)
+    : 'projects';
+  const statuses =
+    view === 'requests'
+      ? requestStatuses
+      : view === 'proposals'
+        ? proposalStatuses
+        : {
+            ACTIVE: 'Đang thực hiện',
+            COMPLETED: 'Đã nghiệm thu',
+            PROPOSED: 'Chờ xác nhận',
+          };
+  const rawStatus = params.get('status') ?? 'ALL';
+  const status = Object.hasOwn(statuses, rawStatus) ? rawStatus : 'ALL';
+  const rawPage = params.get('page') ?? '0';
+  const page =
+    /^\d{1,5}$/.test(rawPage) && Number(rawPage) <= 10000 ? Number(rawPage) : 0;
   const resource = useCommunityResource<{ items: Item[]; total: number }>(
     `community/cooperations?view=${view}&status=${status}&page=${page}`,
   );
-  function select(value: keyof typeof views) {
-    setView(value);
-    setStatus('ALL');
-    setPage(0);
+  function navigate(changes: {
+    view?: keyof typeof views;
+    status?: string;
+    page?: number;
+  }) {
     const url = new URL(location.href);
-    url.searchParams.set('view', value);
-    url.searchParams.delete('status');
-    history.replaceState(null, '', url);
+    url.searchParams.set('view', changes.view ?? view);
+    url.searchParams.set('status', changes.status ?? status);
+    url.searchParams.set('page', String(changes.page ?? 0));
+    navigateTo(url.pathname + url.search);
   }
   return (
     <div className="mx-auto max-w-6xl space-y-5">
+      {resource.refreshError && <p role="status" className="rounded-xl border border-line bg-panel p-3 text-sm text-muted">Chưa thể cập nhật dữ liệu mới. Nội dung đang hiển thị là lần tải thành công gần nhất. <button className="text-accent underline" onClick={() => void resource.reload()}>Thử lại</button></p>}
       <PageHeader
         title="Hợp tác của tôi"
         description="Theo dõi yêu cầu, đề xuất và dự án từ lúc kết nối đến nghiệm thu."
       />
+      <div className="flex justify-end">
+        <Button kind="ghost" onClick={() => void resource.reload()}>
+          Tải dữ liệu mới
+        </Button>
+      </div>
       <Tabs
         value={view}
-        onChange={select}
+        onChange={(value) => navigate({ view: value, status: 'ALL' })}
         items={Object.entries(views).map(([value, label]) => ({
           value: value as keyof typeof views,
           label,
@@ -62,22 +92,11 @@ export function CooperationsPage() {
           className="ml-3 rounded-xl border border-line bg-surface px-3 py-2"
           value={status}
           onChange={(event) => {
-            setStatus(event.target.value);
-            setPage(0);
+            navigate({ status: event.target.value });
           }}
         >
           <option value="ALL">Tất cả</option>
-          {Object.entries(
-            view === 'requests'
-              ? requestStatuses
-              : view === 'proposals'
-                ? proposalStatuses
-                : {
-                    ACTIVE: 'Đang thực hiện',
-                    COMPLETED: 'Đã nghiệm thu',
-                    PROPOSED: 'Chờ xác nhận',
-                  },
-          ).map(([id, label]) => (
+          {Object.entries(statuses).map(([id, label]) => (
             <option key={id} value={id}>
               {label}
             </option>
@@ -133,7 +152,7 @@ export function CooperationsPage() {
                       href={
                         '/requests/' +
                         item.request_id +
-                        (item.proposal_id
+                        (view === 'proposals' && item.proposal_id
                           ? '?proposal=' + item.proposal_id + '&discussion=1'
                           : '')
                       }
@@ -170,7 +189,7 @@ export function CooperationsPage() {
             page={page}
             total={resource.data.total}
             size={12}
-            onChange={setPage}
+            onChange={(value) => navigate({ page: value })}
           />
         </>
       )}

@@ -1,3 +1,4 @@
+import { canDevelopProject } from '../../projects/model/project.validation';
 import { useState } from 'react';
 import { useProjects } from '../../projects';
 import { CreateTaskModal } from '../components/modals/CreateTaskModal';
@@ -6,7 +7,7 @@ import { Panel } from '../../../shared/ui/Panel';
 import { Button } from '../../../shared/ui/Button';
 export function NewTaskPage() {
   const projects = useProjects().filter(
-    (project) => project.status === 'ACTIVE' && project.role !== 'Customer',
+    (project) => canDevelopProject(project),
   );
   const [projectId, setProjectId] = useState('');
   const [open, setOpen] = useState(false);

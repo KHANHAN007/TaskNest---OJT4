@@ -22,6 +22,29 @@ export function getProjectReadOnlyReason(
   return 'Dự án đã lưu trữ chỉ được xem lại; không thể chỉnh sửa dữ liệu, tạo hoặc chuyển trạng thái nhiệm vụ, ghi giờ hay thay đổi thành viên.';
 }
 
+export function canDevelopProject(
+  project:
+    | Pick<MyProjectItem, 'status' | 'role' | 'developmentState'>
+    | null
+    | undefined,
+): boolean {
+  return (
+    !!project &&
+    project.status === 'ACTIVE' &&
+    project.role !== 'Customer' &&
+    (!project.developmentState || project.developmentState === 'ACTIVE')
+  );
+}
+export function developmentReadOnlyReason(
+  project: Pick<MyProjectItem, 'developmentState'> | null | undefined,
+): string | undefined {
+  if (project?.developmentState === 'COMPLETED')
+    return 'Dự án đã được khách hàng nghiệm thu. Công việc và giờ làm được giữ nguyên; bạn vẫn có thể trao đổi, xem kết quả và đánh giá.';
+  if (project?.developmentState === 'PENDING_KICKOFF')
+    return 'Chủ đội cần chọn nhân sự và khởi động dự án trong tab Tổng quan trước khi giao việc.';
+  return undefined;
+}
+
 export function canEditProject(
   project: Pick<MyProjectItem, 'role' | 'status'> | null | undefined,
 ): boolean {
@@ -107,7 +130,8 @@ export function validateProjectForm(
       (existing) => existing.toLowerCase() === trimmedName.toLowerCase(),
     );
     if (isDuplicate) {
-      errors.name = 'Tên dự án đã tồn tại trong danh sách dự án chưa lưu trữ của bạn.';
+      errors.name =
+        'Tên dự án đã tồn tại trong danh sách dự án chưa lưu trữ của bạn.';
     }
   }
 

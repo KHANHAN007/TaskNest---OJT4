@@ -14,6 +14,7 @@ export interface MyProjectItem {
   progress: number;
   taskCount?: number;
   status: ProjectStatus;
+  developmentState?: 'ACTIVE' | 'PENDING_KICKOFF' | 'COMPLETED';
   updatedAt: string;
   updatedAtMs: number;
   createdAtMs?: number;

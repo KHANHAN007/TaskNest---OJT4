@@ -250,8 +250,13 @@ public class MarketplaceService {
         db.update("INSERT INTO project_agreements(project_id,request_id,proposal_id,snapshot) VALUES(?,?,?,?)",project.getId(),requestId,proposalId,json.writeValueAsString(agreement));
         for(var other:rows("SELECT p.id,t.owner_user_id FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=? AND p.id<>? AND p.status='SUBMITTED'",requestId,proposalId))
             discovery.request(actor.userId(),requestId,other.get("owner_user_id").toString(),"discovery.proposal.declined",other.get("id")+":"+project.getId(),"Yêu cầu đã chọn đội thực hiện","Khách hàng đã chọn một đội khác. Mở đề xuất của bạn để xem kết quả.","/requests/"+requestId+"?proposal="+other.get("id"));
+        var changedProposals=db.queryForList("SELECT id FROM team_project_proposals WHERE request_id=? AND status='SUBMITTED'",Long.class,requestId);
+        revision("REQUEST",requestId,actor);
+        changedProposals.forEach(id->revision("PROPOSAL",id,actor));
         db.update("UPDATE team_project_proposals SET status=CASE WHEN id=? THEN 'ACCEPTED' ELSE 'DECLINED' END,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE request_id=? AND status='SUBMITTED'",proposalId,requestId);
         db.update("UPDATE customer_project_requests SET status='AWARDED',project_id=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",project.getId(),requestId);
+        revision("REQUEST",requestId,actor);
+        changedProposals.forEach(id->revision("PROPOSAL",id,actor));
         for(String user:users) notifications.send(project.getId(),null,actor.userId(),user,"work.project-awarded",
             "Dự án hợp tác đã được tạo","Khách hàng đã chọn đội thực hiện. Mở dự án để xem và bắt đầu công việc.",false,List.of(),false);
         return project.getId();

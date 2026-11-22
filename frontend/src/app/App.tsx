@@ -1,12 +1,7 @@
-import { CooperationsPage } from '../features/community/CooperationsPage';
-import { MessagesPage } from '../features/messaging/MessagesPage';
-import { TasksNeedingReviewPage } from '../features/tasks/pages/TasksNeedingReviewPage';
-import { OnboardingPage } from '../features/profile/pages/OnboardingPage';
 import { needsOnboarding } from '../features/profile/model/onboarding';
-import { CommunityPage } from '../features/community/TeamDirectoryPage';
 import { countActionableInvitations } from '../features/projects';
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
-import { useCallback, useEffect } from 'react';
+import { lazy, useCallback, useEffect } from 'react';
 import {
   ForgotPasswordPage,
   ResetPasswordPage,
@@ -19,22 +14,15 @@ import {
   SessionPage,
   useSession,
 } from '../features/auth';
-import { JoinProjectPage } from '../features/projects/pages/JoinProjectPage';
-import { ProjectDetailRoute } from '../features/projects/pages/ProjectDetailRoute';
-import { ProfilePage, useAvatarUrl } from '../features/profile';
-import { DashboardPage, buildDashboard } from '../features/dashboard';
+import { useAvatarUrl } from '../features/profile';
+import { buildDashboard } from '../features/dashboard';
 import { ProtectedRoute } from './router/ProtectedRoute';
 import {
-  MyProjectsPage,
-  MyInvitationsPage,
   useProjectCollection,
   loadProjects,
   findProject,
 } from '../features/projects';
 import {
-  MyTasksPage,
-  NewTaskPage,
-  TaskDetailPage,
   useTasks,
   selectProjectTasks,
   summarizeTasks,
@@ -42,10 +30,9 @@ import {
 import {
   TimerPill,
   useServerTimer,
-  MyTimePage,
 } from '../features/time-tracking';
 import { WorkspaceProvider, useWorkspace } from '../features/workspace';
-import { useInbox, NotificationPopups, NotificationsPage } from '../features/notifications';
+import { useInbox, NotificationPopups } from '../features/notifications';
 import { AppLayout } from './layouts/AppLayout';
 import { RouteNoticePage } from './pages/RouteNoticePage';
 import ServiceStatusPage from './pages/ServiceStatusPage';
@@ -57,6 +44,25 @@ import {
 } from './router/routes';
 import { useClientNavigation } from './router/useClientNavigation';
 import { usePathname } from './router/usePathname';
+
+import { RouteContent } from './router/RouteContent';
+
+const CooperationsPage = lazy(() => import('../features/community/CooperationsPage').then((module) => ({ default: module.CooperationsPage })));
+const MessagesPage = lazy(() => import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })));
+const TasksNeedingReviewPage = lazy(() => import('../features/tasks/pages/TasksNeedingReviewPage').then((module) => ({ default: module.TasksNeedingReviewPage })));
+const OnboardingPage = lazy(() => import('../features/profile/pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage })));
+const CommunityPage = lazy(() => import('../features/community/TeamDirectoryPage').then((module) => ({ default: module.CommunityPage })));
+const JoinProjectPage = lazy(() => import('../features/projects/pages/JoinProjectPage').then((module) => ({ default: module.JoinProjectPage })));
+const ProjectDetailRoute = lazy(() => import('../features/projects/pages/ProjectDetailRoute').then((module) => ({ default: module.ProjectDetailRoute })));
+const DashboardPage = lazy(() => import('../features/dashboard/pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const MyProjectsPage = lazy(() => import('../features/projects/pages/MyProjectsPage').then((module) => ({ default: module.MyProjectsPage })));
+const MyInvitationsPage = lazy(() => import('../features/projects/pages/MyInvitationsPage').then((module) => ({ default: module.MyInvitationsPage })));
+const MyTasksPage = lazy(() => import('../features/tasks/pages/MyTasksPage').then((module) => ({ default: module.MyTasksPage })));
+const NewTaskPage = lazy(() => import('../features/tasks/pages/NewTaskPage').then((module) => ({ default: module.NewTaskPage })));
+const TaskDetailPage = lazy(() => import('../features/tasks/pages/TaskDetailPage').then((module) => ({ default: module.TaskDetailPage })));
+const MyTimePage = lazy(() => import('../features/time-tracking/pages/MyTimePage').then((module) => ({ default: module.MyTimePage })));
+const ProfilePage = lazy(() => import('../features/profile/pages/ProfilePage').then((module) => ({ default: module.ProfilePage })));
+const NotificationsPage = lazy(() => import('../features/notifications/pages/NotificationsPage').then((module) => ({ default: module.NotificationsPage })));
 
 export default function App() {
   const pathname = usePathname();
@@ -107,10 +113,9 @@ export default function App() {
           recentProjects: [],
         }}
       >
-        <CommunityPage
-          key={pathname + window.location.search}
-          pathname={pathname}
-        />
+        <RouteContent routeKey={pathname}>
+          <CommunityPage key={pathname + window.location.search} pathname={pathname} />
+        </RouteContent>
       </AppLayout>
     );
   if (route.kind === 'welcome') return <WelcomePage />;
@@ -406,7 +411,7 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
         showStatus={route.kind !== 'community' && pathname !== '/setup'}
       />
       <NotificationPopups key={sessionUser?.id} inbox={inbox} />
-      {content}
+      <RouteContent routeKey={pathname}>{content}</RouteContent>
     </AppLayout>
   );
 }

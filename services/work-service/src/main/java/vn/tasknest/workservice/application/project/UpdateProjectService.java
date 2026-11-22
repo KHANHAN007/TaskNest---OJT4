@@ -59,7 +59,7 @@ public class UpdateProjectService {
         project.updateDetails(request.name(), request.description(), request.startsOn(), request.endsOn(), now);
         Project saved = projects.saveAndFlush(project);
         activity.recordUpdated(saved, beforeName, beforeDescription, beforeStartsOn, beforeEndsOn, actor.userId(), now);
-        return ProjectResponse.from(saved, access.role());
+        return ProjectResponse.from(saved, access.role()).withDevelopmentState(permissions.developmentState(projectId));
     }
 }
 

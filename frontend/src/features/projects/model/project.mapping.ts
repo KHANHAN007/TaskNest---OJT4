@@ -7,7 +7,7 @@ export function mapProject(project: ProjectApiResponse): MyProjectItem {
   return {
     id: String(project.id), name: project.name, description: project.description,
     code: generateProjectCode(project.name), role: roles[project.role] ?? 'Member',
-    status: project.status, startDate: project.startsOn, endDate: project.endsOn,
+    status: project.status, developmentState: project.developmentState, startDate: project.startsOn, endDate: project.endsOn,
     dateRange: formatProjectDateRange(project.startsOn, project.endsOn),
     progress: 0, version: project.version,
     hasAvatar: project.hasAvatar, createdAtMs: Date.parse(project.createdAt),

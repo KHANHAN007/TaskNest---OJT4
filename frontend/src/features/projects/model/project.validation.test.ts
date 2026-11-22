@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   canArchiveOrReopenProject,
+  canDevelopProject,
+  developmentReadOnlyReason,
   canEditProject,
   formatProjectDateRange,
   generateProjectCode,
@@ -146,5 +148,22 @@ describe('canEditProject & updateProjectDetails (Owner/Manager only)', () => {
         entriesWithRunningTimer,
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('project development lifecycle', () => {
+  it('allows normal development and keeps customer/project archive restrictions', () => {
+    expect(canDevelopProject({status: 'ACTIVE', role: 'Member'})).toBe(true);
+    expect(canDevelopProject({status: 'ACTIVE', role: 'Customer'})).toBe(false);
+    expect(canDevelopProject({status: 'ARCHIVED', role: 'Owner'})).toBe(false);
+  });
+  it('keeps pending kickoff and accepted projects out of task and time mutations', () => {
+    for (const developmentState of ['PENDING_KICKOFF', 'COMPLETED'] as const) {
+      const project = {status: 'ACTIVE' as const, role: 'Owner' as const, developmentState};
+      expect(canDevelopProject(project)).toBe(false);
+      expect(developmentReadOnlyReason(project)).toBeTruthy();
+      expect(canEditProject(project)).toBe(true);
+      expect(canArchiveOrReopenProject(project)).toBe(true);
+    }
   });
 });

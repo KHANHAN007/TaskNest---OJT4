@@ -59,7 +59,7 @@ public class ArchiveProjectService {
         project.archive(actor.userId(), now);
         Project saved = projects.saveAndFlush(project);
         activity.recordArchived(saved, actor.userId(), now);
-        return ProjectResponse.from(saved, access.role());
+        return ProjectResponse.from(saved, access.role()).withDevelopmentState(permissions.developmentState(projectId));
     }
 
     @Transactional
@@ -87,6 +87,6 @@ public class ArchiveProjectService {
         project.reopen(now);
         Project saved = projects.saveAndFlush(project);
         activity.recordReopened(saved, actor.userId(), now);
-        return ProjectResponse.from(saved, access.role());
+        return ProjectResponse.from(saved, access.role()).withDevelopmentState(permissions.developmentState(projectId));
     }
 }

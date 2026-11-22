@@ -20,10 +20,10 @@ public class ReadProjectService {
     public List<ProjectResponse> list(WorkActor actor) {
         permissions.requireVerified(actor);
         return projects.findAccessible(actor.userId(), MembershipStatus.ACTIVE).stream()
-.map(project -> ProjectResponse.from(project, permissions.resolveRole(project,actor.userId()))).toList();
+.map(project -> ProjectResponse.from(project, permissions.resolveRole(project,actor.userId())).withDevelopmentState(permissions.developmentState(project.getId()))).toList();
     }
     public ProjectResponse get(WorkActor actor, Long projectId) {
         ProjectAccess access = permissions.requireMember(projectId, actor);
-        return ProjectResponse.from(access.project(), access.role());
+        return ProjectResponse.from(access.project(), access.role()).withDevelopmentState(permissions.developmentState(projectId));
     }
 }

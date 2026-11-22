@@ -1,3 +1,4 @@
+import { canDevelopProject } from '../../projects/model/project.validation';
 import { useRef, useState } from 'react';
 import { useProjects } from '../../projects';
 import { useWorkspace, workAction } from '../../workspace';
@@ -15,7 +16,7 @@ export function TaskManagement({ task, onSaved }: { task: Task; onSaved: () => v
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
-  const writable = project?.role !== 'Customer' && project?.status === 'ACTIVE' && !['DONE', 'CANCELLED'].includes(task.status);
+  const writable = canDevelopProject(project) && !['DONE', 'CANCELLED'].includes(task.status);
   const canManage = project?.role === 'Owner' || project?.role === 'Manager';
 
   function open(kind: 'edit' | 'block') {

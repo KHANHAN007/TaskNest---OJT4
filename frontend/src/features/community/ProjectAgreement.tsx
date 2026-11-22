@@ -16,6 +16,8 @@ type Agreement = {
   kickoffAt: string | null;
   canKickoff: boolean;
   canViewPrivateDiscussion: boolean;
+  canDraftMilestone: boolean;
+  developmentState?: string;
   milestoneId: number | null;
   snapshot: {
     title: string;
@@ -50,12 +52,14 @@ export function ProjectAgreement({
   const [selection, setSelection] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [history, setHistory] = useState<Revision[] | null>(null);
-  const [historyKind, setHistoryKind] = useState<'request' | 'proposal'>(
-    'proposal',
-  );
+  const [historyKind, setHistoryKind] = useState<'request' | 'proposal' | null>(null);
   const [due, setDue] = useState('');
   const data = resource.data;
+  const history = useCommunityResource<Revision[]>(
+    data?.canViewPrivateDiscussion && historyKind
+      ? `community/requests/${data.requestId}/history${historyKind === 'proposal' ? '?proposal=' + data.proposalId : ''}`
+      : null,
+  );
   async function action(kind: 'kickoff' | 'milestone') {
     if (!data || busy) return;
     setBusy(true);
@@ -79,22 +83,10 @@ export function ProjectAgreement({
         location.href = `/projects/${project}?tab=milestones&milestone=${result}`;
     } catch (error) {
       setError(errorMessage(error));
+      await resource.reload();
+      onChanged();
     } finally {
       setBusy(false);
-    }
-  }
-  async function revisions(kind: 'request' | 'proposal') {
-    if (!data) return;
-    setHistoryKind(kind);
-    try {
-      setHistory(
-        await communityRequest<Revision[]>(
-          `community/requests/${data.requestId}/history${kind === 'proposal' ? '?proposal=' + data.proposalId : ''}`,
-          resource.user,
-        ),
-      );
-    } catch (error) {
-      setError(errorMessage(error));
     }
   }
   if (resource.error)
@@ -112,6 +104,7 @@ export function ProjectAgreement({
       className={panelClass + ' mb-5 space-y-4'}
       aria-label="Thoả thuận hợp tác"
     >
+      {resource.refreshError && <p role="status" className="rounded-xl border border-line bg-panel p-3 text-sm text-muted">Chưa thể cập nhật dữ liệu mới. Nội dung đang hiển thị là lần tải thành công gần nhất. <button className="text-accent underline" onClick={() => void resource.reload()}>Thử lại</button></p>}
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Thoả thuận hợp tác</h2>
@@ -120,7 +113,11 @@ export function ProjectAgreement({
           </p>
         </div>
         <span className="text-sm text-accent">
-          {data.kickoffAt ? 'Đã khởi động' : 'Chờ chọn nhân sự'}
+          {data.developmentState === 'COMPLETED'
+            ? 'Đã nghiệm thu dự án'
+            : data.kickoffAt
+              ? 'Đã khởi động'
+              : 'Chờ chọn nhân sự'}
         </span>
       </div>
       <details>
@@ -165,15 +162,27 @@ export function ProjectAgreement({
           </div>
           {data.canViewPrivateDiscussion && (
             <div className="flex flex-wrap gap-2">
-              <Button kind="ghost" onClick={() => void revisions('proposal')}>
+              <Button kind="ghost" aria-pressed={historyKind === 'proposal'} onClick={() => setHistoryKind('proposal')}>
                 Xem lịch sử đề xuất
               </Button>
-              <Button kind="ghost" onClick={() => void revisions('request')}>
+              <Button kind="ghost" aria-pressed={historyKind === 'request'} onClick={() => setHistoryKind('request')}>
                 Xem lịch sử yêu cầu
               </Button>
             </div>
           )}
-          {history?.map((revision) => (
+          {data.canViewPrivateDiscussion && historyKind && (
+            history.error ? (
+              <p role="alert" className="text-sm text-danger">
+                {history.error}{' '}
+                <button className="underline" onClick={() => void history.reload()}>Thử lại</button>
+              </p>
+            ) : !history.data ? (
+              <p role="status">Đang tải lịch sử…</p>
+            ) : history.data.length === 0 ? (
+              <p className="text-muted">Chưa có phiên bản nào được lưu.</p>
+            ) : null
+          )}
+          {data.canViewPrivateDiscussion && history.data?.map((revision) => (
             <div
               key={revision.version}
               className="rounded-xl border border-line p-3"
@@ -250,32 +259,29 @@ export function ProjectAgreement({
           .
         </p>
       )}
-      {data.kickoffAt &&
-        data.canViewPrivateDiscussion &&
-        resource.user !== data.snapshot.customerId &&
-        !data.milestoneId && (
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="text-xs text-muted">
-              Ngày bàn giao bản nháp
-              <input
-                type="date"
-                value={due || data.snapshot.endsOn}
-                onChange={(event) => setDue(event.target.value)}
-                className="mt-1 block rounded-xl border border-line bg-field p-2 text-sm"
-              />
-            </label>
-            <Button
-              kind="secondary"
-              disabled={busy}
-              onClick={() => void action('milestone')}
-            >
-              Tạo mốc nháp từ thoả thuận
-            </Button>
-            <p className="text-xs text-muted">
-              Hai bên cần kiểm tra và xác nhận kế hoạch trước khi bàn giao.
-            </p>
-          </div>
-        )}
+      {data.canDraftMilestone && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs text-muted">
+            Ngày bàn giao bản nháp
+            <input
+              type="date"
+              value={due || data.snapshot.endsOn}
+              onChange={(event) => setDue(event.target.value)}
+              className="mt-1 block rounded-xl border border-line bg-field p-2 text-sm"
+            />
+          </label>
+          <Button
+            kind="secondary"
+            disabled={busy}
+            onClick={() => void action('milestone')}
+          >
+            Tạo mốc nháp từ thoả thuận
+          </Button>
+          <p className="text-xs text-muted">
+            Hai bên cần kiểm tra và xác nhận kế hoạch trước khi bàn giao.
+          </p>
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}

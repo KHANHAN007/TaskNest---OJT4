@@ -56,6 +56,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
         'PUT',
       );
       await resource.reload();
+      window.dispatchEvent(new Event('tasknest:sync'));
       setMessage(success);
     } catch (error) {
       setMessage(errorMessage(error));

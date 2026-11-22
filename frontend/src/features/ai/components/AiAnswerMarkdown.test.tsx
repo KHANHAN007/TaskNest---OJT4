@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AiAnswerMarkdown } from './AiAnswerMarkdown';
+import AiAnswerMarkdown from './FormattedAiAnswer';
 
 describe('AiAnswerMarkdown', () => {
   it('formats headings, lists, emphasis, code and tables', () => {

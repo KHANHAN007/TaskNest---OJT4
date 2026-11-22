@@ -49,14 +49,14 @@ public class ProjectQueryService {
                         roleFilter,
                         qPattern,
                         pageable)
-                .map(project -> ProjectResponse.from(project, permissions.resolveRole(project, actor.userId())));
+                .map(project -> ProjectResponse.from(project, permissions.resolveRole(project, actor.userId())).withDevelopmentState(permissions.developmentState(project.getId())));
         return PageResponse.from(page);
     }
 
     @Transactional(readOnly = true)
     public ProjectResponse getDetail(WorkActor actor, @NotNull Long projectId) {
         ProjectAccess access = permissions.requireMember(projectId, actor);
-        return ProjectResponse.from(access.project(), access.role());
+        return ProjectResponse.from(access.project(), access.role()).withDevelopmentState(permissions.developmentState(projectId));
     }
 
     private static String escapeLike(String input) {
