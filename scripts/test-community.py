@@ -289,6 +289,25 @@ def main():
             request(professional, token=None, expected=401)
             assert request(professional, token="valid-outsider")["configured"] is False
             request(outsider_profile, token=None, expected=404)
+            assert request(outsider_profile)["connectionOnly"]
+            connections = public + "/connections"
+            owner_peer = connections + "/" + base.OUTSIDER
+            outsider_peer = connections + "/" + base.OWNER
+            request(connections, token=None, expected=401)
+            assert request(owner_peer) == "NONE"
+            assert request(owner_peer, body={"action":"REQUEST"}, method="PUT") == "OUTGOING"
+            assert request(owner_peer, body={"action":"REQUEST"}, method="PUT") == "OUTGOING"
+            assert request(outsider_peer, token="valid-outsider") == "INCOMING"
+            assert request(connections, token="valid-outsider")["items"][0]["state"] == "INCOMING"
+            request(owner_peer, body={"action":"ACCEPT"}, method="PUT", expected=409)
+            assert request(outsider_peer, token="valid-outsider", body={"action":"DECLINE"}, method="PUT") == "NONE"
+            assert request(owner_peer, body={"action":"REQUEST"}, method="PUT") == "OUTGOING"
+            assert request(outsider_peer, token="valid-outsider", body={"action":"ACCEPT"}, method="PUT") == "ACCEPTED"
+            assert request(owner_peer) == "ACCEPTED"
+            assert request(connections)["items"][0]["userId"] == base.OUTSIDER
+            assert request(owner_peer, body={"action":"REMOVE"}, method="PUT") == "NONE"
+            assert not request(connections, token="valid-outsider")["items"]
+
             profile_body = {
                 "headline": "Full-stack Developer · React & Java",
                 "about": "Phát triển ứng dụng web và hỗ trợ đội triển khai sản phẩm.",

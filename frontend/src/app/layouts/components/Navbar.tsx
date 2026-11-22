@@ -12,6 +12,7 @@ type NavbarProps = {
   guest?: boolean;
   user: LayoutUser;
   unreadCount?: number;
+  unreadMessages: number;
   timer?: ReactNode;
   actions?: ReactNode;
   menuOpen: boolean;
@@ -23,6 +24,7 @@ export function Navbar({
   guest = false,
   user,
   unreadCount,
+  unreadMessages,
   timer,
   actions,
   menuOpen,
@@ -81,6 +83,16 @@ export function Navbar({
         <ThemeSwitcher value={theme} onChange={setTheme} />
         {!guest && (
           <>
+            <a
+              href={areaHref('/messages')}
+              aria-current={pathname === '/messages' ? 'page' : undefined}
+              aria-label={unreadMessages ? `Tin nhắn (${unreadMessages} chưa đọc)` : 'Tin nhắn'}
+              title="Tin nhắn"
+              className={`relative inline-flex size-9 shrink-0 items-center justify-center rounded-xl border ${pathname === '/messages' ? 'border-accent bg-tint text-accent' : 'border-line bg-surface text-muted hover:text-ink'}`}
+            >
+              <Icon name="message" size={18} />
+              {unreadMessages > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-bold text-on-accent">{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
+            </a>
             <a
               href={areaHref("/notifications")}
               aria-current={notificationsActive ? 'page' : undefined}

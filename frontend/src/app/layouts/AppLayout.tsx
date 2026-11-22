@@ -62,6 +62,7 @@ export function AppLayout({
           title={title}
           user={data.user}
           unreadCount={data.unreadCount}
+          unreadMessages={unreadCount}
           timer={timer}
           actions={actions}
           menuOpen={sidebarOpen}

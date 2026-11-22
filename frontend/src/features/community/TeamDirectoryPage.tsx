@@ -1,3 +1,4 @@
+import { ConnectionActions } from './ConnectionsPage';
 import { DiscoveryFeed } from './DiscoveryFeed';
 import { TeamMembersPanel } from './TeamMembersPanel';
 import { DraftButton } from './DraftButton';
@@ -755,6 +756,8 @@ function MemberDetails({ id }: { id: string }) {
               {resource.user && resource.user !== id && (
                 <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>
               )}
+              {resource.user && resource.user !== id && <ConnectionActions userId={id} />}
+              {!member.connectionOnly && (
               <LikeButton
                 type="MEMBER"
                 id={id}
@@ -762,6 +765,8 @@ function MemberDetails({ id }: { id: string }) {
                 liked={member.liked}
                 onChanged={resource.reload}
               />
+              )}
+
             </div>
           </section>
           {resource.user === id && (

@@ -48,6 +48,7 @@ import { usePathname } from './router/usePathname';
 import { RouteContent } from './router/RouteContent';
 
 const CooperationsPage = lazy(() => import('../features/community/CooperationsPage').then((module) => ({ default: module.CooperationsPage })));
+const ConnectionsPage = lazy(() => import('../features/community/ConnectionsPage').then((module) => ({ default: module.ConnectionsPage })));
 const MessagesPage = lazy(() => import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })));
 const TasksNeedingReviewPage = lazy(() => import('../features/tasks/pages/TasksNeedingReviewPage').then((module) => ({ default: module.TasksNeedingReviewPage })));
 const OnboardingPage = lazy(() => import('../features/profile/pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage })));
@@ -270,6 +271,8 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     <p role="status">Đang mở thiết lập tài khoản…</p>
   ) : pathname === '/setup' && sessionUser ? (
     <OnboardingPage user={sessionUser} />
+  ) : pathname === '/connections' && sessionUser ? (
+    <ConnectionsPage />
   ) : pathname === '/cooperations' && sessionUser ? (
     <CooperationsPage />
   ) : pathname === '/messages' && sessionUser ? (

@@ -95,9 +95,23 @@ public class CommunityService {
         UUID.fromString(user);
         checkPage(page);
         var professional = profiles.publicProfile(user);
-        var profile = professional == null
-            ? one("SELECT user_id,display_name FROM (SELECT user_id,display_name FROM dev_team_members WHERE user_id=? UNION ALL SELECT user_id,display_name FROM team_engagement_contributors WHERE user_id=?) people LIMIT 1", user,user)
-            : new LinkedHashMap<String,Object>(Map.of("user_id",user,"display_name",professional.get("display_name")));
+        var profile = new LinkedHashMap<String,Object>();
+        if (professional != null) {
+            profile.put("user_id",user);
+            profile.put("display_name",professional.get("display_name"));
+        } else {
+            var people=rows("SELECT user_id,display_name FROM (SELECT user_id,display_name FROM dev_team_members WHERE user_id=? UNION ALL SELECT user_id,display_name FROM team_engagement_contributors WHERE user_id=?) people LIMIT 1",user,user);
+            if (!people.isEmpty()) {
+                profile.putAll(people.getFirst());
+            } else {
+                if(actor==null) throw new WorkException(HttpStatus.NOT_FOUND,"PROFILE_NOT_FOUND","Không tìm thấy hồ sơ.");
+                permissions.requireVerified(actor);
+                var account=directory.invitationUser(user);
+                profile.put("user_id",user);
+                profile.put("display_name",account.fullName());
+                profile.put("connectionOnly",true);
+            }
+        }
         profile.put("professional", professional);
         profile.put("completedProjects", count("SELECT COUNT(*) FROM team_engagement_contributors WHERE user_id=?", user));
         profile.put("likes", db.queryForObject("SELECT COUNT(*) FROM profile_likes WHERE target_type='MEMBER' AND target_id=?", Long.class, user));
