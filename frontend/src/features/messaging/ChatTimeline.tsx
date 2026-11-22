@@ -75,8 +75,8 @@ export function ChatTimeline({
         <div className={'group/message flex items-end gap-1.5 ' + (own ? 'flex-row-reverse' : '')}>
           <div className={'flex min-w-0 max-w-[calc(100%-4.5rem)] flex-col ' + (own ? 'items-end' : 'items-start')}>
             {message.reply_to && (
-              <div className={'mb-1.5 block max-w-full rounded-xl border-l-2 px-2.5 py-1.5 text-[11px] leading-4 opacity-80 ' + (own ? 'border-on-accent/50 bg-on-accent/10 text-on-accent' : 'border-accent/50 bg-tint/70 text-muted')}>
-                <span className="block truncate font-semibold">{message.reply_to.sender_user_id === userId ? 'Bạn' : message.reply_to.sender_name}</span>
+              <div className="mb-1.5 min-w-0 max-w-full rounded-e-xl border-s-2 border-accent/50 bg-tint px-2.5 py-1.5 text-xs leading-4 text-muted">
+                <span className="block truncate font-semibold text-ink">{message.reply_to.sender_user_id === userId ? 'Bạn' : message.reply_to.sender_name}</span>
                 <span className="block truncate">{message.reply_to.has_image && !message.reply_to.body ? 'Đã gửi ảnh' : message.reply_to.body}</span>
               </div>
             )}
