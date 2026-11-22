@@ -122,25 +122,28 @@ function TeamDirectory() {
   if (view === 'recruiting' || view === 'applications')
     return (
       <>
-        <a className="text-sm text-accent" href="/teams">
-          ← Khám phá đội dev
-        </a>
+        {view === 'applications' && <a className="text-sm text-accent" href="/teams?view=recruiting">← Tìm vị trí</a>}
         {view === 'recruiting' ? <RecruitmentBoard /> : <MyApplications />}
       </>
     );
   return (
     <>
-      <section className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-tint via-panel to-surface px-5 py-6 shadow-panel sm:px-8 sm:py-8">
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-tint via-panel to-surface px-5 py-6 shadow-panel sm:px-6 sm:py-5">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full bg-accent/5 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
             <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">{isMine ? 'Không gian của bạn' : 'Cộng đồng TaskNest'}</p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{isMine ? 'Đội phát triển của tôi' : 'Tìm đội phát triển phù hợp'}</h1>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{isMine ? 'Đội phát triển của tôi' : 'Tìm đội phát triển'}</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-muted sm:text-base">
-              {isMine ? 'Quản lý hồ sơ đội, theo dõi khả năng nhận việc và cập nhật thông tin để khách hàng dễ tìm thấy bạn.' : 'Khám phá năng lực, thành viên và đánh giá từ khách hàng đã hợp tác để chọn đúng đối tác cho dự án.'}
+              {isMine ? 'Quản lý hồ sơ đội, theo dõi khả năng nhận việc và cập nhật thông tin để khách hàng dễ tìm thấy bạn.' : 'Xem chuyên môn và đánh giá của từng đội. Mở hồ sơ đội để trao đổi về dự án của bạn.'}
             </p>
           </div>
-          {resource.user && (
+          {!isMine && (
+            <a className="inline-flex min-h-10 items-center rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent" href={resource.user ? '/requests?view=mine&compose=1' : '/login?returnTo=%2Frequests%3Fview%3Dmine%26compose%3D1'}>
+              Đăng yêu cầu dự án
+            </a>
+          )}
+          {isMine && resource.user && (
             <ComposerEntry
               user={resource.user}
               scope="team:new"

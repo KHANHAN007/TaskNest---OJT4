@@ -191,9 +191,7 @@ export function RecruitmentBoard({
           {!team && resource.data && (
             <p className="mt-4 text-sm font-medium text-ink">
               <span className="text-accent">{opportunityCount}</span>{' '}
-              {opportunityCount === 1
-                ? 'cơ hội đang được đăng'
-                : 'cơ hội đang được đăng'}
+              {'vị trí phù hợp'}
             </p>
           )}
         </div>
@@ -237,10 +235,12 @@ export function RecruitmentBoard({
               Tìm cơ hội
             </Button>
           </form>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/20 bg-tint/40 p-3.5 text-xs">
-            <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <details className="rounded-xl border border-line bg-surface">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Bộ lọc nâng cao</summary>
+            <div className="grid gap-3 border-t border-line p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <label className="grid min-w-0 gap-1 sm:col-span-2">
               <span className="font-semibold text-accent">
-                ✦ Tiêu chí tìm kiếm (mặc định từ hồ sơ):
+                Kỹ năng dùng để so khớp
               </span>
               <input
                 type="text"
@@ -255,11 +255,11 @@ export function RecruitmentBoard({
                     resource.user,
                   );
                 }}
-                className="min-w-[220px] flex-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink outline-none focus:border-accent"
+                className="w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink outline-none focus:border-accent"
               />
             </label>
-            <label className="flex items-center gap-1.5">
-              <span className="text-muted">Quỹ giờ/tuần:</span>
+            <label className="grid gap-1">
+              <span className="text-muted">Giờ rảnh mỗi tuần</span>
               <input
                 type="number"
                 min={1}
@@ -275,7 +275,7 @@ export function RecruitmentBoard({
                   setMyHours(val);
                   saveMatchingSkills(mySkills, val, resource.user);
                 }}
-                className="w-16 rounded-xl border border-line bg-surface px-2 py-1.5 text-center text-xs font-semibold text-ink"
+                className="w-full rounded-xl border border-line bg-surface px-2 py-1.5 text-center text-xs font-semibold text-ink"
               />
             </label>
             <button
@@ -295,7 +295,7 @@ export function RecruitmentBoard({
                 ? '✓ Đang ưu tiên phù hợp nhất'
                 : 'Sắp theo độ phù hợp'}
             </button>
-            <label className="flex items-center gap-2">
+            <label className="grid gap-1">
               Hình thức
               <select
                 aria-label="Lọc hình thức làm việc"
@@ -312,7 +312,7 @@ export function RecruitmentBoard({
                 <option value="ONSITE">Tại văn phòng</option>
               </select>
             </label>
-            <label className="flex items-center gap-2">
+            <label className="grid gap-1">
               Độ phù hợp tối thiểu
               <select
                 aria-label="Độ phù hợp tối thiểu"
@@ -329,7 +329,8 @@ export function RecruitmentBoard({
                 <option value={100}>100%</option>
               </select>
             </label>
-          </div>
+            </div>
+          </details>
         </div>
       )}
       {!resource.data ? (

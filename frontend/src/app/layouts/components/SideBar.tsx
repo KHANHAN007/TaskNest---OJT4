@@ -112,7 +112,7 @@ function SidebarContent({
     >
       <div className="flex h-[68px] shrink-0 items-center gap-3 px-5">
         <a
-          href={guest ? '/requests' : '/dashboard'}
+          href={guest ? '/teams' : '/dashboard'}
           aria-label="TaskNest · Trang chính"
           className="rounded-lg focus-visible:outline-2 focus-visible:outline-accent"
         >
@@ -147,7 +147,7 @@ function SidebarContent({
           Làm việc
         </a>
         <a
-          href="/requests"
+          href="/teams"
           aria-current={discovery ? 'true' : undefined}
           className={
             'rounded-lg px-2 py-2 text-center text-xs font-semibold ' +
