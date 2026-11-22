@@ -1,3 +1,4 @@
+import type { ProfessionalProfile } from '../profile/model/professional-profile';
 import { DraftButton } from './DraftButton';
 import { requestDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
@@ -65,6 +66,7 @@ function RequestDirectory() {
   const resource = useCommunityResource<MarketplacePageResult<CustomerRequest>>(
     `community/${view === 'mine' ? 'my-requests' : 'requests'}?search=${encodeURIComponent(query)}&page=${page}`,
   );
+  const profile = useCommunityResource<ProfessionalProfile>(resource.user ? 'community/profile' : null);
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-tint via-panel to-surface px-5 py-6 shadow-panel sm:px-8 sm:py-8">
@@ -182,7 +184,7 @@ function RequestDirectory() {
                       {requestStatuses[request.status]}
                     </span>
                     {(() => {
-                      const saved = getSavedMatchingSkills();
+                      const saved = getSavedMatchingSkills(resource.user, profile.data);
                       const match = computeSkillMatch(request.skills, saved.skills);
                       return (
                         <span

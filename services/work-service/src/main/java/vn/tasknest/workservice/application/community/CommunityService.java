@@ -83,7 +83,7 @@ public class CommunityService {
         checkPage(page);
         var professional = profiles.publicProfile(user);
         var profile = professional == null
-            ? one("SELECT user_id,display_name FROM dev_team_members WHERE user_id=? ORDER BY joined_at LIMIT 1", user)
+            ? one("SELECT user_id,display_name FROM (SELECT user_id,display_name FROM dev_team_members WHERE user_id=? UNION ALL SELECT user_id,display_name FROM team_engagement_contributors WHERE user_id=?) people LIMIT 1", user,user)
             : new LinkedHashMap<String,Object>(Map.of("user_id",user,"display_name",professional.get("display_name")));
         profile.put("professional", professional);
         profile.put("completedProjects", count("SELECT COUNT(*) FROM team_engagement_contributors WHERE user_id=?", user));
@@ -163,7 +163,7 @@ public class CommunityService {
         else if ("MEMBER".equals(type)) {
             if (!UUID.fromString(target).toString().equals(target)) throw conflict("Mã thành viên không hợp lệ.");
             if (!profiles.lockVisibleProfile(target)) {
-                one("SELECT user_id FROM dev_team_members WHERE user_id=? ORDER BY team_id LIMIT 1 FOR UPDATE", target);
+                if(rows("SELECT user_id FROM dev_team_members WHERE user_id=? ORDER BY team_id LIMIT 1 FOR UPDATE",target).isEmpty())one("SELECT user_id FROM team_engagement_contributors WHERE user_id=? ORDER BY project_id LIMIT 1 FOR UPDATE",target);
             }
         } else throw conflict("Hồ sơ không hợp lệ.");
         boolean alreadyLiked=liked(type,target,actor.userId());
@@ -184,7 +184,7 @@ public class CommunityService {
         result.put("configured", true);
         result.put("isCustomer", actor.userId().equals(result.get("customer_user_id")));
         result.put("isTeamOwner", actor.userId().equals(result.get("team_owner")));
-        result.put("contributors", rows("SELECT c.user_id,c.display_name,r.strengths,r.comment FROM team_engagement_contributors c LEFT JOIN member_recognitions r ON r.project_id=c.project_id AND r.user_id=c.user_id WHERE c.project_id=? ORDER BY c.display_name", project));
+        result.put("contributors", rows("SELECT c.user_id,c.display_name,c.completed_tasks,c.tracked_seconds,r.strengths,r.comment FROM team_engagement_contributors c LEFT JOIN member_recognitions r ON r.project_id=c.project_id AND r.user_id=c.user_id WHERE c.project_id=? ORDER BY c.display_name", project));
         var reviews = rows("SELECT * FROM team_reviews WHERE project_id=?", project);
         result.put("review", reviews.isEmpty() ? null : reviews.getFirst());
         return result;
@@ -248,12 +248,23 @@ public class CommunityService {
         if (count("SELECT COUNT(*) FROM tasks WHERE project_id=? AND status='DONE'", project) == 0) {
             throw conflict("Dự án cần ít nhất một nhiệm vụ đã hoàn thành để nghiệm thu.");
         }
-        db.update("""
-            INSERT INTO team_engagement_contributors(project_id,user_id,display_name)
-            SELECT DISTINCT ?,m.user_id,m.display_name FROM dev_team_members m
-            JOIN tasks t ON t.assignee_user_id=m.user_id AND t.project_id=? AND t.status='DONE'
-            WHERE m.team_id=?
-            """, project, project, team);
+        // Keep evidence for former project members and earlier assignees, not just today's team roster.
+        var contributors=rows("""
+            SELECT evidence.user_id,COUNT(DISTINCT CASE WHEN evidence.kind='TASK' THEN evidence.task_id END) completed_tasks,
+              SUM(evidence.seconds) tracked_seconds
+            FROM (
+              SELECT t.assignee_user_id user_id,t.id task_id,'TASK' kind,0 seconds FROM tasks t WHERE t.project_id=? AND t.status='DONE'
+              UNION
+              SELECT s.assignee_user_id,s.task_id,'TASK',0 FROM task_submissions s JOIN tasks t ON t.id=s.task_id
+                WHERE s.project_id=? AND s.decision='ACCEPTED' AND t.status='DONE'
+              UNION ALL
+              SELECT e.user_id,e.task_id,'TIME',TIMESTAMPDIFF(SECOND,e.started_at,e.ended_at) FROM time_entries e JOIN tasks t ON t.id=e.task_id
+                WHERE e.project_id=? AND t.status='DONE' AND e.ended_at>e.started_at
+            ) evidence WHERE evidence.user_id<>? GROUP BY evidence.user_id
+            """,project,project,project,actor.userId());
+        var contributorIds=new HashSet<String>();contributors.forEach(row->contributorIds.add(row.get("user_id").toString()));
+        var contributorNames=directory.names(contributorIds);
+        for(var contributor:contributors){String user=contributor.get("user_id").toString();db.update("INSERT INTO team_engagement_contributors(project_id,user_id,display_name,completed_tasks,tracked_seconds) VALUES(?,?,?,?,?)",project,user,contributorNames.getOrDefault(user,"Thành viên TaskNest"),contributor.get("completed_tasks"),contributor.get("tracked_seconds"));}
         db.update("UPDATE team_engagements SET status='COMPLETED',completed_at=UTC_TIMESTAMP(6),project_public_name=? WHERE project_id=?",
             publishProject ? access.project().getName() : null, project);
         audit(project, actor, "CUSTOMER_PROJECT_ACCEPTED");
@@ -267,7 +278,6 @@ public class CommunityService {
         one("SELECT id FROM projects WHERE id=? FOR UPDATE", project);
         var engagement = customer(project, actor);
         if (!"COMPLETED".equals(engagement.get("status"))) throw conflict("Khách hàng chỉ đánh giá sau nghiệm thu.");
-        if (memberOf(((Number) engagement.get("team_id")).longValue(), actor.userId())) throw forbidden();
         var existing = rows("SELECT * FROM team_reviews WHERE project_id=? FOR UPDATE", project);
         if (existing.isEmpty()) {
             if (input.version() != null) throw conflict("Đánh giá chưa tồn tại. Vui lòng tải lại.");

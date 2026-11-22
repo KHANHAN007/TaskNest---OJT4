@@ -74,3 +74,12 @@ Kiểm thử `scripts/test-community.py` chạy MySQL riêng để kiểm tra qu
 - Lịch sử phiên bản giữ các nội dung đã gửi, không đưa bản nháp yêu cầu cho đội. Có thể tạo một mốc bàn giao **DRAFT** từ kế hoạch đã chốt; không tự xác nhận kế hoạch hoặc nghiệm thu.
 - V20 bổ sung thỏa thuận và lịch sử. Dự án đã hoạt động trước nâng cấp được giữ trạng thái đã khởi động; lịch sử cũ chưa lưu không được dựng lại thành các lần chỉnh sửa giả.
 - Kiểm chứng: Work service 123 kiểm thử; frontend 274 kiểm thử, lint/build; integration Gateway/Work/MySQL riêng cho quyền, chọn nhân sự, phiên bản, bản nháp mốc và trung tâm hợp tác; browser kiểm tra luồng khởi động và bố cục 390px.
+
+### Tìm cơ hội và giữ ghi nhận đóng góp
+
+- Tin tuyển dụng được lọc, tính độ phù hợp, sắp thứ tự rồi mới phân trang trong MySQL. Điểm dùng alias kỹ năng chính xác như giao diện; thiếu kỹ năng thì điểm chưa xác định, thiếu quỹ giờ thì chỉ so kỹ năng. Java không khớp JavaScript. Có bộ lọc hình thức làm việc và điểm phù hợp tối thiểu; tổng kết quả theo đúng bộ lọc.
+- Tiêu chí lấy từ hồ sơ thật hoặc lựa chọn riêng của tài khoản; xóa giờ rảnh không tự gán một số giờ giả. Thẻ yêu cầu dự án cũng dùng đúng tiêu chí theo tài khoản.
+- Khi nghiệm thu, danh sách đóng góp tổng hợp người phụ trách nhiệm vụ hoàn thành, người phụ trách trong các lần nộp đã được duyệt và người có giờ làm trên các nhiệm vụ hoàn thành. Không phụ thuộc vào danh sách thành viên đội hiện tại. Khách hàng của dự án không được tự ghi nhận. Danh sách này được chốt theo dự án, giữ tên và dấu vết số nhiệm vụ/giờ làm, hỗ trợ hồ sơ của người đã rời đội.
+- Người từng là khách hàng có thể gia nhập đội khi không còn hợp tác PROPOSED/ACTIVE với đội đó. Vai trò và đánh giá của các dự án đã kết thúc được giữ theo quan hệ khách hàng đã xác nhận.
+- V21 thêm số liệu chứng cứ cho lần nghiệm thu mới. Các bản ghi nhận cũ được giữ nguyên; số liệu chứng cứ chưa được lưu trong quá khứ để NULL, không dựng lại số liệu giả.
+- Kiểm chứng: 274 frontend tests; 123 Work tests; lint/build; real MySQL integration với 15 tin tuyển dụng để kiểm tra thứ tự toàn cục, trang không lặp, tổng theo bộ lọc, tiêu chí chưa xác định; nhiệm vụ đổi người và người làm cũ rời đội vẫn được ghi nhận; khách hàng cũ gia nhập đội vẫn giữ quyền đánh giá. Browser kiểm tra tiêu chí gửi lên máy chủ, bộ lọc, xóa giờ và bố cục 390px.

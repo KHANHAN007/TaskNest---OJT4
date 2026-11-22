@@ -56,7 +56,7 @@ public class CooperationService {
         permissions.requireManager(project,actor);var row=one("SELECT * FROM project_agreements WHERE project_id=? FOR UPDATE",project);
         if(row.get("milestone_id")!=null)return ((Number)row.get("milestone_id")).longValue();
         if(row.get("kickoff_at")==null)throw conflict("Xác nhận nhân sự trước khi lập mốc bàn giao.");
-        var snapshot=read(row.get("snapshot"));String plan=snapshot.get("plan").toString();var criteria=new ArrayList<String>();for(String line:plan.split("[\\r\\n]+")){if(!line.isBlank())criteria.add(line.strip().substring(0,Math.min(500,line.strip().length())));if(criteria.size()==10)break;}
+        var snapshot=read(row.get("snapshot"));String plan=snapshot.get("plan").toString();var criteria=new ArrayList<String>();for(String line:plan.split("[\\r\\n]+")){if(!line.isBlank())criteria.add(line.strip().substring(0,Math.min(300,line.strip().length())));if(criteria.size()==10)break;}
         long id=milestones.save(actor,project,null,new MilestoneService.Plan(snapshot.get("title").toString().substring(0,Math.min(100,snapshot.get("title").toString().length())),criteria,due,Set.of(),requestId,null));
         db.update("UPDATE project_agreements SET milestone_id=?,version=version+1 WHERE project_id=?",id,project);return id;
     }

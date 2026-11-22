@@ -84,6 +84,8 @@ export type Engagement = {
   contributors?: {
     user_id: string;
     display_name: string;
+    completed_tasks?: number | null;
+    tracked_seconds?: number | null;
     strengths: string | null;
     comment: string | null;
   }[];

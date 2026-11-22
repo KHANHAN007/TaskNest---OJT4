@@ -218,7 +218,7 @@ def main():
 
     def sql(query):
         return base.command(["docker", "exec", "-i", container, "sh", "-c",
-                             'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B tasknest_work'], input=query)
+                             'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --default-character-set=utf8mb4 -uroot -N -B tasknest_work'], input=query)
 
     def request(path, token="valid-owner", body=None, method=None, expected=200,
                 content_type="application/json", raw=False):
@@ -441,14 +441,23 @@ def main():
             counts = request(milestones)["counts"]
             assert counts["total"] == 2 and counts["accepted"] == 1
             request(reputation + "/complete", body={"publishProject": True}, method="PUT", expected=403)
+            # Reassign a completed task and remove the original worker from today's roster.
+            # Their accepted submission still proves their contribution at acceptance.
+            sql(f"UPDATE tasks SET assignee_user_id='{base.OWNER}' WHERE id={task}; DELETE FROM dev_team_members WHERE team_id={team} AND user_id='{base.MEMBER}'; UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.MEMBER}';")
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT")
+            contributors = request(reputation, token="valid-other")["contributors"]
+            assert any(row["user_id"] == base.MEMBER and row["completed_tasks"] >= 1 for row in contributors)
+            former = request(public + "/members/" + base.MEMBER, token=None)
+            assert former["completedProjects"] == 1
+            # Restore the working fixture; the acceptance snapshot itself must stay unchanged.
+            sql(f"UPDATE tasks SET assignee_user_id='{base.MEMBER}' WHERE id={task}; INSERT INTO dev_team_members(team_id,user_id,display_name) VALUES({team},'{base.MEMBER}','Lập trình viên'); UPDATE project_memberships SET status='ACTIVE',removed_at=NULL,removed_by=NULL WHERE project_id={project} AND user_id='{base.MEMBER}';")
             request(reputation + "/review", body=review, method="PUT", expected=403)
             request(reputation + "/review", token="valid-other", body=review, method="PUT")
             request(reputation + "/review", token="valid-other", body=review, method="PUT", expected=409)
             request(reputation + "/reply", body={"comment": "Cảm ơn khách hàng đã tin tưởng.", "version": 0}, method="PUT")
             request(reputation + "/reply", body={"comment": "Phiên bản cũ", "version": 0}, method="PUT", expected=409)
             request(reputation + "/review", token="valid-other", body={**review, "comment": "Đã nhận đủ tài liệu và sản phẩm.", "version": 1}, method="PUT")
-            request(reputation + "/recognitions", token="valid-other", body={"userId": base.OWNER, "comment": "Không có đóng góp được ghi nhận", "strengths": ["SUPPORT"]}, method="PUT", expected=404)
+            request(reputation + "/recognitions", token="valid-other", body={"userId": base.OUTSIDER, "comment": "Không có đóng góp được ghi nhận", "strengths": ["SUPPORT"]}, method="PUT", expected=404)
             recognition = {"userId": base.MEMBER, "comment": "Chủ động xử lý vấn đề và hỗ trợ tận tình.", "strengths": ["PROBLEM_SOLVING", "SUPPORT"]}
             request(reputation + "/recognitions", token="valid-other", body=recognition, method="PUT")
             request(reputation + "/recognitions", token="valid-other", body=recognition, method="PUT")
@@ -715,6 +724,33 @@ def main():
             assert {"discovery.application.created", "discovery.application.accepted", "discovery.application.rejected", "discovery.application.withdrawn", "discovery.opening.status", "discovery.proposal.created", "discovery.proposal.updated", "discovery.discussion.message", "discovery.review.created", "discovery.review.replied", "discovery.member.recognized", "discovery.profile.liked"}.issubset(event_types), event_types
             assert all(event["userId"] != event["actorId"] and (event["type"] == "discovery.chat.message" or event["destinationPath"].startswith("/")) and event["projectId"] is None and event["email"] is False for event in discovery_events)
             print("PASS discovery notifications: transactional recipients, idempotent retries, precise destinations and private application filters.")
+            # Ranking must consider all candidates, not just the first page of newest posts.
+            ranking_team = request(public + "/teams", body={"name": "Đội kiểm tra độ phù hợp", "description": "Kiểm chứng kết quả được chấm trên toàn bộ tin đang mở.", "skills": "Java, React", "acceptingWork": True}, expected=201)
+            ranked_ids=[]
+            for index in range(15):
+                body={**opening_body,"title":f"Vị trí kiểm tra toàn cục {index}","skills":"Java" if index==0 else "JavaScript", "workMode":"REMOTE" if index==0 else "ONSITE", "requestId":str(uuid.uuid4())}
+                # Bulk fixtures bypass the write-rate budget, not the search API under test.
+                ranked_ids.append(int(sql(f"INSERT INTO team_openings(team_id,title,description,skills,work_mode,weekly_hours,slots,closes_on,request_id,request_hash) VALUES({ranking_team},'{body['title']}','Tin tuyển dụng kiểm chứng toàn cục.','{body['skills']}','{body['workMode']}',20,1,'{body['closesOn']}','{body['requestId']}',UNHEX(SHA2('fixture',256))); SELECT LAST_INSERT_ID();")))
+            ranked=request(public + "/openings?search=" + urllib.parse.quote("kiểm tra toàn cục") + "&skills=Java&hours=20&sort=MATCH",token=None)
+            assert ranked["total"]==15 and len(ranked["items"])==12 and ranked["items"][0]["id"]==ranked_ids[0], (ranked_ids,ranked)
+            assert ranked["items"][0]["match_score"]==100 and ranked["items"][1]["match_score"]==15
+            remainder=request(public + "/openings?search=" + urllib.parse.quote("kiểm tra toàn cục") + "&skills=Java&hours=20&sort=MATCH&page=1",token=None)
+            assert len(remainder["items"])==3
+            assert not set(row["id"] for row in ranked["items"]) & set(row["id"] for row in remainder["items"])
+            filtered=request(public + "/openings?search=" + urllib.parse.quote("kiểm tra toàn cục") + "&skills=Java&sort=MATCH&minScore=75&mode=REMOTE",token=None)
+            assert filtered["total"]==1 and filtered["items"][0]["id"]==ranked_ids[0]
+            unknown=request(public + "/openings?search=" + urllib.parse.quote("kiểm tra toàn cục") + "&sort=MATCH",token=None)
+            assert all(row["match_score"] is None for row in unknown["items"])
+            request(public + "/openings?minScore=101",token=None,expected=400)
+            # No permanent account-role ban after a cooperation has ended.
+            # Isolate any unrelated active fixture engagement for this former customer/team pair.
+            sql(f"UPDATE team_engagements SET status='COMPLETED',completed_at=UTC_TIMESTAMP(6) WHERE team_id={team} AND customer_user_id='{base.OTHER}';")
+            request(profile + "/invitations/by-user",body={"userId":base.OTHER})
+            request(profile + "/invitation",token="valid-other",body={"value":True},method="PUT")
+            assert request(f"/api/work/projects/{project}",token="valid-other")["role"]=="CUSTOMER"
+            current_review=request(reputation,token="valid-other")["review"]
+            request(reputation + "/review",token="valid-other",body={**review,"version":current_review["version"],"comment":"Sau khi hợp tác kết thúc, đánh giá lịch sử vẫn thuộc về khách hàng."},method="PUT")
+            print("PASS global matching: best result across 15 posts, stable pages, score/filter totals, unknown criteria; historical contribution and completed-customer role transitions.")
             print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:
             for log in logs:
