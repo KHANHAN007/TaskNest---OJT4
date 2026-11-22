@@ -894,6 +894,9 @@ function Thread({
           {error}
         </p>
       )}
+      {typeof data?.remainingBeforeFriendship === 'number' && data.canSend && !resource.error && (
+        <p className="px-4 pt-2 text-xs text-muted">Còn {data.remainingBeforeFriendship}/3 tin nhắn trước khi kết bạn.</p>
+      )}
       {data?.canSend && !resource.error ? (
         <ChatComposer
           conversationId={id}
@@ -912,7 +915,9 @@ function Thread({
               ? 'Bạn đã chặn tin nhắn riêng từ tài khoản này.'
               : resource.error
                 ? 'Tạm dừng gửi tin cho đến khi xác nhận lại quyền truy cập.'
-                : 'Cuộc trò chuyện đang chỉ đọc hoặc không thể nhận tin nhắn mới.'}
+                : data.remainingBeforeFriendship === 0 ? (
+                  <>Đã gửi đủ 3 tin nhắn. <a href={'/members/' + data.peerId} className="font-semibold text-accent underline">Mở hồ sơ để kết bạn</a>.</>
+                ) : 'Cuộc trò chuyện đang chỉ đọc hoặc không thể nhận tin nhắn mới.'}
           </p>
         )
       )}

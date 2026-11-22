@@ -242,6 +242,9 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
           )} />
         )}
       </div>
+      {typeof data?.remainingBeforeFriendship === 'number' && data.canSend && !resource.error && (
+        <p className="px-3 pt-2 text-xs text-muted">Còn {data.remainingBeforeFriendship}/3 tin nhắn trước khi kết bạn.</p>
+      )}
       {data?.canSend && !resource.error ? (
         <ChatComposer
           compact
@@ -254,7 +257,9 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         />
       ) : data && (
         <p className="border-t border-line/80 bg-panel/30 p-3.5 text-xs text-muted">
-          Cuộc trò chuyện này đang chỉ đọc.
+          {data.remainingBeforeFriendship === 0 && !resource.error && !data.myBlocked ? (
+            <>Đã gửi đủ 3 tin nhắn. <a href={'/members/' + data.peerId} className="font-semibold text-accent underline">Mở hồ sơ để kết bạn</a>.</>
+          ) : 'Cuộc trò chuyện này đang chỉ đọc.'}
         </p>
       )}
     </>

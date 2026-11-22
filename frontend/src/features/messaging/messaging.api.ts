@@ -44,6 +44,7 @@ export type ChatHistory = Conversation & {
   nextBefore: number | null;
   canSend: boolean;
   myBlocked: boolean;
+  remainingBeforeFriendship?: number | null;
   myReadId: number;
   participants: { userId: string; name: string; readId: number }[];
 };

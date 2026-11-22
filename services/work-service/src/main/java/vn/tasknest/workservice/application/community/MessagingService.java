@@ -116,7 +116,10 @@ public class MessagingService {
         var participants=participants(room);var names=directory.names(new HashSet<>(participants));
         var result=summary(room,actor.userId(),names);result.put("items",items);result.put("nextBefore",more?items.getFirst().get("id"):null);
         result.put("participants",participants.stream().map(u->Map.of("userId",u,"name",names.getOrDefault(u,"Thành viên"),"readId",readId(id,u))).toList());
-        result.put("myReadId",readId(id,actor.userId()));result.put("canSend",canSend(room));
+        Integer remaining = remainingBeforeFriendship(room, actor.userId());
+        result.put("myReadId", readId(id, actor.userId()));
+        result.put("canSend", canSend(room) && !Integer.valueOf(0).equals(remaining));
+        result.put("remainingBeforeFriendship", remaining);
         result.put("myBlocked","DIRECT".equals(room.get("kind"))&&blocked(actor.userId(),peer(room,actor.userId())));
         return result;
     }
@@ -181,6 +184,9 @@ public class MessagingService {
             return ((Number) existing.get("id")).longValue();
         }
         if (!canSend(room)) throw conflict("Cuộc trò chuyện hiện không thể nhận tin nhắn mới.");
+        if (Integer.valueOf(0).equals(remainingBeforeFriendship(room, actor.userId()))) {
+            throw conflict("Bạn đã gửi đủ 3 tin nhắn. Hãy kết bạn để tiếp tục trò chuyện.");
+        }
         String name = directory.names(Set.of(actor.userId())).get(actor.userId());
         if (name == null) throw conflict("Không thể tải tên tài khoản. Vui lòng thử lại.");
         var imageIds = new ArrayList<Long>(attachments.size());
@@ -367,6 +373,14 @@ public class MessagingService {
     private Map<String,Object> summary(Map<String,Object> room,String u,Map<String,String> names){long id=((Number)room.get("id")).longValue();var result=new LinkedHashMap<String,Object>();result.put("id",id);result.put("kind",room.get("kind"));result.put("teamId",room.get("team_id"));result.put("projectId",room.get("project_id"));
         String title;if("DIRECT".equals(room.get("kind"))){String other=peer(room,u);title=names.getOrDefault(other,"Thành viên");result.put("peerId",other);}else title=db.queryForObject("TEAM".equals(room.get("kind"))?"SELECT name FROM dev_teams WHERE id=?":"SELECT name FROM projects WHERE id=?",String.class,"TEAM".equals(room.get("kind"))?room.get("team_id"):room.get("project_id"));
         result.put("title",title);result.put("updatedAt",room.get("updated_at"));var last=messageRows(u,"ORDER BY m.id DESC LIMIT 1",id);result.put("lastMessage",last.isEmpty()?null:last.getFirst());result.put("unread",count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id>? AND sender_user_id<>?",id,readId(id,u),u));return result;}
+    private Integer remainingBeforeFriendship(Map<String,Object> room, String user) {
+        if (!"DIRECT".equals(room.get("kind"))) return null;
+        if (count("SELECT COUNT(*) FROM account_connections WHERE user_low=? AND user_high=? AND status='ACCEPTED'",
+            room.get("user_low"), room.get("user_high")) != 0) return null;
+        long sent = count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender_user_id=?", room.get("id"), user);
+        return (int) Math.max(0, 3 - sent);
+    }
+
     private boolean canSend(Map<String,Object> room){if("DIRECT".equals(room.get("kind")))return !blocked(room.get("user_low").toString(),room.get("user_high").toString())&&!blocked(room.get("user_high").toString(),room.get("user_low").toString());if("PROJECT".equals(room.get("kind")))return count("SELECT COUNT(*) FROM projects WHERE id=? AND status='ACTIVE'",room.get("project_id"))==1;return true;}
     private String peer(Map<String,Object> room,String u){return room.get(u.equals(room.get("user_low"))?"user_high":"user_low").toString();}
     private boolean blocked(String u,String other){return count("SELECT COUNT(*) FROM chat_blocks WHERE blocker_user_id=? AND blocked_user_id=?",u,other)>0;}
