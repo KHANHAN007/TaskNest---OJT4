@@ -1,3 +1,4 @@
+import { canDevelopProject, developmentReadOnlyReason } from '../../../projects/model/project.validation';
 import { useState } from 'react';
 import { Modal } from '../../../../shared/ui/Modal';
 import { useProjects } from '../../../projects';
@@ -25,9 +26,9 @@ export function AddManualTimeModal({
       if (!task || !userId)
         throw new Error('Nhiệm vụ không còn được phép bổ sung giờ.');
       const project = projects.find((item) => item.id === task.projectId);
-      if (project?.status === 'ARCHIVED') {
+      if (!canDevelopProject(project)) {
         throw new Error(
-          'Dự án đã lưu trữ chỉ được xem lại. Không thể bổ sung giờ làm.',
+          developmentReadOnlyReason(project) ?? 'Dự án không còn cho phép bổ sung giờ làm.',
         );
       }
       return addManualTime(userId, task.projectId, task.id, input);

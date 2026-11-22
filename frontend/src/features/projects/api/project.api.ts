@@ -14,6 +14,7 @@ export interface ProjectApiResponse {
   ownerUserId: string;
   managerUserId: string | null;
   status: ProjectStatus;
+  developmentState?: 'ACTIVE' | 'PENDING_KICKOFF' | 'COMPLETED';
   role: 'OWNER' | 'MANAGER' | 'MEMBER' | 'CUSTOMER' | ProjectRole;
   startsOn: string;
   endsOn: string;

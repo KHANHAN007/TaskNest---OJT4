@@ -1,3 +1,4 @@
+import { canDevelopProject, developmentReadOnlyReason } from '../../../projects/model/project.validation';
 import { Modal } from '../../../../shared/ui/Modal';
 import { useProjects } from '../../../projects';
 import { useWorkspace, type TimeEntry } from '../../../workspace';
@@ -20,9 +21,9 @@ export function EditTimeModal({
       const project = projects.find(
         (item) => item.id === String(entry.projectId),
       );
-      if (project?.status === 'ARCHIVED') {
+      if (!canDevelopProject(project)) {
         throw new Error(
-          'Dự án đã lưu trữ chỉ được xem lại. Không thể chỉnh sửa phiên ghi giờ.',
+          developmentReadOnlyReason(project) ?? 'Dự án không còn cho phép chỉnh sửa phiên ghi giờ.',
         );
       }
       return editTime(userId, entry.projectId, entry.id, entry.version, input);

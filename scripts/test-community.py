@@ -431,8 +431,13 @@ def main():
             revised = request(milestone_path + "/submissions", body={**delivery, "note": "Đã bổ sung hướng dẫn sử dụng chi tiết.", "requestId": str(uuid.uuid4()), "version": 3}, expected=201)
             request(review_path, token="valid-other", body={**accept_milestone, "version": 4}, method="PUT", expected=409)
             revised_review = milestone_path + "/submissions/" + str(revised) + "/review"
+            previous_submission=sql(f"SELECT accepted_submission_id FROM tasks WHERE id={task}")
+            sql(f"UPDATE tasks SET status='IN_PROGRESS',completed_at=NULL,accepted_submission_id=NULL WHERE id={task};")
+            request(revised_review, token="valid-other", body={**accept_milestone, "version": 4}, method="PUT", expected=409)
+            sql(f"UPDATE tasks SET status='DONE',completed_at=UTC_TIMESTAMP(6),accepted_submission_id={previous_submission} WHERE id={task};")
             request(revised_review, token="valid-other", body={**accept_milestone, "version": 4}, method="PUT")
             request(revised_review, token="valid-other", body={**accept_milestone, "version": 4}, method="PUT")
+            request(revised_review, token="valid-other", body={**accept_milestone,"version":4,"checkedCriteria":[]},method="PUT",expected=400)
             accepted = request(milestone_path, token="valid-other")
             assert accepted["status"] == "ACCEPTED" and accepted["submissionCount"] == 2
             assert accepted["submissions"][1]["decision"] == "CHANGES_REQUESTED"
@@ -581,27 +586,39 @@ def main():
             request(f"/api/work/projects/{awarded_project}", token="valid-member", expected=404)
             pending = request(agreement)
             assert pending["canKickoff"] and pending["kickoffAt"] is None
+            assert request(f"/api/work/projects/{awarded_project}")["developmentState"] == "PENDING_KICKOFF"
+            request(agreement + "/kickoff", body={"userIds": [base.MEMBER]}, method="PUT", expected=400)
             assert pending["snapshot"]["plan"] == proposal_body["plan"]
             request(agreement + "/kickoff", token="valid-other", body={"version": 0, "userIds": [base.MEMBER]}, method="PUT", expected=403)
             request(agreement + "/kickoff", body={"version": 1, "userIds": [base.MEMBER]}, method="PUT", expected=409)
             request(agreement + "/kickoff", body={"version": 0, "userIds": [base.OTHER]}, method="PUT", expected=409)
             request(agreement + "/kickoff", body={"version": 0, "userIds": [base.MEMBER]}, method="PUT")
-            request(agreement + "/kickoff", body={"version": 0, "userIds": [base.MEMBER]}, method="PUT", expected=409)
+            request(agreement + "/kickoff", body={"version": 0, "userIds": [base.MEMBER]}, method="PUT")
+            assert sql(f"SELECT COUNT(*) FROM activity_logs WHERE project_id={awarded_project} AND action='PROJECT_KICKOFF'") == '1'
+            request(agreement + "/kickoff", body={"version": 0, "userIds": [base.OUTSIDER]}, method="PUT", expected=409)
             staff_agreement = request(agreement, token="valid-member")
             assert staff_agreement["kickoffAt"] and not staff_agreement["canViewPrivateDiscussion"]
+            assert request(f"/api/work/projects/{awarded_project}")["developmentState"] == "ACTIVE"
             assert "amount" not in staff_agreement["snapshot"] and not staff_agreement["candidates"]
             request(detail + "/history?proposal=" + str(first_offer), token="valid-member", expected=404)
             request(detail + "/history?proposal=" + str(first_offer), token="valid-outsider", expected=404)
             revisions = request(detail + "/history?proposal=" + str(first_offer), token="valid-other")
+            assert revisions[0]["snapshot"]["status"] == "ACCEPTED"
             assert len(revisions) >= 4 and revisions[-1]["snapshot"]["amount"] == proposal_body["amount"]
             history = request(detail + "/history", token="valid-other")
+            assert history[0]["snapshot"]["status"] == "AWARDED"
             assert len(history) >= 3
             assert all(row["snapshot"]["status"] != "DRAFT" for row in request(detail + "/history"))
+            long_plan="Phân tích, triển khai và kiểm thử toàn bộ phạm vi yêu cầu. " * 35
+            sql(f"UPDATE project_agreements SET snapshot=JSON_SET(snapshot,'$.plan','{long_plan}') WHERE project_id={awarded_project};")
             milestones_draft = {"dueOn": proposal_body["endsOn"], "requestId": str(uuid.uuid4())}
             request(agreement + "/milestone", token="valid-other", body=milestones_draft, expected=403)
             milestone_draft = request(agreement + "/milestone", body=milestones_draft)
             assert request(agreement + "/milestone", body=milestones_draft) == milestone_draft
             assert sql(f"SELECT status FROM project_milestones WHERE id={milestone_draft}") == "DRAFT"
+            draft_criteria=json.loads(sql(f"SELECT criteria FROM project_milestones WHERE id={milestone_draft}"))
+            assert ''.join(''.join(draft_criteria).split()) == ''.join(long_plan.split())
+            assert all(len(part)<=300 for part in draft_criteria) and len(draft_criteria)<=20
             hub = public + "/cooperations"
             assert any(row["project_id"] == awarded_project for row in request(hub)["items"])
             assert any(row["project_id"] == awarded_project for row in request(hub, token="valid-member")["items"])
@@ -697,7 +714,12 @@ def main():
             blocked = request(existing_team_openings, body={**opening_body, "requestId": str(uuid.uuid4())}, expected=201)
             request(existing_team_openings + "/" + str(blocked) + "/applications", body=application_body, token="valid-other", expected=409)
             # Shared organization is visible across accounts and fails closed for customers/stale saves.
-            organization = f"/api/work/projects/{project}/tasks/{task}/organization"
+            assert request(f"/api/work/projects/{project}")["developmentState"] == "COMPLETED"
+            assert request(f"/api/work/projects/{project}/tasks/{task}/organization")["canEdit"] is False
+            request(f"/api/work/projects/{project}/tasks",body={**task_input,"assigneeId":base.OWNER,"title":"Không được giao thêm sau nghiệm thu"},expected=409)
+            request(f"/api/work/projects/{project}/tasks/{task}/organization",body={"version":0,"checklist":[],"tags":[]},method="PUT",expected=409)
+            organization_task=request(f"/api/work/projects/{awarded_project}/tasks",body={**task_input,"assigneeId":base.MEMBER,"title":"Checklist trong dự án đang triển khai"},expected=201)
+            organization = f"/api/work/projects/{awarded_project}/tasks/{organization_task}/organization"
             assert request(organization)["version"] == 0
             step = {"id": str(uuid.uuid4()), "title": "Kiểm thử kết quả bàn giao", "completed": False, "createdAt": "fake-client-time"}
             saved_org = request(organization, body={"version": 0, "checklist": [step], "tags": ["BACKEND"]}, method="PUT")

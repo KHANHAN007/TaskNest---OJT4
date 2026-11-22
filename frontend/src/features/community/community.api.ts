@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authenticatedAccessToken, useSession } from '../auth';
-import { requestJson } from '../../shared/api/client';
+import { ApiError, requestJson } from '../../shared/api/client';
 import type { ProfessionalProfile } from '../profile/model/professional-profile';
 
 export type Team = {
@@ -127,11 +127,11 @@ export function useCommunityResource<T>(path: string | null) {
   const session = useSession();
   const user = session.status === 'authenticated' ? session.user.id : undefined;
   const key = user + '/' + path;
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>(
+  const [state, setState] = useState<{ key: string; data?: T; error?: string; refreshError?: string }>(
     { key: '' },
   );
   const requestId = useRef(0);
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (background = false) => {
     if (!path) return;
     const request = ++requestId.current;
     try {
@@ -139,24 +139,34 @@ export function useCommunityResource<T>(path: string | null) {
       if (requestId.current === request) setState({ key, data });
     } catch (error) {
       if (requestId.current === request)
-        setState({ key, error: errorMessage(error) });
+        setState(previous => background && previous.key === key && previous.data !== undefined && !(error instanceof ApiError && [401,403,404].includes(error.status))
+          ? {...previous, refreshError: errorMessage(error)}
+          : {key, error: errorMessage(error)});
     }
   }, [path, user, key]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void reload();
     }, 0);
+    const refresh = () => { if (!document.hidden) void reload(true); };
+    window.addEventListener('tasknest:sync', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
     const cancel = () => {
       requestId.current++;
     };
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener('tasknest:sync', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refresh);
       cancel();
     };
   }, [reload]);
   return {
     data: state.key === key ? state.data : undefined,
     error: state.key === key ? state.error : undefined,
+    refreshError: state.key === key ? state.refreshError : undefined,
     reload,
     user,
   };

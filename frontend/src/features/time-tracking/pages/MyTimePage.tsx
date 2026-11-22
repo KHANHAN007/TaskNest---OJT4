@@ -1,3 +1,4 @@
+import { canDevelopProject } from '../../projects/model/project.validation';
 import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button';
 import { PageHeader } from '../../../shared/ui/PageHeader';
@@ -47,7 +48,7 @@ export function MyTimePage({ now, timer, onStopTimer }: MyTimePageProps) {
   );
   const activeProjects = new Set(
     projects
-      .filter((project) => project.status === 'ACTIVE')
+      .filter(canDevelopProject)
       .map((project) => project.id),
   );
   const eligibleTasks = tasks.filter(

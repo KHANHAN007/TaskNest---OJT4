@@ -167,17 +167,20 @@ public class MilestoneService {
         var submission=one("SELECT * FROM milestone_submissions WHERE id=? AND milestone_id=? FOR UPDATE",submissionId,id);
         String decision=input.accepted()?"ACCEPTED":"CHANGES_REQUESTED";
         String feedback=Objects.toString(input.feedback(),"").strip();
-        if(!"PENDING".equals(submission.get("decision"))) {
-            if(decision.equals(submission.get("decision"))&&actor.userId().equals(submission.get("reviewed_by"))
-                &&feedback.equals(Objects.toString(submission.get("feedback"),"")))return;
-            throw conflict("Lần bàn giao đã được khách hàng phản hồi.");
-        }
-        version(milestone,input.version());
-        if(!"IN_REVIEW".equals(milestone.get("status"))||((Number)milestone.get("latest_submission_id")).longValue()!=submissionId)throw conflict("Đây không phải lần bàn giao đang chờ nghiệm thu.");
         var criteria=json.readValue(submission.get("criteria").toString(),List.class);
         if(input.checkedCriteria().stream().anyMatch(index->index<0||index>=criteria.size()))throw invalid("Tiêu chí được đánh dấu không hợp lệ.");
         if(input.accepted()&&input.checkedCriteria().size()!=criteria.size())throw invalid("Xác nhận đầy đủ các tiêu chí trước khi chấp nhận.");
         if(!input.accepted()&&feedback.isBlank())throw invalid("Nêu rõ nội dung cần chỉnh sửa.");
+        if(!"PENDING".equals(submission.get("decision"))) {
+            var previousChecks=submission.get("checked_criteria")==null?Set.<Integer>of():new HashSet<>(Arrays.asList(json.readValue(submission.get("checked_criteria").toString(),Integer[].class)));
+            if(decision.equals(submission.get("decision"))&&actor.userId().equals(submission.get("reviewed_by"))
+                &&feedback.equals(Objects.toString(submission.get("feedback"),""))
+                &&previousChecks.equals(input.checkedCriteria()))return;
+            throw conflict("Lần bàn giao đã được khách hàng phản hồi.");
+        }
+        version(milestone,input.version());
+        if(!"IN_REVIEW".equals(milestone.get("status"))||((Number)milestone.get("latest_submission_id")).longValue()!=submissionId)throw conflict("Đây không phải lần bàn giao đang chờ nghiệm thu.");
+        if(input.accepted()&&count("SELECT COUNT(*) FROM milestone_tasks l JOIN tasks t ON t.project_id=l.project_id AND t.id=l.task_id WHERE l.milestone_id=? AND t.status NOT IN ('DONE','CANCELLED')",id)>0)throw conflict("Nhiệm vụ liên kết đã thay đổi sau khi gửi bàn giao. Đội cần hoàn tất công việc trước khi nghiệm thu.");
         db.update("UPDATE milestone_submissions SET decision=?,feedback=?,checked_criteria=?,reviewed_by=?,reviewer_name=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?",
             decision,feedback,json.writeValueAsString(new TreeSet<>(input.checkedCriteria())),actor.userId(),name(actor),submissionId);
         db.update("UPDATE project_milestones SET status=?,accepted_at=CASE WHEN ?='ACCEPTED' THEN UTC_TIMESTAMP(6) ELSE NULL END,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",decision,decision,id);
