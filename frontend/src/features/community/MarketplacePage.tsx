@@ -19,7 +19,7 @@ import { UserAvatar } from '../profile/components/UserAvatar';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import { TextAreaField } from '../../shared/ui/TextAreaField';
-import { navigateTo } from '../../app/router/location';
+import { navigateTo, replaceTo } from '../../app/router/location';
 import { ChatLink } from '../messaging/ChatLink';
 import {
   communityRequest,
@@ -61,7 +61,11 @@ function RequestDirectory() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() => new URLSearchParams(window.location.search).get('compose') === '1');
+  function closeComposer() {
+    setCreating(false);
+    if (new URLSearchParams(window.location.search).has('compose')) replaceTo('/requests?view=mine');
+  }
   const [draftNotice, setDraftNotice] = useState('');
   const resource = useCommunityResource<MarketplacePageResult<CustomerRequest>>(
     `community/${view === 'mine' ? 'my-requests' : 'requests'}?search=${encodeURIComponent(query)}&page=${page}`,
@@ -74,9 +78,9 @@ function RequestDirectory() {
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
             <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">Cơ hội hợp tác</p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Tìm dự án phù hợp</h1>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{view === 'mine' ? 'Yêu cầu đã đăng' : 'Tìm dự án phù hợp'}</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-muted sm:text-base">
-              Khám phá nhu cầu đang mở, xem ngân sách và kỹ năng cần thiết, rồi gửi đề xuất để bắt đầu hợp tác.
+              {view === 'mine' ? 'Đăng yêu cầu mới và theo dõi đề xuất của các đội.' : 'Xem yêu cầu đang mở và gửi đề xuất thực hiện.'}
             </p>
           </div>
         {resource.user ? (
@@ -103,9 +107,9 @@ function RequestDirectory() {
       {creating && resource.user && (
         <RequestComposer
           user={resource.user}
-          onClose={() => setCreating(false)}
+          onClose={closeComposer}
           onDraftSaved={() => {
-            setCreating(false);
+            closeComposer();
             setDraftNotice(
               'Đã lưu bản nháp trên thiết bị này. Bấm Đăng yêu cầu dự án để tiếp tục soạn.',
             );

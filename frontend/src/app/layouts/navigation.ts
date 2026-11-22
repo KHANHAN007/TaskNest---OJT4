@@ -26,8 +26,8 @@ export const workNavigation: NavigationItem[] = [
   },
 ];
 export const discoveryNavigation: NavigationItem[] = [
+  { href: '/teams', label: 'Tìm đội phát triển', icon: 'users' },
   { href: '/requests', label: 'Tìm dự án', icon: 'search' },
-  { href: '/teams', label: 'Đội phát triển', icon: 'users' },
   { href: '/teams?view=recruiting', label: 'Cơ hội tham gia', icon: 'plus' },
 ];
 export const connectionNavigation: NavigationItem[] = [

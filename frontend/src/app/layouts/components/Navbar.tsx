@@ -64,7 +64,7 @@ export function Navbar({
         className="hidden min-w-0 items-center gap-2 text-xs text-muted sm:flex"
       >
         <a
-          href={discovery ? '/requests' : '/dashboard'}
+          href={discovery ? '/teams' : '/dashboard'}
           className="shrink-0 hover:text-accent"
         >
           {discovery ? 'Khám phá' : 'Làm việc'}
