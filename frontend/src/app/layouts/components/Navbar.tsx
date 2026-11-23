@@ -5,13 +5,7 @@ import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
 import type { LayoutUser } from '../layout.types';
 import { Icon } from '../../../shared/ui/Icon';
-import { navigationArea, navigationTitle } from '../navigation';
-
-const workspaceAreas = [
-  { key: 'work', href: '/dashboard', label: 'Làm việc' },
-  { key: 'discovery', href: '/customer-overview', guestHref: '/discovery', label: 'Khám phá' },
-  { key: 'team', href: '/team-management', guestHref: '/login?returnTo=%2Fteam-management', label: 'Quản lý đội' },
-] as const;
+import { navigationTitle } from '../navigation';
 
 type NavbarProps = {
   title?: string;
@@ -39,13 +33,12 @@ export function Navbar({
   const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const notificationsActive = pathname === '/notifications';
-  const area = navigationArea(pathname, window.location.search);
   const pageTitle =
     /^\/projects\/[^/]+$/.test(pathname) && title !== 'Không gian cá nhân'
       ? title
       : navigationTitle(pathname, window.location.search);
   return (
-    <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface/95 px-3 py-2 backdrop-blur sm:px-6 lg:h-[68px] lg:flex-nowrap lg:py-0">
+    <header className="sticky top-0 z-20 flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface/95 px-3 backdrop-blur sm:px-6">
       <button
         type="button"
         onClick={onMenuClick}
@@ -67,21 +60,7 @@ export function Navbar({
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
       </button>
-      <nav aria-label="Khu vực TaskNest" className="order-last grid w-full grid-cols-3 gap-1 rounded-xl border border-line bg-panel p-1 lg:order-none lg:w-auto lg:shrink-0">
-        {workspaceAreas.map(item => (
-          <a
-            key={item.key}
-            href={guest && 'guestHref' in item ? item.guestHref : item.href}
-            aria-current={area === item.key ? 'true' : undefined}
-            className={`whitespace-nowrap rounded-lg px-2 py-2 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-accent sm:px-3 sm:text-sm ${area === item.key
-              ? 'bg-tint text-accent ring-1 ring-inset ring-accent/15'
-              : 'text-muted hover:bg-surface hover:text-ink'}`}
-          >
-            {item.label}
-          </a>
-        ))}
-      </nav>
-      <span className="hidden min-w-0 truncate text-xs text-muted xl:inline">{pageTitle}</span>
+      <span className="hidden min-w-0 truncate text-sm font-semibold text-muted sm:inline">{pageTitle}</span>
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         {timer && <div className="hidden sm:block">{timer}</div>}
         {actions}

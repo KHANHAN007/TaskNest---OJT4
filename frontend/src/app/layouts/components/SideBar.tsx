@@ -2,7 +2,7 @@ import { BrandLogo } from '../../../shared/ui/BrandLogo';
 import { Icon } from '../../../shared/ui/Icon';
 import { useEffect, useRef } from 'react';
 import type { ShellData } from '../layout.types';
-import { areaHref } from '../../router/location';
+import { areaHref, navigateTo } from '../../router/location';
 import { usePathname } from '../../router/usePathname';
 import {
   connectionNavigation,
@@ -13,6 +13,12 @@ import {
   selectedNavigation,
   type NavigationItem,
 } from '../navigation';
+
+const workspaceAreas = [
+  { key: 'work', href: '/dashboard', label: 'Làm việc', icon: 'folder' },
+  { key: 'discovery', href: '/customer-overview', guestHref: '/discovery', label: 'Khám phá', icon: 'search' },
+  { key: 'team', href: '/team-management', guestHref: '/login?returnTo=%2Fteam-management', label: 'Quản lý đội', icon: 'users' },
+] as const;
 
 const projectTones = {
   accent: 'bg-tint text-accent',
@@ -132,6 +138,35 @@ function SidebarContent({
           </button>
         )}
       </div>
+      <nav aria-label="Khu vực TaskNest" className="mx-3 mb-1 shrink-0 rounded-2xl border border-line bg-panel p-1">
+        <div className="relative grid grid-cols-3">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-xl bg-surface shadow-sm ring-1 ring-inset ring-accent/20 motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-out"
+            style={{ transform: `translateX(${workspaceAreas.findIndex(item => item.key === area) * 100}%)` }}
+          />
+          {workspaceAreas.map(item => {
+            const href = guest && 'guestHref' in item ? item.guestHref : item.href;
+            const active = item.key === area;
+            return (
+              <a
+                key={item.key}
+                href={href}
+                aria-current={active ? 'true' : undefined}
+                onClick={event => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || guest) return;
+                  event.preventDefault();
+                  if (pathname !== href || search) navigateTo(href);
+                }}
+                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-center text-[10px] font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-accent motion-safe:transition-colors ${active ? 'text-accent' : 'text-muted hover:text-ink'}`}
+              >
+                <Icon name={item.icon} size={16} />
+                <span>{item.label}</span>
+              </a>
+            );
+          })}
+        </div>
+      </nav>
       <nav
         aria-label={discovery ? 'Menu khám phá' : 'Menu làm việc'}
         className="flex-1 overflow-y-auto px-3 pb-5"
