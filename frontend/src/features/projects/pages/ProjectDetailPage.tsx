@@ -211,34 +211,36 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         { value: 'settings', label: 'Cài đặt' },
       ]} />
       {!archived && developmentReason && <p role="status" className="rounded-xl border border-line bg-panel p-4 text-sm text-muted">{developmentReason}</p>}
-      {tab === 'overview' && <ProjectAgreement project={project.id} onChanged={()=>void workspace.refresh()}/>}
-      {tab === 'overview' ? (
-        project.role === 'Customer' ? <CustomerProjectOverview project={project} tasks={tasks} onNavigate={setTab}/> : <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
-      ) : tab === 'tasks' ? (
-        <TaskBoard
-          key={filter ?? 'ALL'}
-          tasks={tasks}
-          role={project.role}
-          archived={taskReadOnly}
-          initialStatus={filter}
-          onOpenCreateModal={taskReadOnly ? undefined : (deadline) => {
-            setTaskDeadline(deadline);
-            setModalOpen(true);
-          }}
-        />
-      ) : tab === 'milestones' ? (
-        <ProjectMilestones project={project} tasks={tasks} />
-      ) : tab === 'reputation' ? (
-        <ProjectReputation project={project} />
-      ) : tab === 'activities' ? (
-        <ProjectActivityFeed projectId={project.id} tasks={tasks} />
-      ) : tab === 'resources' ? (
-        <ProjectResources project={project.id} role={project.role} archived={archived} />
-      ) : tab === 'members' ? (
-        <ProjectMembersView project={project} />
-      ) : (
-        <ProjectSettings project={project} editable={editable} canArchive={canArchiveOrReopen} pending={isArchiving} hasRunningTimer={hasRunningTimer} onEdit={() => setEditing(true)} onArchive={() => void handleArchiveToggle()} onMembers={() => setTab('members')} />
-      )}
+      <div key={tab} className="tab-page-enter">
+        {tab === 'overview' && <ProjectAgreement project={project.id} onChanged={()=>void workspace.refresh()}/>}
+        {tab === 'overview' ? (
+          project.role === 'Customer' ? <CustomerProjectOverview project={project} tasks={tasks} onNavigate={setTab}/> : <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
+        ) : tab === 'tasks' ? (
+          <TaskBoard
+            key={filter ?? 'ALL'}
+            tasks={tasks}
+            role={project.role}
+            archived={taskReadOnly}
+            initialStatus={filter}
+            onOpenCreateModal={taskReadOnly ? undefined : (deadline) => {
+              setTaskDeadline(deadline);
+              setModalOpen(true);
+            }}
+          />
+        ) : tab === 'milestones' ? (
+          <ProjectMilestones project={project} tasks={tasks} />
+        ) : tab === 'reputation' ? (
+          <ProjectReputation project={project} />
+        ) : tab === 'activities' ? (
+          <ProjectActivityFeed projectId={project.id} tasks={tasks} />
+        ) : tab === 'resources' ? (
+          <ProjectResources project={project.id} role={project.role} archived={archived} />
+        ) : tab === 'members' ? (
+          <ProjectMembersView project={project} />
+        ) : (
+          <ProjectSettings project={project} editable={editable} canArchive={canArchiveOrReopen} pending={isArchiving} hasRunningTimer={hasRunningTimer} onEdit={() => setEditing(true)} onArchive={() => void handleArchiveToggle()} onMembers={() => setTab('members')} />
+        )}
+      </div>
       <EditProjectModal
         open={editing && editable}
         project={project}
