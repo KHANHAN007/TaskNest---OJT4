@@ -416,3 +416,44 @@ button {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+/* Smooth route and tab enter transitions */
+@keyframes routePageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.route-page-enter {
+  animation: routePageEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+@keyframes tabPageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-page-enter {
+  animation: tabPageEnter 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-page-enter,
+  .tab-page-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}

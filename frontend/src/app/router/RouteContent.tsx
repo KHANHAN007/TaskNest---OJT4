@@ -29,7 +29,9 @@ export function RouteContent({ routeKey, children }: { routeKey: string; childre
   return (
     <RouteErrorBoundary key={routeKey}>
       <Suspense fallback={<p role="status" className="p-6 text-center text-muted">Đang tải màn hình…</p>}>
-        {children}
+        <div key={routeKey} className="route-page-enter">
+          {children}
+        </div>
       </Suspense>
     </RouteErrorBoundary>
   );

@@ -59,7 +59,7 @@ function SidebarContent({
                 href={areaHref(item.href)}
                 aria-current={selected === item.href ? 'page' : undefined}
                 className={
-                  'workspace-nav-link group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ' +
+                  'workspace-nav-link group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-150 ease-out focus-visible:outline-2 focus-visible:outline-accent active:scale-[0.98] ' +
                   (selected === item.href
                     ? 'bg-tint font-semibold text-accent'
                     : 'text-muted hover:bg-field hover:text-ink')
@@ -173,7 +173,7 @@ function SidebarContent({
                             : undefined
                         }
                         className={
-                          'flex items-center gap-3 rounded-xl px-3 py-2 ' +
+                          'flex items-center gap-3 rounded-xl px-3 py-2 transition-all duration-150 ease-out active:scale-[0.98] ' +
                           (pathname === '/projects/' + project.id
                             ? 'bg-tint'
                             : 'hover:bg-field')
