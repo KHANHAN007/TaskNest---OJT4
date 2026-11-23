@@ -17,7 +17,7 @@ public class SecurityConfiguration {
                 .requestMatchers(org.springframework.http.HttpMethod.GET,
                     "/api/work/community/teams", "/api/work/community/teams/{id}", "/api/work/community/members/{id}",
                     "/api/work/community/requests", "/api/work/community/requests/{id}",
-                    "/api/work/community/feed", "/api/work/community/openings", "/api/work/community/teams/{id}/openings").permitAll()
+                    "/api/work/community/feed", "/api/work/community/post-images/*/*", "/api/work/community/openings", "/api/work/community/teams/{id}/openings").permitAll()
                 .requestMatchers("/ws/work", "/api/work/status", "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/work/projects", "/api/work/projects/**", "/api/work/community/**").authenticated()
                 .anyRequest().denyAll())

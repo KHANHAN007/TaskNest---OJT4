@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify team reputation through Gateway, Work, Flyway and disposable MySQL."""
+import base64
 import concurrent.futures
 from datetime import datetime, timedelta, timezone
 import http.server
@@ -333,7 +334,7 @@ def main():
                 "skills": ["React", "Java", "MySQL"], "desiredRoles": ["Full-stack Developer"],
                 "collaborationModes": ["PROJECT", "PART_TIME"], "availability": "LOOKING_FOR_TEAM",
                 "weeklyHours": 20, "githubUrl": "https://github.com/example", "linkedinUrl": None,
-                "websiteUrl": None, "portfolioItems": [{"title": "Website quản lý lịch hẹn", "role": "Phát triển API",
+                "websiteUrl": None, "contactEmail": "dev-contact@example.test", "socialUrl": "https://example.test/portfolio", "portfolioItems": [{"title": "Website quản lý lịch hẹn", "role": "Phát triển API",
                     "description": "Thiết kế cơ sở dữ liệu và API cho sản phẩm.", "url": "https://example.test/product"}],
                 "isPublic": False,
             }
@@ -344,7 +345,9 @@ def main():
             request(professional, token="valid-outsider", body=public_body, method="PUT")
             shared = request(outsider_profile, token=None)
             assert shared["professional"]["headline"] == profile_body["headline"]
-            assert shared["teams"] == [] and "email" not in json.dumps(shared)
+            assert shared["teams"] == [] and "email" not in shared and "email" not in shared["professional"]
+            assert shared["professional"]["contact_email"] == "dev-contact@example.test"
+            assert shared["professional"]["social_url"] == "https://example.test/portfolio"
             request(public + "/likes/MEMBER/" + base.OUTSIDER, token="valid-other", body={"value": True}, method="PUT")
             assert request(outsider_profile, token=None)["likes"] == 1
             request(professional, token="valid-outsider", body={**profile_body, "githubUrl": "javascript:alert(1)", "version": 1}, method="PUT", expected=400)
@@ -553,7 +556,14 @@ def main():
                 "desiredDelivery": str(today + timedelta(days=30)), "referenceUrl": "https://example.test/brief",
                 "publish": False, "requestId": str(uuid.uuid4()),
             }
+            post_png = chat_test_png(b'\x45\x67\xc0')
+            request_body["imageBase64"] = base64.b64encode(post_png).decode()
+            request(market, token="valid-other", body={**request_body,"imageBase64":"PHN2Zz4="}, expected=400)
             posted = request(market, token="valid-other", body=request_body, expected=201)
+            post_image = f"{public}/post-images/REQUEST/{posted}"
+            request(post_image, token=None, expected=404)
+            _, draft_bytes = request(post_image, token="valid-other", raw=True)
+            assert draft_bytes == post_png
             assert request(market, token="valid-other", body=request_body, expected=201) == posted
             request(market, token="valid-other", body={**request_body, "title": "Nội dung khác"}, expected=409)
             request(market + "/" + str(posted), token=None, expected=404)
@@ -567,7 +577,10 @@ def main():
             request(detail + "/status", token="valid-other", body={"status": "OPEN", "version": 0}, method="PUT")
             assert request(detail, token=None)["status"] == "OPEN"
             requests_in_feed = request(public + "/feed?kind=REQUEST", token=None)["items"]
-            assert any(item["id"] == posted and item["kind"] == "REQUEST" for item in requests_in_feed)
+            feed_post = next(item for item in requests_in_feed if item["id"] == posted and item["kind"] == "REQUEST")
+            assert feed_post["has_image"] and feed_post["reference_url"] == request_body["referenceUrl"]
+            headers, published_bytes = request(post_image, token=None, raw=True)
+            assert headers.get_content_type() == "image/png" and published_bytes == post_png
 
             assert request(market, token=None)["total"] == 1
             request(detail, token="valid-outsider", body={**request_body, "version": 1}, method="PUT", expected=403)
@@ -743,12 +756,15 @@ def main():
             openings = public + "/teams/" + str(hiring_team) + "/openings"
             opening_body = {"title": "Lập trình viên React", "description": "Phát triển giao diện sản phẩm và phối hợp kiểm thử cùng đội.", "skills": "React, TypeScript", "workMode": "REMOTE", "weeklyHours": 20, "slots": 1,
                             "closesOn": str(today + timedelta(days=30)), "requestId": str(uuid.uuid4())}
+            opening_body["referenceUrl"] = "https://example.test/requirements"
+            opening_body["imageBase64"] = base64.b64encode(post_png).decode()
             request(openings, body=opening_body, token=None, expected=401)
             request(openings, body=opening_body, token="valid-outsider", expected=403)
             request(openings, body={**opening_body, "slots": 0}, expected=400)
             request(openings, body={**opening_body, "closesOn": "2020-01-01"}, expected=400)
             opening = request(openings, body=opening_body, expected=201)
             assert request(openings, body=opening_body, expected=201) == opening
+            assert request(public + f"/post-images/OPENING/{opening}", token=None, raw=True)[1] == post_png
             feed = public + "/feed"
             react_posts = request(feed + "?skill=react", token=None)["items"]
             assert any(item["kind"] == "OPENING" and item["id"] == opening for item in react_posts)

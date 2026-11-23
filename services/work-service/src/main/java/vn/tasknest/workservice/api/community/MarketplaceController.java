@@ -26,9 +26,10 @@ public class MarketplaceController {
             @PositiveOrZero @Digits(integer=12,fraction=0) BigDecimal budgetMin,
             @PositiveOrZero @Digits(integer=12,fraction=0) BigDecimal budgetMax,
             @NotNull LocalDate desiredDelivery,@Size(max=2048) String referenceUrl,@NotNull Boolean publish,
-            @NotBlank @Pattern(regexp="[0-9a-f-]{36}") String requestId,@PositiveOrZero Long version) {
+            @NotBlank @Pattern(regexp="[0-9a-f-]{36}") String requestId,@PositiveOrZero Long version,
+            @Size(max=1398104) String imageBase64, Boolean removeImage) {
         MarketplaceService.RequestInput value() {
-            return new MarketplaceService.RequestInput(title,description,skills,budgetMin,budgetMax,desiredDelivery,referenceUrl,publish,requestId,version);
+            return new MarketplaceService.RequestInput(title,description,skills,budgetMin,budgetMax,desiredDelivery,referenceUrl,publish,requestId,version,imageBase64,removeImage);
         }
     }
     public record ProposalInput(@Positive long teamId,@NotNull @PositiveOrZero Long requestVersion,

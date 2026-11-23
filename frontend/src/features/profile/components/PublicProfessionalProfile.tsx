@@ -15,6 +15,8 @@ export function PublicProfessionalProfile({
     { label: 'GitHub', url: profile.github_url },
     { label: 'LinkedIn', url: profile.linkedin_url },
     { label: 'Website', url: profile.website_url },
+    { label: 'Liên kết khác', url: profile.social_url },
+    { label: 'Email', url: profile.contact_email ? 'mailto:' + encodeURIComponent(profile.contact_email).replace('%40', '@') : null },
   ].filter((link) => link.url);
   const availability = profile.availability ?? 'BUSY';
   const availabilityTone =

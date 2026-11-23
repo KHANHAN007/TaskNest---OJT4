@@ -29,10 +29,11 @@ public class ProfessionalProfileController {
             @NotNull @Size(max=3) Set<@NotBlank String> collaborationModes,
             @NotBlank String availability, @Min(1) @Max(80) Integer weeklyHours,
             @Size(max=2048) String githubUrl, @Size(max=2048) String linkedinUrl, @Size(max=2048) String websiteUrl,
+            @Email @Size(max=254) String contactEmail, @Size(max=2048) String socialUrl,
             @NotNull @Size(max=6) List<@NotNull @Valid Portfolio> portfolioItems, @NotNull Boolean isPublic, @PositiveOrZero Long version) {
         ProfessionalProfileService.Input value() {
             return new ProfessionalProfileService.Input(headline,about,location,experienceYears,skills,desiredRoles,
-                collaborationModes,availability,weeklyHours,githubUrl,linkedinUrl,websiteUrl,
+                collaborationModes,availability,weeklyHours,githubUrl,linkedinUrl,websiteUrl,contactEmail,socialUrl,
                 portfolioItems.stream().map(p -> new ProfessionalProfileService.Portfolio(p.title(),p.role(),p.description(),p.url())).toList(),
                 isPublic,version);
         }

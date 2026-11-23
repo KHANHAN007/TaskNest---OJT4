@@ -24,7 +24,7 @@ public class ProfessionalProfileService {
     public record Input(String headline, String about, String location, Integer experienceYears,
             List<String> skills, List<String> desiredRoles, Set<String> collaborationModes,
             String availability, Integer weeklyHours, String githubUrl, String linkedinUrl, String websiteUrl,
-            List<Portfolio> portfolioItems, boolean isPublic, Long version) {}
+            String contactEmail, String socialUrl, List<Portfolio> portfolioItems, boolean isPublic, Long version) {}
 
     public ProfessionalProfileService(JdbcTemplate db, ProjectPermissionService permissions, IdentityDirectoryClient directory) {
         this.db = db;
@@ -51,6 +51,8 @@ public class ProfessionalProfileService {
         result.remove("version");
         result.remove("created_at");
         result.remove("is_public");
+        if (!(result.get("contact_email") instanceof String contact) || contact.isBlank()) result.remove("contact_email");
+        if (!(result.get("social_url") instanceof String social) || social.isBlank()) result.remove("social_url");
         return result;
     }
 
@@ -73,6 +75,8 @@ public class ProfessionalProfileService {
             return new Portfolio(item.title().strip(), item.role().strip(), item.description().strip(), safeUrl(item.url()));
         }).toList();
         String github = safeUrl(input.githubUrl()), linkedin = safeUrl(input.linkedinUrl()), website = safeUrl(input.websiteUrl());
+        String contact = input.contactEmail() == null ? null : input.contactEmail().strip();
+        String social = input.socialUrl() == null ? null : input.socialUrl().isBlank() ? "" : safeUrl(input.socialUrl());
         var prior = db.queryForList("SELECT version FROM professional_member_profiles WHERE user_id=? FOR UPDATE", actor.userId());
         if (prior.isEmpty()) {
             if (input.version() != null) throw conflict();
@@ -89,12 +93,12 @@ public class ProfessionalProfileService {
         db.update("""
             UPDATE professional_member_profiles SET display_name=?,headline=?,about=?,location=?,experience_years=?,
               skills=?,desired_roles=?,collaboration_modes=?,availability=?,weekly_hours=?,
-              github_url=?,linkedin_url=?,website_url=?,portfolio_items=?,is_public=?,
+              github_url=?,linkedin_url=?,website_url=?,contact_email=COALESCE(?,contact_email),social_url=COALESCE(?,social_url),portfolio_items=?,is_public=?,
               version=?,updated_at=UTC_TIMESTAMP(6) WHERE user_id=?
             """, displayName, input.headline().strip(), input.about().strip(), input.location().strip(), input.experienceYears(),
             json.writeValueAsString(cleanList(input.skills())), json.writeValueAsString(cleanList(input.desiredRoles())),
             json.writeValueAsString(new TreeSet<>(input.collaborationModes())), input.availability(), input.weeklyHours(),
-            github, linkedin, website, json.writeValueAsString(portfolios), input.isPublic(),
+            github, linkedin, website, contact, social, json.writeValueAsString(portfolios), input.isPublic(),
             prior.isEmpty() ? 0 : input.version() + 1, actor.userId());
         return own(actor);
     }
