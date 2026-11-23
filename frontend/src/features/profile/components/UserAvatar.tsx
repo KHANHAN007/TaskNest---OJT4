@@ -6,11 +6,15 @@ import { Avatar } from '../../../shared/ui/Avatar';
 export function UserAvatar({
   userId,
   projectId,
+  teamId,
+  conversationId,
   publicProfile = false,
   ...props
 }: ComponentProps<typeof Avatar> & {
   userId?: string;
   projectId?: string;
+  teamId?: number | string;
+  conversationId?: number | string;
   publicProfile?: boolean;
 }) {
   const session = useSession();
@@ -24,24 +28,28 @@ export function UserAvatar({
       ? session.user.hasAvatar
       : undefined;
   const [image, setImage] = useState<{ key: string; url: string }>();
-  const key = `${projectId}/${userId}/${version}/${publicProfile}`;
+  const memberId = encodeURIComponent(userId ?? '');
+  const scopedPath = conversationId != null
+    ? `/api/work/community/chat/${encodeURIComponent(conversationId)}/participants/${memberId}/avatar`
+    : teamId != null
+      ? `/api/work/community/teams/${encodeURIComponent(teamId)}/members/${memberId}/avatar`
+      : projectId
+        ? `/api/work/projects/${encodeURIComponent(projectId)}/members/${memberId}/avatar`
+        : undefined;
+  const key = `${scopedPath}/${userId}/${version}/${publicProfile}`;
   useEffect(() => {
-    if (!userId || (!self && !projectId && !publicProfile)) return;
+    if (!userId || (!self && !scopedPath && !publicProfile)) return;
     if (self && !selfHasAvatar) return;
     let active = true;
     let url: string | undefined;
-    const memberId = encodeURIComponent(userId);
     const publicPath = `/api/identity/public/avatars/${memberId}`;
     async function load() {
       if (self)
         return requestBlob('/api/identity/profile/avatar', await authenticatedAccessToken());
-      if (projectId) {
+      if (scopedPath) {
         try {
           const token = await authenticatedAccessToken();
-          return await requestBlob(
-            `/api/work/projects/${encodeURIComponent(projectId)}/members/${memberId}/avatar`,
-            token,
-          );
+          return await requestBlob(scopedPath, token);
         } catch (error) {
           if (!publicProfile) throw error;
         }
@@ -64,7 +72,8 @@ export function UserAvatar({
     };
   }, [
     userId,
-    projectId,
+    scopedPath,
+    memberId,
     key,
     self,
     publicProfile,

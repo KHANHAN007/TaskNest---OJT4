@@ -536,11 +536,24 @@ export function ReviewCard({ review }: { review: Review }) {
   );
 }
 
-function TeamFact({ label, value }: { label: string; value: string }) {
+function TeamFact({ label, value, icon, detail }: {
+  label: string;
+  value: string | number;
+  icon: 'users' | 'check' | 'message';
+  detail?: string;
+}) {
   return (
-    <div className="rounded-xl bg-panel px-3 py-2.5">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 break-words text-sm font-semibold">{value}</p>
+    <div className="flex min-w-0 items-center gap-3 px-4 py-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-accent">
+        <Icon name={icon} size={17} />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-xs font-medium text-muted">{label}</dt>
+        <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-2 font-semibold tabular-nums">
+          <span className={typeof value === 'number' ? 'text-lg leading-tight' : 'text-sm'}>{value}</span>
+          {detail && <span className="text-xs font-normal text-muted">{detail}</span>}
+        </dd>
+      </div>
     </div>
   );
 }
@@ -577,70 +590,59 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
           <a href={manage ? "/team-management" : "/teams"} className="text-sm text-accent">{manage ? "← Quản lý đội" : "← Tìm đội phát triển"}</a>
           <section className={panelClass + ' relative overflow-hidden !p-0'}>
             <TeamCover key={id} id={id} editor={manage && team.isOwner ? resource.user ?? undefined : undefined} />
-            <div className="space-y-5 p-5 sm:p-7">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-3xl">
-                <span className={'inline-flex rounded-full px-3 py-1 text-xs font-semibold ' + (team.accepting_work ? 'bg-success-soft text-success' : 'bg-panel text-muted')}>
-                  {team.accepting_work ? 'Đang nhận dự án' : 'Tạm ngừng nhận dự án'}
-                </span>
-                <h1 className="mt-3 break-words text-3xl font-bold tracking-tight sm:text-4xl">{team.name}</h1>
-              </div>
-              <LikeButton
-                type="TEAM"
-                id={id}
-                liked={team.liked}
-                count={team.likes}
-                onChanged={resource.reload}
-              />
-            </div>
-            <p className="max-w-4xl whitespace-pre-wrap break-words text-sm leading-7 text-muted">
-              {team.description || 'Đội chưa thêm phần giới thiệu.'}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {(team.skills || 'Chưa cập nhật chuyên môn').split(',').map((skill) => (
-                <span key={skill.trim()} className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted">{skill.trim()}</span>
-              ))}
-            </div>
-            <div className="grid gap-2 border-t border-line pt-4 sm:grid-cols-3">
-              <TeamFact label="Thành viên" value={String(team.member_count)} />
-              <TeamFact label="Dự án đã nghiệm thu" value={String(team.completed_projects)} />
-              <TeamFact label="Đánh giá khách hàng" value={team.rating == null ? 'Chưa có đánh giá' : `★ ${Number(team.rating).toFixed(1)} · ${team.review_count}`} />
-            </div>
-            {resource.user && (
-              <div className="flex flex-wrap gap-3">
-                {resource.user !== team.owner_user_id && (
-                  <ChatLink destination={{ kind: 'user', id: team.owner_user_id }}>
-                    Nhắn cho trưởng đội
-                  </ChatLink>
-                )}
-                {manage && memberOfTeam && (
-                  <ChatLink destination={{ kind: 'team', id }}>
-                    Trò chuyện nội bộ đội
-                  </ChatLink>
+            <div className="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]">
+              <div className="min-w-0">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <span className={'inline-flex rounded-full px-3 py-1 text-xs font-semibold ' + (team.accepting_work ? 'bg-success-soft text-success' : 'bg-panel text-muted')}>
+                    {team.accepting_work ? 'Đang nhận dự án' : 'Tạm ngừng nhận dự án'}
+                  </span>
+                </div>
+                <h1 className="break-words text-2xl font-bold tracking-tight sm:text-4xl">{team.name}</h1>
+                <p className="mt-3 max-w-3xl whitespace-pre-wrap break-words text-sm leading-6 text-muted">
+                  {team.description || 'Đội chưa thêm phần giới thiệu.'}
+                </p>
+                {team.skills && (
+                  <ul aria-label="Chuyên môn của đội" className="mt-4 flex flex-wrap gap-2">
+                    {[...new Set(team.skills.split(',').map(skill => skill.trim()).filter(Boolean))].map(skill => (
+                      <li key={skill} className="max-w-full break-words rounded-lg bg-tint px-2.5 py-1 text-xs font-medium text-accent">{skill}</li>
+                    ))}
+                  </ul>
                 )}
               </div>
-            )}
-            {manage && <a href={'/teams/' + id} className="inline-block text-sm font-semibold text-accent">Xem hồ sơ công khai →</a>}
-            {!manage && memberOfTeam && <a href={'/team-management/' + id} className="inline-block text-sm font-semibold text-accent">Mở quản lý đội →</a>}
-            {manage && memberOfTeam && !team.isOwner && <Button kind="danger" disabled={membershipBusy} onClick={() => setMembershipTarget('self')}>Rời đội</Button>}
-            {membershipError && <p role="alert" className="text-sm text-danger">{membershipError}</p>}
-            {manage && team.isOwner && (
-              <DraftButton
-                storageKey={
-                  resource.user
-                    ? composerDraftStorageKey(
-                        resource.user,
-                        `team:${id}:edit:${team.version}`,
-                      )
-                    : null
-                }
-                kind="secondary"
-                aria-haspopup="dialog"
-                onClick={() => setEditing(true)}
-              >
-                Chỉnh sửa hồ sơ
-              </DraftButton>
-            )}
+              <dl aria-label="Chỉ số đội" className="min-w-0 divide-y divide-line rounded-xl border border-line bg-panel/50">
+                <TeamFact label="Thành viên" value={team.member_count} icon="users" />
+                <TeamFact label="Dự án đã nghiệm thu" value={team.completed_projects} icon="check" />
+                <TeamFact label="Đánh giá khách hàng" icon="message"
+                  value={team.rating == null ? 'Chưa có đánh giá' : Number(team.rating).toFixed(1)}
+                  detail={team.rating == null ? undefined : `/ 5 · ${team.review_count} đánh giá`} />
+              </dl>
+            </div>
+            <div aria-label="Thao tác với đội" className="flex flex-wrap items-center gap-2.5 border-t border-line bg-panel/30 px-4 py-3 sm:px-6">
+              {manage && memberOfTeam && <ChatLink destination={{ kind: 'team', id }} className="!border-accent !bg-accent !text-on-accent hover:!bg-accent-hover">Chat nội bộ</ChatLink>}
+              {resource.user && resource.user !== team.owner_user_id && (
+                <ChatLink destination={{ kind: 'user', id: team.owner_user_id }}>Nhắn cho trưởng đội</ChatLink>
+              )}
+              {manage && team.isOwner && (
+                <DraftButton
+                  storageKey={resource.user ? composerDraftStorageKey(resource.user, `team:${id}:edit:${team.version}`) : null}
+                  kind="secondary" size="sm" className="!min-h-10" aria-haspopup="dialog" onClick={() => setEditing(true)}
+                >
+                  Chỉnh sửa hồ sơ
+                </DraftButton>
+              )}
+              {(manage || memberOfTeam) && (
+                <a href={manage ? '/teams/' + id : '/team-management/' + id}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-accent/50 hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
+                  {manage ? 'Hồ sơ công khai' : 'Quản lý đội'} <span aria-hidden="true">↗</span>
+                </a>
+              )}
+              {manage && memberOfTeam && !team.isOwner && (
+                <Button kind="ghost" size="sm" className="!min-h-10 !text-danger" disabled={membershipBusy} onClick={() => setMembershipTarget('self')}>Rời đội</Button>
+              )}
+              <div className="sm:ml-auto">
+                <LikeButton type="TEAM" id={id} liked={team.liked} count={team.likes} onChanged={resource.reload} />
+              </div>
+              {membershipError && <p role="alert" className="basis-full text-sm text-danger">{membershipError}</p>}
             </div>
           </section>
           {editing && resource.user && (
@@ -691,7 +693,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
                         <MemberCover userId={member.user_id} own={member.user_id === resource.user} />
                       </div>
                       <div className="relative -mt-7 px-4 pb-4">
-                        <UserAvatar userId={member.user_id} name={member.display_name} publicProfile
+                        <UserAvatar userId={member.user_id} name={member.display_name} teamId={manage && memberOfTeam ? id : undefined} publicProfile
                           className="!size-14 border-4 border-surface" />
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <h3 className="break-words font-semibold group-hover:text-accent">{member.display_name}</h3>

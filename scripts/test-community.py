@@ -28,6 +28,12 @@ spec.loader.exec_module(base)
 
 class Identity(base.IdentityStub):
     def do_GET(self):
+        if self.path == f"/internal/identity/profiles/{base.MEMBER}/avatar":
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.end_headers()
+            self.wfile.write(chat_test_png(b"\x00\x60\x80"))
+            return
         if self.path.startswith("/internal/identity/invitation-users?"):
             return self.reply([{"id": base.MEMBER, "fullName": "Lập trình viên"}, {"id": base.OUTSIDER, "fullName": "Thành viên mới"}])
         if self.path.startswith("/internal/identity/invitation-users/"):
@@ -146,6 +152,10 @@ def check_messaging(request, sql, project, team):
     assert request(room, token='valid-member')['connectionState'] == 'INCOMING'
     request(connections + base.OWNER, token='valid-member', body={'action': 'ACCEPT'}, method='PUT')
     accepted = request(room)
+    avatar = f"{chat}/{direct}/participants/{base.MEMBER}/avatar"
+    assert request(avatar, raw=True)[1] == png
+    request(avatar, token='valid-outsider', expected=404)
+    request(avatar, token=None, expected=401)
     assert accepted['remainingBeforeFriendship'] is None and accepted['canSend'] and accepted['connectionState'] == 'ACCEPTED'
     for index in range(41):
         request(room + '/messages', body={'body': f'Tin nhắn lịch sử số {index}', 'clientId': str(uuid.uuid4())}, expected=201)
@@ -401,6 +411,10 @@ def main():
             assert len(request(profile, token=None)["members"]) == 1
 
             request(profile + "/invitation", token="valid-member", body={"value": True}, method="PUT")
+            avatar = f"{profile}/members/{base.MEMBER}/avatar"
+            assert request(avatar, raw=True)[1] == chat_test_png(b"\x00\x60\x80")
+            request(avatar, token="valid-outsider", expected=404)
+            request(avatar, token=None, expected=401)
             request(profile + "/invitation", token="valid-member", body={"value": True}, method="PUT")
             assert len(request(profile, token=None)["members"]) == 2
 
