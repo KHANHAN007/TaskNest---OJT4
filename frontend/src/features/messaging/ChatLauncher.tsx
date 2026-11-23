@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '../auth';
 import { areaHref } from '../../app/router/location';
-import { Avatar } from '../../shared/ui/Avatar';
 import { ConnectionActions } from '../community/ConnectionsPage';
 import { ConversationAvatar } from './ConversationAvatar';
 import { Icon } from '../../shared/ui/Icon';
@@ -148,7 +147,7 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
                   className="group flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border border-transparent p-3 text-left transition hover:border-line hover:bg-surface hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent"
                   onClick={() => setRoom(item)}
                 >
-                  <Avatar name={item.title} tone={item.kind === 'DIRECT' ? 'blue' : item.kind === 'PROJECT' ? 'purple' : 'neutral'} className="size-10 text-xs" />
+                  <ConversationAvatar room={item} linked={false} className="size-10 text-xs" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <strong className="truncate text-sm">{item.title}</strong>

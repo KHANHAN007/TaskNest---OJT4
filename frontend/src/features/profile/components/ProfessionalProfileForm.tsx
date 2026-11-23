@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SessionUser } from '../../auth';
-import { useAvatarUrl } from '../hooks/useAvatarUrl';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import {
@@ -8,7 +7,7 @@ import {
   errorMessage,
   inputClass,
   panelClass,
-  useCommunityResource,
+  type useCommunityResource,
 } from '../../community/community.api';
 import {
   availabilityLabels,
@@ -21,15 +20,12 @@ import {
 
 export function ProfessionalProfileSection({
   user,
-  onAccount,
+  resource,
 }: {
   user: SessionUser;
-  onAccount: () => void;
+  resource: ReturnType<typeof useCommunityResource<ProfessionalProfile>>;
 }) {
-  const resource =
-    useCommunityResource<ProfessionalProfile>('community/profile');
   const [message, setMessage] = useState('');
-  const avatar = useAvatarUrl(user.id, user.hasAvatar, user.version);
   if (resource.error)
     return (
       <section role="alert" className={panelClass}>
@@ -48,36 +44,13 @@ export function ProfessionalProfileSection({
     <div className="space-y-5">
       <section className={panelClass + ' space-y-4'}>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-4">
-            <span
-              className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-tint text-xl font-semibold text-accent"
-              aria-hidden="true"
-            >
-              {avatar ? (
-                <img
-                  src={avatar}
-                  alt="Ảnh đại diện"
-                  className="size-full rounded-2xl object-cover"
-                />
-              ) : (
-                user.fullName
-                  .trim()
-                  .split(/\s+/)
-                  .map((part) => part[0])
-                  .slice(-2)
-                  .join('')
-              )}
-            </span>
-            <div className="min-w-0">
-              <h2 className="break-words text-xl font-bold">{user.fullName}</h2>
-              <p className="mt-1 text-sm text-muted">
-                {profile.configured
-                  ? profile.is_public
-                    ? 'Thông tin nghề nghiệp đang công khai'
-                    : 'Thông tin nghề nghiệp đang riêng tư'
-                  : 'Chưa thiết lập hồ sơ nghề nghiệp'}
-              </p>
-            </div>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold">Hồ sơ nghề nghiệp</h2>
+            <p className="mt-1 text-sm text-muted">
+              {profile.configured
+                ? profile.is_public ? 'Đang công khai' : 'Đang riêng tư'
+                : 'Chưa thiết lập hồ sơ nghề nghiệp'}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {profile.is_public && (
@@ -88,9 +61,6 @@ export function ProfessionalProfileSection({
                 Xem hồ sơ công khai ↗
               </a>
             )}
-            <Button kind="ghost" size="sm" onClick={onAccount}>
-              Sửa tên và ảnh đại diện
-            </Button>
           </div>
         </div>
         {profile.configured && (

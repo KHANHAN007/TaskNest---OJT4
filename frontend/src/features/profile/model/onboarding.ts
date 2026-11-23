@@ -110,7 +110,8 @@ export function professionalSetupInput(
     location: draft.location.trim(),
     skills: draft.skills,
     experienceYears: profile.experience_years ?? null,
-    desiredRoles: profile.desired_roles ?? [],
+    desiredRoles: profile.desired_roles?.length ? profile.desired_roles
+      : draft.headline.trim() && draft.headline.trim().length <= 40 ? [draft.headline.trim()] : [],
     collaborationModes: profile.collaboration_modes ?? [],
     availability: profile.availability ?? 'BUSY',
     weeklyHours: profile.weekly_hours ?? null,

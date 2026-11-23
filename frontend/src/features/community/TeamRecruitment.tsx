@@ -1,3 +1,4 @@
+import { matchingRoleTerms } from '../profile/model/developer-roles';
 import { useSession } from '../auth';
 import type { ProfessionalProfile } from '../profile/model/professional-profile';
 import { useComposerField, useComposerStatus } from './composer.state';
@@ -39,6 +40,7 @@ type Opening = {
   status: string;
   version: number;
   isMember: boolean;
+  role_match?: boolean | number;
   myApplication?: ApplicationSummary | null;
 };
 type Application = ApplicationSummary & {
@@ -118,12 +120,14 @@ export function RecruitmentBoard({
       : getSavedMatchingSkills(user, profile.data);
   const mySkills = matching.skills;
   const myHours = matching.weeklyHours;
+  const profileRoles = [profile.data?.headline ?? '', ...(profile.data?.desired_roles ?? [])];
+  const roleTerms = matchingRoleTerms(profileRoles);
   const [mode, setMode] = useState('ALL');
   const [minScore, setMinScore] = useState(0);
   const resource = useCommunityResource<Page<Opening>>(
     team
       ? `community/teams/${team}/openings?page=${page}${communityQueryId('opening') ? '&openingId=' + communityQueryId('opening') : ''}`
-      : `community/openings?search=${encodeURIComponent(query)}&page=${page}&skills=${encodeURIComponent(mySkills)}&hours=${myHours}&sort=${sortByMatch ? 'MATCH' : 'NEWEST'}&mode=${mode}&minScore=${minScore}`,
+      : `community/openings?search=${encodeURIComponent(query)}&page=${page}&skills=${encodeURIComponent(mySkills)}&roles=${encodeURIComponent(roleTerms)}&hours=${myHours}&sort=${sortByMatch ? 'MATCH' : 'NEWEST'}&mode=${mode}&minScore=${minScore}`,
   );
   function setMySkills(skills: string) {
     setCriteria({ user, skills, weeklyHours: myHours });
@@ -658,6 +662,7 @@ function OpeningCard({
           </a>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {Boolean(opening.role_match) && <span className="rounded-full border border-accent/30 bg-tint px-2.5 py-1 text-xs font-semibold text-accent">Khớp vai trò</span>}
           <span
             aria-label={match.summaryLabel}
             className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${

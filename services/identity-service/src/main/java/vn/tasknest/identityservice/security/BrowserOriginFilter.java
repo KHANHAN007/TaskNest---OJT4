@@ -16,6 +16,8 @@ import vn.tasknest.identityservice.config.IdentityProperties;
 public class BrowserOriginFilter extends OncePerRequestFilter {
     private static final List<RequestMatcher> REQUESTS = List.of(
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT, "/api/identity/profile"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT, "/api/identity/profile/cover"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE, "/api/identity/profile/cover"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT, "/api/identity/onboarding"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/identity/auth/login"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/identity/auth/refresh-token"),

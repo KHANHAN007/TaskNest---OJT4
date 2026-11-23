@@ -377,6 +377,18 @@ def main():
             request(profile + "/invitation", token="valid-member", body={"value": True}, method="PUT")
             assert len(request(profile, token=None)["members"]) == 2
 
+            def can_message(token, peer):
+                members = request(profile, token=token)["members"]
+                return next(member["can_message"] for member in members if member["user_id"] == peer)
+            assert not can_message("valid-owner", base.MEMBER)
+            assert not can_message(None, base.MEMBER)
+            request(connections + "/" + base.MEMBER, body={"action": "REQUEST"}, method="PUT")
+            assert not can_message("valid-owner", base.MEMBER)
+            request(connections + "/" + base.OWNER, token="valid-member", body={"action": "ACCEPT"}, method="PUT")
+            assert can_message("valid-owner", base.MEMBER)
+            assert can_message("valid-member", base.OWNER)
+            request(connections + "/" + base.MEMBER, body={"action": "REMOVE"}, method="PUT")
+
             def like(_):
                 request(public + "/likes/TEAM/" + str(team), token="valid-outsider", body={"value": True}, method="PUT")
             with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
@@ -773,6 +785,9 @@ def main():
             assert {item["item_id"] for item in inbox_attention if item["kind"] == "APPLICATION" and item["target_id"] == opening} == {candidate, other_candidate}
             assert request(public + "/applications/mine", token="valid-other")["total"] == 0
             assert request(public + "/applications/mine", token="valid-member")["items"][0]["id"] == candidate
+            role_result = request(public + "/openings?roles=react&sort=MATCH", token=None)
+            assert role_result["items"][0]["role_match"] == 1
+            assert "React" in role_result["items"][0]["title"]
             candidate_path = opening_path + "/applications/" + str(candidate)
             request(candidate_path + "/withdraw", body={"version": 0}, token="valid-outsider", method="PUT", expected=404)
             request(candidate_path + "/review", body={"accepted": True, "version": 0}, token="valid-member", method="PUT", expected=403)

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { PageHeader } from '../../shared/ui/PageHeader';
@@ -11,10 +11,11 @@ export type ConnectionState = 'NONE' | 'INCOMING' | 'OUTGOING' | 'ACCEPTED' | 'U
 type Action = 'REQUEST' | 'ACCEPT' | 'DECLINE' | 'CANCEL' | 'REMOVE';
 type Connection = { userId: string; name: string; state: ConnectionState };
 
-export function ConnectionActions({ userId, onChanged, inChat = false, chatState }: {
+export function ConnectionActions({ userId, onChanged, inChat = false, chatState, whenFriends }: {
   userId: string;
   onChanged?: () => void | Promise<void>;
   chatState?: ConnectionState;
+  whenFriends?: ReactNode;
   inChat?: boolean;
 }) {
   const resource = useCommunityResource<ConnectionState>(chatState === undefined ? 'community/connections/' + userId : null);
@@ -49,6 +50,7 @@ export function ConnectionActions({ userId, onChanged, inChat = false, chatState
         <Button size={inChat ? 'sm' : undefined} kind="secondary" disabled={pending} onClick={() => void change('DECLINE')}>Từ chối</Button>
       </>}
       {state === 'OUTGOING' && <Button size={inChat ? 'sm' : undefined} kind="secondary" loading={pending} onClick={() => void change('CANCEL')}>Hủy lời mời đã gửi</Button>}
+      {state === 'ACCEPTED' && whenFriends}
       {state === 'ACCEPTED' && <details>
         <summary className="cursor-pointer rounded-xl bg-success-soft px-3 py-2 text-sm font-semibold text-success">Đã kết bạn</summary>
         <Button kind="ghost" loading={pending} onClick={() => void change('REMOVE')}>Hủy kết bạn</Button>

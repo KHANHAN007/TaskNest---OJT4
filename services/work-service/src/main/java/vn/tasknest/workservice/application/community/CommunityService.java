@@ -70,12 +70,18 @@ public class CommunityService {
         var profile = one(TEAM_SUMMARY + " WHERE t.id=?", team);
         profile.put("liked", actor != null && liked("TEAM", String.valueOf(team), actor.userId()));
         profile.put("isOwner", actor != null && actor.userId().equals(profile.get("owner_user_id")));
+        String viewer = actor == null ? null : actor.userId();
         profile.put("members", rows("""
             SELECT m.user_id,m.display_name,m.specialty,
+              EXISTS (SELECT 1 FROM account_connections c WHERE c.user_low=LEAST(m.user_id,?)
+                  AND c.user_high=GREATEST(m.user_id,?) AND c.status='ACCEPTED')
+                AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE
+                  (b.blocker_user_id=m.user_id AND b.blocked_user_id=?)
+                  OR (b.blocked_user_id=m.user_id AND b.blocker_user_id=?)) AS can_message,
               (SELECT COUNT(*) FROM profile_likes l WHERE l.target_type='MEMBER' AND l.target_id=m.user_id) AS likes,
               (SELECT COUNT(*) FROM member_recognitions r WHERE r.user_id=m.user_id) AS recognitions
             FROM dev_team_members m WHERE m.team_id=? ORDER BY m.joined_at,m.user_id
-            """, team));
+            """, viewer,viewer,viewer,viewer,team));
         if(actor!=null) {
             @SuppressWarnings("unchecked") var members=(List<Map<String,Object>>)profile.get("members");
             var ids=new HashSet<String>(); members.forEach(member -> ids.add(member.get("user_id").toString()));
