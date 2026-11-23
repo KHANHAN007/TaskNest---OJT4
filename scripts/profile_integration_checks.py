@@ -30,4 +30,18 @@ def check_profile(auth, access):
     avatar=auth.expect_status(auth.request('/api/identity/profile/avatar',access_token=access),200)
     assert avatar[1].startswith(b'\x89PNG')
     auth.expect_status(auth.request('/api/identity/profile/avatar'),401)
+    cover='/api/identity/profile/cover'
+    public_cover='/api/identity/public/covers/'+initial['id']
+    cover_payload={'imageBase64':base64.b64encode(png()).decode(), 'visible':False}
+    auth.expect_status(auth.request(cover),401)
+    auth.expect_status(auth.request(cover,cover_payload,method='PUT',access_token=access,origin='https://foreign.example.test'),403)
+    auth.expect_status(auth.request(cover,cover_payload,method='PUT',access_token=access),204)
+    assert auth.expect_status(auth.request(cover,access_token=access),200)[1].startswith(b'\x89PNG')
+    auth.expect_status(auth.request(public_cover),404)
+    auth.expect_status(auth.request(cover,{**cover_payload,'imageBase64':'PHN2Zz4='},method='PUT',access_token=access),400)
+    auth.expect_status(auth.request(cover,{**cover_payload,'visible':True},method='PUT',access_token=access),204)
+    assert auth.expect_status(auth.request(public_cover),200)[1].startswith(b'\x89PNG')
+    auth.expect_status(auth.request(cover,method='DELETE',access_token=access),204)
+    auth.expect_status(auth.request(public_cover),404)
+    print('PASS: profile cover upload, validation, public visibility and removal',flush=True)
     print('PASS: profile text/avatar persist, verified identity cannot be overwritten, stale version 409, CSRF/Origin/auth and invalid image rollback',flush=True)

@@ -26,4 +26,8 @@ public class OnboardingController {
     }
     @GetMapping("/api/identity/public/avatars/{id}")
     public ResponseEntity<byte[]> avatar(@PathVariable UUID id){return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff").body(profiles.publicAvatar(id.toString()));}
+    @GetMapping("/api/identity/public/covers/{id}")
+    public ResponseEntity<byte[]> cover(@PathVariable UUID id) {
+        return ProfileController.coverResponse(profiles.cover(id.toString(),true));
+    }
 }

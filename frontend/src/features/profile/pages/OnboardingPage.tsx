@@ -33,6 +33,7 @@ import {
   type OnboardingDraft,
   type OnboardingState,
 } from '../model/onboarding';
+import { developerRoles } from '../model/developer-roles';
 import { safeReturnTo } from '../../../app/router/routes';
 import { replaceTo } from '../../../app/router/location';
 
@@ -402,6 +403,18 @@ function OnboardingWizard({
             {isDeveloper(purpose) && (
               <>
                 <h2 className="font-semibold">Hồ sơ nghề nghiệp</h2>
+                <label className="block text-sm font-medium">
+                  Vai trò chuyên môn
+                  <select className={inputClass + ' mt-1'} value={
+                    developerRoles.some(role => role.label === draft.headline) ? draft.headline : ''
+                  } onChange={event => {
+                    if (event.target.value) field('headline', event.target.value);
+                  }}>
+                    <option value="">Chọn vai trò hoặc nhập chuyên môn bên dưới</option>
+                    {developerRoles.map(role => <option key={role.label}>{role.label}</option>)}
+                  </select>
+                </label>
+                <p className="text-xs text-muted">TaskNest dùng vai trò và kỹ năng để xếp các vị trí tuyển dụng phù hợp lên trước.</p>
                 <TextField
                   error={fieldErrors.headline}
                   label="Chuyên môn giới thiệu"

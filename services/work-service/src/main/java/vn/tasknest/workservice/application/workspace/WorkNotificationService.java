@@ -28,7 +28,7 @@ public class WorkNotificationService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void team(long team, String actor, String recipient, String type, String title, String body) {
         var payload = new LinkedHashMap<String,Object>();
-        payload.put("destinationPath",type.equals("team.invitation.created")?"/teams?view=mine":"/teams/"+team);
+        payload.put("destinationPath",type.equals("team.invitation.created")?"/team-management":"/team-management/"+team);
         payload.put("userId",recipient); payload.put("teamId",team); payload.put("projectId",null); payload.put("taskId",null);
         payload.put("actorId",actor); payload.put("type",type); payload.put("title",title); payload.put("body",body);
         payload.put("email",false); payload.put("reasons",List.of()); payload.put("allowNonMember",true);

@@ -54,6 +54,28 @@ public class ProfileService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return avatar(id);
     }
+    @Transactional
+    public void saveCover(String id, String encoded, boolean visible) {
+        byte[] image = normalizeAvatar(encoded);
+        account(id);
+        jdbc.update("""
+            INSERT INTO user_profile_covers(user_id,image_data,is_public) VALUES (?,?,?) AS incoming
+            ON DUPLICATE KEY UPDATE image_data=incoming.image_data,is_public=incoming.is_public
+            """, id,image,visible);
+    }
+    @Transactional
+    public void removeCover(String id) {
+        account(id);
+        jdbc.update("DELETE FROM user_profile_covers WHERE user_id=?", id);
+    }
+    @Transactional(readOnly=true)
+    public byte[] cover(String id, boolean publicOnly) {
+        if (publicOnly && users.findById(id).filter(User::isEmailVerified).isEmpty())
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return jdbc.query("SELECT image_data FROM user_profile_covers WHERE user_id=? AND (?=FALSE OR is_public=TRUE)",
+            (row,n)->row.getBytes(1),id,publicOnly).stream().findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
     private static int length(String value) { return value.codePointCount(0,value.length()); }
     static byte[] normalizeAvatar(String encoded) {
         try {

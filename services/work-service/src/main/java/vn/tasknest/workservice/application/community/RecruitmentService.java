@@ -37,13 +37,13 @@ public class RecruitmentService {
         """;
 
     public Map<String,Object> board(WorkActor actor,Long team,String search,int page) {return board(actor,team,search,page,null);}
-    public record MatchCriteria(String skills,int hours,String sort,String mode,int maxHours,int minScore) {
-        public static MatchCriteria defaults(){return new MatchCriteria("",0,"NEWEST","ALL",0,0);}
+    public record MatchCriteria(String skills,String roles,int hours,String sort,String mode,int maxHours,int minScore) {
+        public static MatchCriteria defaults(){return new MatchCriteria("","",0,"NEWEST","ALL",0,0);}
     }
     public Map<String,Object> board(WorkActor actor,Long team,String search,int page,Long openingId) {return board(actor,team,search,page,openingId,MatchCriteria.defaults());}
     public Map<String,Object> board(WorkActor actor,Long team,String search,int page,Long openingId,MatchCriteria criteria) {
         page(page);
-        if(criteria.skills().length()>1200||criteria.hours()<0||criteria.hours()>168||criteria.maxHours()<0||criteria.maxHours()>168||criteria.minScore()<0||criteria.minScore()>100||!Set.of("NEWEST","MATCH").contains(criteria.sort())||!Set.of("ALL","REMOTE","HYBRID","ONSITE").contains(criteria.mode()))throw invalid("Tiêu chí tìm kiếm không hợp lệ.");
+        if(criteria.skills().length()>1200||criteria.roles().length()>500||criteria.hours()<0||criteria.hours()>168||criteria.maxHours()<0||criteria.maxHours()>168||criteria.minScore()<0||criteria.minScore()>100||!Set.of("NEWEST","MATCH").contains(criteria.sort())||!Set.of("ALL","REMOTE","HYBRID","ONSITE").contains(criteria.mode()))throw invalid("Tiêu chí tìm kiếm không hợp lệ.");
         boolean owner=false;
         if(team!=null) {
             var row=one("SELECT owner_user_id FROM dev_teams WHERE id=?",team);
@@ -59,11 +59,11 @@ public class RecruitmentService {
         // Score the full eligible result set in MySQL, then filter, order and paginate.
         String canonical=canonicalSkill("s.skill");
         String split="CONCAT('[',REPLACE(JSON_QUOTE(REGEXP_REPLACE(o.skills,'[,，;/|]+',',')),',','\",\"'),']')";
-        String cte="WITH preferences AS (SELECT ? user_skills,? available_hours), available AS ("+SUMMARY+condition+"), required_skills AS (SELECT o.id,"+canonical+" skill FROM available o JOIN JSON_TABLE("+split+", '$[*]' COLUMNS(skill VARCHAR(300) PATH '$')) s), counts AS (SELECT id,COUNT(DISTINCT skill) required_count,COUNT(DISTINCT CASE WHEN skill IN (SELECT "+canonical+" FROM preferences u JOIN JSON_TABLE(u.user_skills,'$[*]' COLUMNS(skill VARCHAR(300) PATH '$')) s) THEN skill END) matched_count FROM required_skills WHERE skill<>'' GROUP BY id), scored AS (SELECT o.*,CASE WHEN COALESCE(c.required_count,0)=0 OR JSON_LENGTH(u.user_skills)=0 THEN NULL WHEN u.available_hours=0 THEN ROUND(100.0*c.matched_count/c.required_count) ELSE ROUND(85.0*c.matched_count/c.required_count+IF(o.weekly_hours<=u.available_hours,15,ROUND(15.0*u.available_hours/o.weekly_hours))) END match_score FROM available o LEFT JOIN counts c ON c.id=o.id CROSS JOIN preferences u) ";
-        var all=new ArrayList<Object>();all.add(json.writeValueAsString(Arrays.stream(criteria.skills().split("[,，;/|]+" )).map(String::strip).filter(value->!value.isBlank()).toList()));all.add(criteria.hours());all.addAll(parameters);all.add(criteria.minScore());
+        String cte="WITH preferences AS (SELECT ? user_skills,? available_hours,? desired_roles), available AS ("+SUMMARY+condition+"), required_skills AS (SELECT o.id,"+canonical+" skill FROM available o JOIN JSON_TABLE("+split+", '$[*]' COLUMNS(skill VARCHAR(300) PATH '$')) s), counts AS (SELECT id,COUNT(DISTINCT skill) required_count,COUNT(DISTINCT CASE WHEN skill IN (SELECT "+canonical+" FROM preferences u JOIN JSON_TABLE(u.user_skills,'$[*]' COLUMNS(skill VARCHAR(300) PATH '$')) s) THEN skill END) matched_count FROM required_skills WHERE skill<>'' GROUP BY id), scored AS (SELECT o.*,EXISTS (SELECT 1 FROM JSON_TABLE(u.desired_roles,'$[*]' COLUMNS(role_term VARCHAR(150) PATH '$')) role_hint WHERE LOCATE(LOWER(role_hint.role_term),LOWER(o.title))>0) role_match,CASE WHEN COALESCE(c.required_count,0)=0 OR JSON_LENGTH(u.user_skills)=0 THEN NULL WHEN u.available_hours=0 THEN ROUND(100.0*c.matched_count/c.required_count) ELSE ROUND(85.0*c.matched_count/c.required_count+IF(o.weekly_hours<=u.available_hours,15,ROUND(15.0*u.available_hours/o.weekly_hours))) END match_score FROM available o LEFT JOIN counts c ON c.id=o.id CROSS JOIN preferences u) ";
+        var all=new ArrayList<Object>();all.add(json.writeValueAsString(Arrays.stream(criteria.skills().split("[,，;/|]+" )).map(String::strip).filter(value->!value.isBlank()).toList()));all.add(criteria.hours());all.add(json.writeValueAsString(Arrays.stream(criteria.roles().split(",")).map(String::strip).filter(value->!value.isEmpty()).toList()));all.addAll(parameters);all.add(criteria.minScore());
         long total=count(cte+"SELECT COUNT(*) FROM scored WHERE COALESCE(match_score,0)>=?",all.toArray());
         all.add(page*12);
-        var items=rows(cte+"SELECT * FROM scored WHERE COALESCE(match_score,0)>=? ORDER BY "+(criteria.sort().equals("MATCH")?"match_score DESC,":"")+"id DESC LIMIT 12 OFFSET ?",all.toArray());
+        var items=rows(cte+"SELECT * FROM scored WHERE COALESCE(match_score,0)>=? ORDER BY "+(criteria.sort().equals("MATCH")?"role_match DESC,match_score DESC,":"")+"id DESC LIMIT 12 OFFSET ?",all.toArray());
         for(var item:items) {
             long opening=((Number)item.get("id")).longValue();
             item.put("isMember",actor!=null&&member(((Number)item.get("team_id")).longValue(),actor.userId()));
@@ -143,7 +143,7 @@ public class RecruitmentService {
         },key);
         long application=Objects.requireNonNull(key.getKey()).longValue();
         String owner=one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString();
-        discovery.team(actor.userId(),team,owner,"discovery.application.created",String.valueOf(application),"Có đơn ứng tuyển mới","Một thành viên đã gửi hồ sơ cho vị trí đang tuyển. Mở đơn để xem và phản hồi.","/teams/"+team+"?opening="+id+"&application="+application);
+        discovery.team(actor.userId(),team,owner,"discovery.application.created",String.valueOf(application),"Có đơn ứng tuyển mới","Một thành viên đã gửi hồ sơ cho vị trí đang tuyển. Mở đơn để xem và phản hồi.","/team-management/"+team+"?opening="+id+"&application="+application);
         return application;
     }
 
@@ -175,7 +175,7 @@ public class RecruitmentService {
         version(row,version);
         if(!"PENDING".equals(row.get("status")))throw conflict("Chỉ rút đơn đang chờ duyệt.");
         db.update("UPDATE team_applications SET status='WITHDRAWN',version=version+1,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?",application);
-        discovery.team(actor.userId(),team,one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString(),"discovery.application.withdrawn",String.valueOf(application),"Ứng viên đã rút đơn","Một ứng viên đã rút hồ sơ. Mở danh sách ứng tuyển để xem trạng thái mới.","/teams/"+team+"?opening="+id+"&application="+application);
+        discovery.team(actor.userId(),team,one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString(),"discovery.application.withdrawn",String.valueOf(application),"Ứng viên đã rút đơn","Một ứng viên đã rút hồ sơ. Mở danh sách ứng tuyển để xem trạng thái mới.","/team-management/"+team+"?opening="+id+"&application="+application);
     }
 
     @Transactional

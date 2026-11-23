@@ -38,7 +38,7 @@ def run(auth, schema, work_port, notification_port, wait):
     base = f'/teams/{team}'
     request(base + '/invitations/by-user', {'userId': invited})
     wait(lambda: find(invited_token, 'team.invitation.created'), 'team invitation in recipient inbox')
-    assert find(invited_token, 'team.invitation.created')['destinationPath'] == '/teams?view=mine'
+    assert find(invited_token, 'team.invitation.created')['destinationPath'] == '/team-management'
     request(base + '/invitation', {'value': True}, token=invited_token, method='PUT')
     wait(lambda: find(owner_token, 'team.invitation.accepted'), 'team invitation response in owner inbox')
     assert schema.sql("SELECT COUNT(*) FROM outbox_events WHERE event_type='work.notification.v2.created' AND payload->>'$.type'='team.invitation.created';", 'work') == '1'
@@ -49,7 +49,7 @@ def run(auth, schema, work_port, notification_port, wait):
     assert request(f'{base}/openings/{opening}/applications', application_body, token=candidate_token, status=201) == application
     wait(lambda: find(owner_token, 'discovery.application.created'), 'application in owner inbox')
     notification = find(owner_token, 'discovery.application.created')
-    assert notification['projectId'] is None and notification['destinationPath'] == f'/teams/{team}?opening={opening}&application={application}'
+    assert notification['projectId'] is None and notification['destinationPath'] == f'/team-management/{team}?opening={opening}&application={application}'
     assert not find(candidate_token, 'discovery.application.created')
     filtered=inbox.request('/api/notifications/inbox?size=10&category=discovery&unreadOnly=true',access_token=owner_token)
     assert filtered[0]==200 and filtered[1]['total']>=1

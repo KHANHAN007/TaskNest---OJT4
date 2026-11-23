@@ -18,6 +18,7 @@ import { TextField } from '../../shared/ui/TextField';
 import { PageHeader } from '../../shared/ui/PageHeader';
 import { Avatar } from '../../shared/ui/Avatar';
 import { ConnectionActions } from '../community/ConnectionsPage';
+import { UserAvatar } from '../profile/components/UserAvatar';
 import { ConversationAvatar } from './ConversationAvatar';
 import { Icon } from '../../shared/ui/Icon';
 import {
@@ -184,7 +185,7 @@ export function MessagesPage({ user }: { user: SessionUser }) {
                 }
               >
                 <span className="relative shrink-0">
-                  <Avatar name={room.title} tone={room.kind === 'DIRECT' ? 'blue' : room.kind === 'PROJECT' ? 'purple' : 'neutral'} className="size-11 text-xs ring-2 ring-surface" />
+                  <ConversationAvatar room={room} linked={false} className="size-11 text-xs ring-2 ring-surface" />
                   {room.unread > 0 && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-accent" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -403,7 +404,7 @@ function NewConversation({
                 onClick={() => void open('DIRECT', person.id)}
           className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left text-sm shadow-sm shadow-ink/[0.02] transition hover:border-accent/25 hover:bg-tint disabled:opacity-50"
               >
-                <Avatar name={person.fullName} className="size-10 text-xs" />
+                <UserAvatar userId={person.id} name={person.fullName} publicProfile className="size-10 text-xs" />
                 <span className="min-w-0 flex-1 truncate font-semibold">{person.fullName}</span>
                 <span className="text-xs font-semibold text-accent transition group-hover:translate-x-0.5">
                   Nhắn tin →

@@ -12,7 +12,7 @@ describe('discovery notification navigation', () => {
   it('retains existing workspace notifications and groups discovery workflows', () => {
     expect(notificationDestination({ ...item, taskId: 7 })).toBe('/tasks/7');
     expect(notificationDestination({ ...item, eventType: 'work.milestone-plan', projectId: 3 })).toBe('/projects/3?tab=milestones');
-    expect(notificationDestination({ ...item, eventType: 'team.invitation.created' })).toBe('/teams?view=mine');
+    expect(notificationDestination({ ...item, eventType: 'team.invitation.created' })).toBe('/team-management');
     expect(notificationCategory({ ...item, eventType: 'discovery.discussion.message' })).toBe('discovery');
     expect(notificationCategory({ ...item, eventType: 'team.invitation.accepted' })).toBe('discovery');
     expect(notificationCategory({ ...item, eventType: 'task.comment.created' })).toBe('comment');

@@ -99,7 +99,6 @@ public class AuthSessionService {
 
     @Transactional
     public RotationResult rotate(String rawRefreshToken) {
-        Instant now = now();
         byte[] hash = TokenHasher.sha256(rawRefreshToken);
 
         // 1. Đọc session_id bằng truy vấn vô hướng (không nạp entity token) rồi khóa phiên.
@@ -114,6 +113,8 @@ public class AuthSessionService {
             return result(RotationStatus.INVALID);
         }
 
+        // A competing rotation may have issued a token while this request waited for the session lock.
+        Instant now = now();
         if (!session.isActiveAt(now)) {
             session.revoke(now, REASON_EXPIRED);
             refreshTokenRepository.revokeLiveTokensOfSession(sessionId, now);
@@ -149,7 +150,6 @@ public class AuthSessionService {
     /** Đăng xuất: thu hồi phiên chứa Refresh Token này phía máy chủ (AUTH-07). Không có hiệu ứng nếu token lạ. */
     @Transactional
     public boolean revokeSessionByRefreshToken(String rawRefreshToken) {
-        Instant now = now();
         byte[] hash = TokenHasher.sha256(rawRefreshToken);
         String sessionId = refreshTokenRepository.findSessionIdByTokenHash(hash).orElse(null);
         if (sessionId == null) {
@@ -159,6 +159,7 @@ public class AuthSessionService {
         if (session == null) {
             return false;
         }
+        Instant now = now();
         session.revoke(now, REASON_LOGOUT);
         refreshTokenRepository.revokeLiveTokensOfSession(sessionId, now);
         return true;

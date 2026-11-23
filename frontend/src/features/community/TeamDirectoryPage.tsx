@@ -7,6 +7,7 @@ import { DraftButton } from './DraftButton';
 import { composerDraftStorageKey } from './draftStorage';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerDialog, ComposerEntry } from './ComposerDialog';
+import { ProfileHero } from '../profile/components/ProfileHero';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { Pagination } from './CommunityPagination';
 import { MarketplacePage } from './MarketplacePage';
@@ -667,7 +668,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
                   key={member.user_id}
                   className={panelClass + ' hover:border-accent'}
                 >
-                  <a href={'/members/' + member.user_id} className="block">
+                  <a href={'/members/' + member.user_id + (manage ? '?fromTeam=management' : '?fromTeam=public')} className="block">
                     <div className="flex items-center gap-3">
                       <UserAvatar
                         userId={member.user_id}
@@ -687,7 +688,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
                     </p>
                   </a>
                   {manage && team.isOwner && member.user_id !== team.owner_user_id && <Button kind="danger" size="sm" disabled={membershipBusy} onClick={() => setMembershipTarget(member.user_id)}>Gỡ thành viên</Button>}
-                  {resource.user && resource.user !== member.user_id && (
+                  {manage && resource.user && resource.user !== member.user_id && Boolean(member.can_message) && (
                     <ChatLink destination={{ kind: 'user', id: member.user_id }} className="mt-3 !min-h-9 !px-3 !py-1.5">
                       Nhắn tin
                     </ChatLink>
@@ -744,6 +745,7 @@ function MemberDetails({ id }: { id: string }) {
     `community/members/${id}?page=${page}`,
   );
   const member = resource.data;
+  const teamContext = new URLSearchParams(location.search).get('fromTeam');
   return (
     <Status error={resource.error} loading={!member} retry={resource.reload}>
       {member && (
@@ -751,48 +753,24 @@ function MemberDetails({ id }: { id: string }) {
           <a href="/teams" className="text-sm text-accent">
             ← Khám phá đội dev
           </a>
-          <section
-            className={
-              panelClass + ' flex flex-wrap items-center justify-between gap-4'
-            }
-          >
-            <div>
-              <div className="flex items-center gap-4">
-                <UserAvatar
-                  userId={id}
-                  name={member.display_name}
-                  publicProfile
-                  className="!size-16 text-xl"
-                />
-                <h1 className="text-3xl font-bold">{member.display_name}</h1>
-              </div>
-              {member.professional?.headline && (
-                <p className="mt-2 break-words text-accent">
-                  {member.professional.headline}
-                </p>
-              )}
-              <p className="mt-2 text-muted">
-                {member.completedProjects ?? 0} dự án đã đóng góp ·{' '}
-                {member.recognitionCount} ghi nhận từ khách hàng
-              </p>
-            </div>
+          <ProfileHero key={id} userId={id} name={member.display_name} subtitle={<>
+            {member.professional?.headline && <p className="font-medium text-accent">{member.professional.headline}</p>}
+            <p>{member.completedProjects ?? 0} dự án đã đóng góp · {member.recognitionCount} ghi nhận từ khách hàng</p>
+          </>}>
             <div className="flex flex-wrap items-center gap-2">
               {resource.user && resource.user !== id && (
-                <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>
+                <>
+                  {!teamContext && <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>}
+                  <ConnectionActions userId={id} whenFriends={teamContext === 'management'
+                    ? <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>
+                    : undefined} />
+                </>
               )}
-              {resource.user && resource.user !== id && <ConnectionActions userId={id} />}
               {!member.connectionOnly && (
-              <LikeButton
-                type="MEMBER"
-                id={id}
-                count={member.likes}
-                liked={member.liked}
-                onChanged={resource.reload}
-              />
+                <LikeButton type="MEMBER" id={id} count={member.likes} liked={member.liked} onChanged={resource.reload} />
               )}
-
             </div>
-          </section>
+          </ProfileHero>
           {resource.user === id && (
             <a
               href="/profile"

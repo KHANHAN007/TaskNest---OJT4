@@ -33,10 +33,10 @@ public class RecruitmentController {
     public record Review(@NotNull Boolean accepted,@Size(max=1000) String feedback,@NotNull @PositiveOrZero Long version) {}
     @GetMapping("/openings") public WorkResponse<Map<String,Object>> board(@AuthenticationPrincipal WorkActor actor,
         @RequestParam(defaultValue="") @Size(max=100) String search,@RequestParam(defaultValue="0") int page,
-        @RequestParam(defaultValue="") String skills,@RequestParam(defaultValue="0") int hours,@RequestParam(defaultValue="NEWEST") String sort,
+        @RequestParam(defaultValue="") String skills,@RequestParam(defaultValue="") String roles,@RequestParam(defaultValue="0") int hours,@RequestParam(defaultValue="NEWEST") String sort,
         @RequestParam(defaultValue="ALL") String mode,@RequestParam(defaultValue="0") int maxHours,@RequestParam(defaultValue="0") int minScore){
         if(search.length()>100)throw new WorkException(HttpStatus.BAD_REQUEST,"INVALID_SEARCH","Nội dung tìm kiếm quá dài.");
-        return WorkResponse.read(recruitment.board(actor,null,search.strip(),page,null,new RecruitmentService.MatchCriteria(skills,hours,sort,mode,maxHours,minScore)));
+        return WorkResponse.read(recruitment.board(actor,null,search.strip(),page,null,new RecruitmentService.MatchCriteria(skills,roles,hours,sort,mode,maxHours,minScore)));
     }
     @GetMapping("/teams/{team}/openings") public WorkResponse<Map<String,Object>> team(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@RequestParam(defaultValue="0") int page,@RequestParam(required=false) @Positive Long openingId){
         return WorkResponse.read(openingId==null?recruitment.board(actor,team,"",page):recruitment.board(actor,team,"",page,openingId));

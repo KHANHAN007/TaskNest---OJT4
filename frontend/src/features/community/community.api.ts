@@ -51,6 +51,7 @@ export type TeamProfile = Team & {
     user_id: string;
     display_name: string;
     specialty: string;
+    can_message?: boolean | number;
     likes: number;
     recognitions: number;
   }[];

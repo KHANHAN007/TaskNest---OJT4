@@ -48,8 +48,10 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.POST, "/api/identity/auth/change-password", "/api/identity/auth/logout-all", "/api/identity/auth/sessions/*/revoke").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/identity/profile", "/api/identity/onboarding").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/identity/onboarding").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/identity/public/avatars/*").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/identity/profile/avatar").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/identity/public/avatars/*", "/api/identity/public/covers/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/identity/profile/avatar", "/api/identity/profile/cover").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/identity/profile/cover").authenticated()
+                .requestMatchers(HttpMethod.DELETE, "/api/identity/profile/cover").authenticated()
                 // Endpoint GET công khai
                 .requestMatchers(HttpMethod.GET,
                     "/api/identity/status",

@@ -13,7 +13,7 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const path = event.notification.data?.path;
-  const safePath = typeof path === 'string' && /^\/(?:notifications|messages|teams|requests|members|projects|tasks|invitations)(?:\/|\?|$)/.test(path)
+  const safePath = typeof path === 'string' && /^\/(?:notifications|messages|team-management|teams|requests|members|projects|tasks|invitations)(?:\/|\?|$)/.test(path)
     ? path : '/notifications';
   const url = new URL(safePath, self.location.origin);
   event.waitUntil((async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
-import { Avatar } from '../../shared/ui/Avatar';
+import { UserAvatar } from '../profile/components/UserAvatar';
 import { Icon } from '../../shared/ui/Icon';
 import {
   communityRequest,
@@ -261,7 +261,7 @@ function DiscussionThread({
             )}
             {data.items.map((message) => (
               <div key={message.id} className={'flex items-end gap-2 ' + (message.sender_user_id === user ? 'justify-end' : 'justify-start')}>
-                {message.sender_user_id !== user && <Avatar name={message.sender_name} className="size-7 text-[9px]" />}
+                {message.sender_user_id !== user && <UserAvatar userId={message.sender_user_id} publicProfile name={message.sender_name} className="size-7 text-[9px]" />}
                 <article className={'max-w-[88%] space-y-1 rounded-2xl px-3.5 py-2.5 shadow-sm sm:max-w-[78%] ' + (message.sender_user_id === user ? 'rounded-br-md bg-accent text-on-accent' : 'rounded-bl-md border border-line bg-surface text-ink')}>
                   <div className={'flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] ' + (message.sender_user_id === user ? 'text-on-accent/75' : 'text-muted')}>
                     <strong>{message.sender_user_id === user ? 'Bạn' : message.sender_name}</strong>

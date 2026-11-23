@@ -1,7 +1,11 @@
 import { AccountSecurityPanel, LogoutButton, useSession } from '../../auth';
 import { BrowserPushSettings } from '../../notifications/pages/BrowserPushSettings';
 import { ProfileForm } from '../components/ProfileForm';
-import { PageHeader } from '../../../shared/ui/PageHeader';
+import { useCommunityResource } from '../../community/community.api';
+import type { ProfessionalProfile } from '../model/professional-profile';
+import { ProfileHero } from '../components/ProfileHero';
+import { Button } from '../../../shared/ui/Button';
+import { Modal } from '../../../shared/ui/Modal';
 import { AppearanceCard } from '../components/AppearanceCard';
 import { useState } from 'react';
 import { Tabs } from '../../../shared/ui/Tabs';
@@ -11,19 +15,19 @@ import { ProfessionalProfileSection } from '../components/ProfessionalProfileFor
 export function ProfilePage() {
   const session = useSession();
   const [tab, setTab] = useState<'professional' | 'account'>('professional');
+  const [editing, setEditing] = useState(false);
+  const professional = useCommunityResource<ProfessionalProfile>(session.status === 'authenticated' ? 'community/profile' : null);
   if (session.status !== 'authenticated') return null;
+  const headline = professional.data?.headline || session.user.jobTitle;
   return (
-    <div
-      className="profile-page mx-auto w-full"
-      aria-labelledby="profile-title"
-    >
-      <PageHeader
-        titleId="profile-title"
-        eyebrow="HỒ SƠ"
-        title="Hồ sơ cá nhân"
-        description="Giới thiệu năng lực, tìm cơ hội hợp tác và quản lý tài khoản."
-        actions={<LogoutButton />}
-      />
+    <div className="profile-page mx-auto w-full" aria-label="Trang cá nhân">
+      <ProfileHero key={session.user.id} own userId={session.user.id} name={session.user.fullName}
+        subtitle={<>{headline && <p>{headline}</p>}{session.user.bio && <p className="mt-1 whitespace-pre-wrap">{session.user.bio}</p>}</>}>
+        <Button kind="secondary" onClick={() => setEditing(true)}>Chỉnh sửa trang cá nhân</Button>
+      </ProfileHero>
+      <Modal open={editing} onClose={() => setEditing(false)} title="Chỉnh sửa trang cá nhân">
+        {editing && <ProfileForm key={session.user.id} user={session.user} onSaved={() => setEditing(false)} />}
+      </Modal>
       <section className="my-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
         <div>
           <h2 className="text-sm font-semibold">
@@ -49,7 +53,7 @@ export function ProfilePage() {
         value={tab}
         onChange={setTab}
         items={[
-          { value: 'professional', label: 'Hồ sơ nghề nghiệp' },
+          { value: 'professional', label: 'Giới thiệu' },
           { value: 'account', label: 'Tài khoản & bảo mật' },
         ]}
       />
@@ -57,13 +61,13 @@ export function ProfilePage() {
         <div className="mt-5 min-w-0 w-full">
           <ProfessionalProfileSection
             user={session.user}
-            onAccount={() => setTab('account')}
+            resource={professional}
           />
         </div>
       ) : (
         <div className="profile-layout">
           <div className="min-w-0">
-            <ProfileForm key={session.user.id} user={session.user} />
+            <LogoutButton />
             <AccountSecurityPanel />
             <BrowserPushSettings key={session.user.id} userId={session.user.id} />
           </div>

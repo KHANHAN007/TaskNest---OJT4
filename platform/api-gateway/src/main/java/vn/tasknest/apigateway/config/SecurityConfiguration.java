@@ -39,7 +39,7 @@ public class SecurityConfiguration {
                         "/api/identity/auth/login",
                         "/api/identity/auth/session",
                         "/api/identity/profile",
-                        "/api/identity/profile/avatar",
+                        "/api/identity/profile/avatar", "/api/identity/profile/cover", "/api/identity/public/covers/*",
                         "/api/identity/onboarding", "/api/identity/public/avatars/*",
                         "/api/identity/refresh-token",
                         "/api/identity/auth/refresh-token",
