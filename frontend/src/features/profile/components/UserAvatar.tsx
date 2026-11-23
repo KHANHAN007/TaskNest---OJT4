@@ -30,21 +30,25 @@ export function UserAvatar({
     if (self && !selfHasAvatar) return;
     let active = true;
     let url: string | undefined;
-    void (
-      self || projectId
-        ? authenticatedAccessToken()
-        : Promise.resolve(undefined)
-    )
-      .then((token) =>
-        requestBlob(
-          self
-            ? '/api/identity/profile/avatar'
-            : projectId
-              ? `/api/work/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}/avatar`
-              : `/api/identity/public/avatars/${encodeURIComponent(userId)}`,
-          token,
-        ),
-      )
+    const memberId = encodeURIComponent(userId);
+    const publicPath = `/api/identity/public/avatars/${memberId}`;
+    async function load() {
+      if (self)
+        return requestBlob('/api/identity/profile/avatar', await authenticatedAccessToken());
+      if (projectId) {
+        try {
+          const token = await authenticatedAccessToken();
+          return await requestBlob(
+            `/api/work/projects/${encodeURIComponent(projectId)}/members/${memberId}/avatar`,
+            token,
+          );
+        } catch (error) {
+          if (!publicProfile) throw error;
+        }
+      }
+      return requestBlob(publicPath);
+    }
+    void load()
       .then((blob) => {
         if (active) {
           url = URL.createObjectURL(blob);

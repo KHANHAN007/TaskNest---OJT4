@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
-export type IconName = "home" | "check" | "folder" | "clock" | "inbox" | "bell" | "sun" | "moon" | "monitor" | "menu" | "search" | "filter" | "plus" | "more" | "arrow" | "calendar" | "users" | "alert" | "pause" | "play" | "list" | "board" | "message" | "history" | "paperclip" | "close" | "chevron" | "smile"
+export type IconName = "home" | "check" | "folder" | "clock" | "inbox" | "bell" | "sun" | "moon" | "monitor" | "menu" | "search" | "filter" | "plus" | "more" | "arrow" | "calendar" | "users" | "alert" | "pause" | "play" | "list" | "board" | "message" | "history" | "paperclip" | "close" | "chevron" | "smile" | "camera" | "briefcase" | "person"
 
 const paths: Record<IconName, ReactNode> = {
+  camera: <><path d="M3 7h4l2-3h6l2 3h4v13H3z" /><circle cx="12" cy="13" r="3" /></>,
+  briefcase: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V4h8v3M3 12h18" /></>,
+  person: <><circle cx="12" cy="7" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2" /></>,
   home: (
     <>
       <path d="m3 11 9-8 9 8" />
@@ -114,10 +117,10 @@ const paths: Record<IconName, ReactNode> = {
   ),
 }
 
-export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
   return (
     <svg
-      className="icon"
+      className={className ? `icon ${className}` : "icon"}
       width={size}
       height={size}
       viewBox="0 0 24 24"

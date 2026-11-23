@@ -15,18 +15,19 @@ import { ProfessionalProfileSection } from '../components/ProfessionalProfileFor
 export function ProfilePage() {
   const session = useSession();
   const [tab, setTab] = useState<'professional' | 'account'>('professional');
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<'avatar' | 'details' | null>(null);
   const professional = useCommunityResource<ProfessionalProfile>(session.status === 'authenticated' ? 'community/profile' : null);
   if (session.status !== 'authenticated') return null;
   const headline = professional.data?.headline || session.user.jobTitle;
   return (
     <div className="profile-page mx-auto w-full" aria-label="Trang cá nhân">
       <ProfileHero key={session.user.id} own userId={session.user.id} name={session.user.fullName}
-        subtitle={<>{headline && <p>{headline}</p>}{session.user.bio && <p className="mt-1 whitespace-pre-wrap">{session.user.bio}</p>}</>}>
-        <Button kind="secondary" onClick={() => setEditing(true)}>Chỉnh sửa trang cá nhân</Button>
+        headline={headline} bio={session.user.bio ?? undefined} onEditAvatar={() => setEditing('avatar')}>
+        <Button kind="secondary" onClick={() => setEditing('details')}>Chỉnh sửa trang cá nhân</Button>
       </ProfileHero>
-      <Modal open={editing} onClose={() => setEditing(false)} title="Chỉnh sửa trang cá nhân">
-        {editing && <ProfileForm key={session.user.id} user={session.user} onSaved={() => setEditing(false)} />}
+      <Modal open={editing !== null} onClose={() => setEditing(null)}
+        title={editing === 'avatar' ? 'Chỉnh sửa ảnh đại diện' : 'Chỉnh sửa trang cá nhân'}>
+        {editing && <ProfileForm key={`${session.user.id}/${editing}`} user={session.user} mode={editing} onSaved={() => setEditing(null)} />}
       </Modal>
       <section className="my-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
         <div>

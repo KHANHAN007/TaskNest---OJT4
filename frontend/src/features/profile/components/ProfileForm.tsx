@@ -8,11 +8,13 @@ type Props = {
   user: SessionUser;
   onSaved?: (user: SessionUser) => void;
   submitLabel?: string;
+  mode?: 'full' | 'avatar' | 'details';
 };
 export function ProfileForm({
   user,
   onSaved,
   submitLabel = 'Lưu hồ sơ',
+  mode = 'full',
 }: Props) {
   const { email, emailVerified } = user;
   const form = useProfileForm(user);
@@ -39,7 +41,7 @@ export function ProfileForm({
     >
       <fieldset disabled={form.saving} className="min-w-0">
         <legend className="sr-only">Thông tin hồ sơ</legend>
-        <div className="flex flex-wrap items-center gap-4 border-b border-line pb-6">
+        {mode !== 'details' && <div className="flex flex-wrap items-center gap-4 border-b border-line pb-6">
           <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-tint text-xl font-bold text-accent">
             {form.photo ? (
               <img
@@ -82,7 +84,8 @@ export function ProfileForm({
               {form.photoError}
             </p>
           )}
-        </div>
+        </div>}
+        {mode !== 'avatar' && <>
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
           <TextField
             label="Họ và tên"
@@ -144,7 +147,8 @@ export function ProfileForm({
             }
           />
         </div>
-        <label className="mt-5 flex items-start gap-2 text-sm">
+        </>}
+        {mode !== 'details' && <label className="mt-5 flex items-start gap-2 text-sm">
           <input
             type="checkbox"
             className="mt-1"
@@ -154,7 +158,7 @@ export function ProfileForm({
           <span>
             Cho phép hiển thị ảnh đại diện trên hồ sơ công khai của tôi.
           </span>
-        </label>
+        </label>}
         <div className="mt-6 flex items-center justify-end border-t border-line pt-5">
           <Button
             type="submit"

@@ -745,7 +745,10 @@ function MemberDetails({ id }: { id: string }) {
     `community/members/${id}?page=${page}`,
   );
   const member = resource.data;
-  const teamContext = new URLSearchParams(location.search).get('fromTeam');
+  const params = new URLSearchParams(location.search);
+  const teamContext = params.get('fromTeam');
+  const project = params.get('project');
+  const projectId = project && /^\d{1,19}$/.test(project) ? project : undefined;
   return (
     <Status error={resource.error} loading={!member} retry={resource.reload}>
       {member && (
@@ -753,8 +756,8 @@ function MemberDetails({ id }: { id: string }) {
           <a href="/teams" className="text-sm text-accent">
             ← Khám phá đội dev
           </a>
-          <ProfileHero key={id} userId={id} name={member.display_name} subtitle={<>
-            {member.professional?.headline && <p className="font-medium text-accent">{member.professional.headline}</p>}
+          <ProfileHero key={id} userId={id} name={member.display_name} projectId={projectId}
+            headline={member.professional?.headline} subtitle={<>
             <p>{member.completedProjects ?? 0} dự án đã đóng góp · {member.recognitionCount} ghi nhận từ khách hàng</p>
           </>}>
             <div className="flex flex-wrap items-center gap-2">
