@@ -480,6 +480,10 @@ def main():
             request(review_path, token="valid-other", body={"accepted": False, "feedback": "Bổ sung hướng dẫn sử dụng chi tiết.", "checkedCriteria": [0], "version": 2}, method="PUT")
             changed = request(milestone_path)
             assert changed["status"] == "CHANGES_REQUESTED"
+            attention = request(public + f"/overview/teams?teamId={team}")["attention"]
+            assert any(item["kind"] == "REWORK" and item["item_id"] == milestone and item["target_id"] == project for item in attention)
+            assert all(item["team_id"] == team for item in attention)
+            assert not request(public + f"/overview/teams?teamId={team}", token="valid-member")["attention"]
             assert changed["submissions"][0]["feedback"] == "Bổ sung hướng dẫn sử dụng chi tiết."
             assert request(milestone_path + "/submissions", body=delivery, expected=201) == submitted
             revised = request(milestone_path + "/submissions", body={**delivery, "note": "Đã bổ sung hướng dẫn sử dụng chi tiết.", "requestId": str(uuid.uuid4()), "version": 3}, expected=201)
@@ -645,6 +649,10 @@ def main():
             request(f"/api/work/projects/{awarded_project}", token="valid-member", expected=404)
             pending = request(agreement)
             assert pending["canKickoff"] and pending["kickoffAt"] is None
+            assert any(item["kind"] == "KICKOFF" and item["target_id"] == awarded_project
+                       for item in request(public + "/overview/teams")["attention"])
+            assert any(item["id"] == awarded_project and item["kickoff_pending"]
+                       for item in request(public + "/overview/customer", token="valid-other")["projects"])
             assert request(f"/api/work/projects/{awarded_project}")["developmentState"] == "PENDING_KICKOFF"
             request(agreement + "/kickoff", body={"userIds": [base.MEMBER]}, method="PUT", expected=400)
             assert pending["snapshot"]["plan"] == proposal_body["plan"]
@@ -681,11 +689,13 @@ def main():
             overview = public + "/overview"
             request(overview + "/teams", token=None, expected=401)
             customer_data = request(overview + "/customer", token="valid-other")
-            assert any(item["id"] == awarded_project for item in customer_data["projects"])
+            assert any(item["id"] == awarded_project and not item["kickoff_pending"] for item in customer_data["projects"])
+            assert any(item["id"] == project and item["status"] == "COMPLETED" and item["accepted"] >= 1 for item in customer_data["projects"])
             assert any(item["id"] == milestone_draft for item in customer_data["milestones"])
             assert not any(item["id"] == awarded_project for item in request(overview + "/customer", token="valid-outsider")["projects"])
             owned = request(overview + "/teams")
             assert any(row["id"] == team and row["active_projects"] >= 1 for row in owned["teams"])
+            assert not any(row["kind"] == "KICKOFF" and row["target_id"] == awarded_project for row in owned["attention"])
             assert any(row["team_id"] == team and row["user_id"] == base.MEMBER for row in owned["workload"])
             assert not any(row["id"] == team for row in request(overview + "/teams", token="valid-member")["teams"])
             print("PASS separate customer and team overviews, scoped to each account.")
@@ -759,6 +769,8 @@ def main():
             request(opening_path + "/applications", token=None, expected=401)
             request(opening_path + "/applications", token="valid-member", expected=403)
             assert request(opening_path + "/applications")["total"] == 2
+            inbox_attention = request(public + f"/overview/teams?teamId={hiring_team}")["attention"]
+            assert {item["item_id"] for item in inbox_attention if item["kind"] == "APPLICATION" and item["target_id"] == opening} == {candidate, other_candidate}
             assert request(public + "/applications/mine", token="valid-other")["total"] == 0
             assert request(public + "/applications/mine", token="valid-member")["items"][0]["id"] == candidate
             candidate_path = opening_path + "/applications/" + str(candidate)

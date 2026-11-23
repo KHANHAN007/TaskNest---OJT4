@@ -1,14 +1,40 @@
 import { useState } from 'react';
 import { Button } from '../../shared/ui/Button';
+import { getCompletionPercentage } from '../dashboard/model/progress';
 import { PageHeader } from '../../shared/ui/PageHeader';
 import { panelClass, useCommunityResource } from './community.api';
 
 type Team = { id: number; name: string; accepting_work: boolean; active_projects: number; overdue: number; pending_proposals: number; accepted: number; on_time: number };
 type Workload = { team_id: number; user_id: string; display_name: string; open_tasks: number };
 
+type Attention = {
+  team_id: number;
+  team_name: string;
+  kind: 'KICKOFF' | 'REWORK' | 'APPLICATION';
+  item_id: number;
+  target_id: number;
+  title: string;
+};
+
+type TeamOverviewData = { teams: Team[]; workload: Workload[]; attention: Attention[] };
+
+const attentionLabels: Record<Attention['kind'], string> = {
+  KICKOFF: 'Chờ bố trí nhân sự và khởi động',
+  REWORK: 'Khách hàng yêu cầu chỉnh sửa',
+  APPLICATION: 'Có hồ sơ ứng tuyển cần duyệt',
+};
+
+function attentionLink(item: Attention) {
+  if (item.kind === 'KICKOFF') return `/projects/${item.target_id}?tab=overview`;
+  if (item.kind === 'REWORK') return `/projects/${item.target_id}?tab=milestones&milestone=${item.item_id}`;
+  return `/team-management/${item.team_id}?opening=${item.target_id}&application=${item.item_id}`;
+}
+
+
 export function TeamOverview() {
   const [selected, setSelected] = useState('');
-  const resource = useCommunityResource<{teams: Team[]; workload: Workload[]}>('community/overview/teams');
+  const resource = useCommunityResource<TeamOverviewData>('community/overview/teams');
+  const selectedAttention = useCommunityResource<TeamOverviewData>(selected ? 'community/overview/teams?teamId=' + selected : null);
   if (resource.error) return <div role="alert">{resource.error} <Button kind="ghost" onClick={() => void resource.reload()}>Thử lại</Button></div>;
   if (!resource.data) return <p role="status">Đang tải số liệu đội…</p>;
   if (!resource.data.teams.length) return null;
@@ -16,6 +42,9 @@ export function TeamOverview() {
   const total = (key: 'active_projects' | 'overdue' | 'pending_proposals' | 'accepted' | 'on_time') =>
     teams.reduce((sum, team) => sum + team[key], 0);
   const accepted = total('accepted');
+  const workload = resource.data.workload.filter(item => !selected || String(item.team_id) === selected);
+  const largestWorkload = Math.max(1, ...workload.map(item => item.open_tasks));
+  const attention = (selected ? selectedAttention.data : resource.data)?.attention;
   return (
     <section className={panelClass + ' space-y-4'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -37,13 +66,39 @@ export function TeamOverview() {
         ].map(([label, value]) => <div key={label} className="rounded-xl bg-panel p-3"><p className="text-xs text-muted">{label}</p><strong className="text-lg">{value}</strong></div>)}
       </div>
       {selected && <a href={'/team-management/' + selected} className="inline-block text-sm font-semibold text-accent">Xem thành viên và dự án của đội →</a>}
-      <details>
-        <summary className="cursor-pointer font-semibold">Tải công việc theo thành viên</summary>
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold">Cần đội xử lý</h3>
+        {selected && selectedAttention.error ? (
+          <p role="alert" className="text-sm text-danger">{selectedAttention.error} <Button kind="ghost" onClick={() => void selectedAttention.reload()}>Thử lại</Button></p>
+        ) : !attention ? (
+          <p role="status" className="text-sm text-muted">Đang tải việc cần xử lý…</p>
+        ) : attention.length === 0 ? (
+          <p className="text-sm text-muted">Chưa có dự án chờ khởi động, yêu cầu chỉnh sửa hoặc hồ sơ cần duyệt.</p>
+        ) : (
+          <ul className="grid gap-2 md:grid-cols-2">
+            {attention.map(item => (
+              <li key={item.kind + item.item_id}>
+                <a href={attentionLink(item)} className="block h-full rounded-xl border border-line p-3 hover:border-accent hover:text-accent">
+                  <strong className="block break-words text-sm">{item.title}</strong>
+                  <span className="block text-xs text-muted">{item.team_name} · {attentionLabels[item.kind]}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <details open>
+        <summary className="cursor-pointer text-sm font-semibold">Tải công việc theo thành viên</summary>
         <ul className="mt-2 divide-y divide-line">
-          {resource.data.workload.filter(item => !selected || String(item.team_id) === selected).map(item => (
-            <li className="flex justify-between gap-3 py-2 text-sm" key={item.team_id + '/' + item.user_id}>
-              <a href={'/team-management/' + item.team_id + '#team-roster'} className="break-words text-accent">{item.display_name} · {teams.find(team => team.id === item.team_id)?.name}</a>
-              <span className="shrink-0">{item.open_tasks} việc mở</span>
+          {workload.map(item => (
+            <li className="space-y-1.5 py-2 text-sm" key={item.team_id + '/' + item.user_id}>
+              <div className="flex justify-between gap-3">
+                <a href={'/team-management/' + item.team_id + '#team-roster'} className="break-words text-accent">{item.display_name} · {teams.find(team => team.id === item.team_id)?.name}</a>
+                <span className="shrink-0 tabular-nums">{item.open_tasks} việc mở</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-field" aria-hidden="true">
+                <div className="h-full rounded-full bg-accent" style={{ width: `${100 * item.open_tasks / largestWorkload}%` }} />
+              </div>
             </li>
           ))}
         </ul>
@@ -55,7 +110,7 @@ export function TeamOverview() {
 type CustomerOverviewData = {
   requests: {id:number; title:string; proposal_count:number}[];
   milestones: {id:number; project_id:number; title:string; project_name:string; status:string}[];
-  projects: {id:number; name:string; team_name:string; milestones:number; accepted:number}[];
+  projects: {id:number; name:string; team_name:string; milestones:number; accepted:number; status:'ACTIVE' | 'COMPLETED'; kickoff_pending:boolean}[];
   discussions: {request_id:number; title:string; proposal_id:number; team_name:string; unread:number}[];
 };
 
@@ -86,11 +141,26 @@ export function CustomerOverview() {
           </a>)}
         </section>
         <section className={panelClass + ' space-y-3'}>
-          <h2 className="text-lg font-semibold">Dự án đang hợp tác</h2>
-          {projects.length === 0 && <p className="text-sm text-muted">Chưa có dự án đang thực hiện.</p>}
-          {projects.map(item => <a key={item.id} href={`/projects/${item.id}?tab=overview`} className="block rounded-xl border border-line p-3 text-sm hover:text-accent">
-            <strong>{item.name}</strong><span className="block text-muted">{item.team_name} · {item.milestones ? `${item.accepted}/${item.milestones} mốc đã nghiệm thu` : 'Chưa có mốc bàn giao'}</span>
-          </a>)}
+          <h2 className="text-lg font-semibold">Tiến độ hợp tác</h2>
+          {projects.length === 0 && <p className="text-sm text-muted">Chưa có dự án hợp tác.</p>}
+          {projects.map(item => {
+            const percent = getCompletionPercentage(item.accepted, item.milestones);
+            const status = item.status === 'COMPLETED' ? 'Đã nghiệm thu dự án' : item.kickoff_pending ? 'Đang chờ đội khởi động' : 'Đang thực hiện';
+            return (
+              <a key={item.id} href={`/projects/${item.id}?tab=${item.status === 'COMPLETED' ? 'reputation' : item.milestones ? 'milestones' : 'overview'}`} className="block space-y-2 rounded-xl border border-line p-3 text-sm hover:border-accent hover:text-accent">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <strong className="break-words">{item.name}</strong>
+                  <span className="text-xs text-muted">{status}</span>
+                </div>
+                <span className="block text-xs text-muted">{item.team_name} · {percent === null ? 'Chưa có mốc bàn giao' : `${item.accepted}/${item.milestones} mốc đã nghiệm thu`}</span>
+                {percent !== null && (
+                  <div className="h-2 overflow-hidden rounded-full bg-field" aria-hidden="true">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+                  </div>
+                )}
+              </a>
+            );
+          })}
           <a href="/cooperations?area=discovery" className="text-sm font-semibold text-accent">Xem tất cả hợp tác →</a>
         </section>
       </>}

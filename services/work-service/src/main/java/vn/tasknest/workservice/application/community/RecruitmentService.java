@@ -143,7 +143,7 @@ public class RecruitmentService {
         },key);
         long application=Objects.requireNonNull(key.getKey()).longValue();
         String owner=one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString();
-        discovery.team(actor.userId(),team,owner,"discovery.application.created",String.valueOf(application),"Có đơn ứng tuyển mới","Một thành viên đã gửi hồ sơ cho vị trí đang tuyển. Mở đơn để xem và phản hồi.","/teams/"+team+"?opening="+id+"&application="+application);
+        discovery.team(actor.userId(),team,owner,"discovery.application.created",String.valueOf(application),"Có đơn ứng tuyển mới","Một thành viên đã gửi hồ sơ cho vị trí đang tuyển. Mở đơn để xem và phản hồi.","/team-management/"+team+"?opening="+id+"&application="+application);
         return application;
     }
 
@@ -175,7 +175,7 @@ public class RecruitmentService {
         version(row,version);
         if(!"PENDING".equals(row.get("status")))throw conflict("Chỉ rút đơn đang chờ duyệt.");
         db.update("UPDATE team_applications SET status='WITHDRAWN',version=version+1,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?",application);
-        discovery.team(actor.userId(),team,one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString(),"discovery.application.withdrawn",String.valueOf(application),"Ứng viên đã rút đơn","Một ứng viên đã rút hồ sơ. Mở danh sách ứng tuyển để xem trạng thái mới.","/teams/"+team+"?opening="+id+"&application="+application);
+        discovery.team(actor.userId(),team,one("SELECT owner_user_id FROM dev_teams WHERE id=?",team).get("owner_user_id").toString(),"discovery.application.withdrawn",String.valueOf(application),"Ứng viên đã rút đơn","Một ứng viên đã rút hồ sơ. Mở danh sách ứng tuyển để xem trạng thái mới.","/team-management/"+team+"?opening="+id+"&application="+application);
     }
 
     @Transactional
