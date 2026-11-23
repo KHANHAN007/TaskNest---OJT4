@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { getCompletionPercentage } from '../dashboard/model/progress';
@@ -120,6 +121,11 @@ export function CustomerOverview() {
   const milestones = resource.data?.milestones ?? [];
   const projects = resource.data?.projects ?? [];
   const discussions = resource.data?.discussions ?? [];
+  useEffect(() => {
+    const section = window.location.hash.slice(1);
+    if (resource.data && (section === 'customer-proposals' || section === 'customer-projects'))
+      document.getElementById(section)?.scrollIntoView();
+  }, [resource.data]);
   return (
     <section className="mx-auto max-w-5xl space-y-5">
       <PageHeader title="Tổng quan khách hàng" description="Theo dõi đề xuất, các mốc cần xác nhận và dự án bạn đang thuê đội thực hiện." />
@@ -129,7 +135,7 @@ export function CustomerOverview() {
         <a href="/messages?area=discovery" className="rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold">Tin nhắn từ các đội</a>
       </div>
       {resource.error ? <div role="alert">{resource.error} <Button kind="ghost" onClick={() => void resource.reload()}>Thử lại</Button></div> : !resource.data ? <p role="status">Đang tải hợp tác…</p> : <>
-        <section className={panelClass + ' space-y-3'}>
+        <section id="customer-proposals" className={panelClass + ' scroll-mt-24 space-y-3'}>
           <h2 className="text-lg font-semibold">Cần bạn xử lý</h2>
           {milestones.length === 0 && discussions.length === 0 && !requests.some(item => item.proposal_count > 0) && <p className="text-sm text-muted">Chưa có đề xuất hoặc mốc bàn giao cần xử lý.</p>}
           {milestones.map(item => <a key={item.id} className="block rounded-xl bg-panel p-3 text-sm hover:text-accent" href={`/projects/${item.project_id}?tab=milestones&milestone=${item.id}`}>
@@ -140,8 +146,8 @@ export function CustomerOverview() {
             <strong>{item.title}</strong><span className="block text-muted">{item.team_name} · {item.unread} tin trao đổi chưa đọc</span>
           </a>)}
         </section>
-        <section className={panelClass + ' space-y-3'}>
-          <h2 className="text-lg font-semibold">Tiến độ hợp tác</h2>
+        <section id="customer-projects" className={panelClass + ' scroll-mt-24 space-y-3'}>
+          <h2 className="text-lg font-semibold">Dự án đang thuê</h2>
           {projects.length === 0 && <p className="text-sm text-muted">Chưa có dự án hợp tác.</p>}
           {projects.map(item => {
             const percent = getCompletionPercentage(item.accepted, item.milestones);

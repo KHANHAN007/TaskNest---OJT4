@@ -50,6 +50,11 @@ export function AppLayout({
       <SideBar
         unreadMessages={unreadCount}
         guest={guest}
+        client={data.client}
+        canWork={data.canWork}
+        ownsTeam={data.ownsTeam}
+        memberOfTeam={data.memberOfTeam}
+        hasTeamInvitations={data.hasTeamInvitations}
         open={sidebarOpen}
         onClose={closeSidebar}
         myTaskCount={data.myTaskCount}

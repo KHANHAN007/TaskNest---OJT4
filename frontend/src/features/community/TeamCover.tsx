@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { requestBlob, requestForm, requestJson } from '../../shared/api/client';
 import { Button } from '../../shared/ui/Button';
 import { Icon } from '../../shared/ui/Icon';
@@ -7,11 +7,11 @@ import { authenticatedAccessToken } from '../auth';
 import { validateAvatar } from '../profile/model/profile.validation';
 import { errorMessage } from './community.api';
 
-export function CoverImage({ src, onAvailable }: { src: string; onAvailable?: () => void }) {
+export function CoverImage({ src, onAvailable, className = "" }: { src: string; onAvailable?: () => void; className?: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
   return (
-    <img src={src} alt="" loading="lazy" className="absolute inset-0 size-full object-cover"
+    <img src={src} alt="" loading="lazy" className={`absolute inset-0 size-full object-cover ${className}`}
       onLoad={onAvailable} onError={() => setFailed(true)} />
   );
 }
@@ -37,10 +37,18 @@ export function MemberCover({ userId, own }: { userId: string; own: boolean }) {
   return src ? <CoverImage key={src} src={src} /> : null;
 }
 
+const coverWidth = 1600;
+const coverHeight = 900;
+
 export function TeamCover({ id, editor }: { id: string; editor?: string }) {
   const [editing, setEditing] = useState(false);
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState('');
+  const [zoom, setZoom] = useState(1);
+  const [horizontal, setHorizontal] = useState(50);
+  const [vertical, setVertical] = useState(50);
+  const [source, setSource] = useState<{ url: string; image: HTMLImageElement }>();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [revision, setRevision] = useState(0);
   const [hasCover, setHasCover] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,10 +58,39 @@ export function TeamCover({ id, editor }: { id: string; editor?: string }) {
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
+  useEffect(() => {
+    if (!preview) return;
+    const image = new Image();
+    let active = true;
+    image.src = preview;
+    void image.decode().then(() => {
+      if (active) setSource({ url: preview, image });
+    }).catch(() => {
+      if (active) setError('Không đọc được ảnh bìa. Vui lòng chọn ảnh khác.');
+    });
+    return () => { active = false; };
+  }, [preview]);
+
+  const image = source?.url === preview ? source?.image : undefined;
+  useEffect(() => {
+    const context = canvasRef.current?.getContext('2d');
+    if (!image || !context) return;
+    const scale = Math.max(coverWidth / image.naturalWidth, coverHeight / image.naturalHeight) * zoom;
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, coverWidth, coverHeight);
+    context.drawImage(image, (coverWidth - width) * horizontal / 100, (coverHeight - height) * vertical / 100, width, height);
+  }, [image, zoom, horizontal, vertical]);
+
   function selectFile(next?: File) {
     setFile(next);
-    setPreview(next && next.size <= 5 * 1024 * 1024 ? URL.createObjectURL(next) : '');
-    setError('');
+    const validSize = next && next.size > 0 && next.size <= 5 * 1024 * 1024;
+    setPreview(validSize ? URL.createObjectURL(next) : '');
+    setZoom(1);
+    setHorizontal(50);
+    setVertical(50);
+    setError(next && !validSize ? 'Chọn ảnh PNG hoặc JPG tối đa 5 MB.' : '');
   }
 
   async function save(remove = false) {
@@ -67,8 +104,16 @@ export function TeamCover({ id, editor }: { id: string; editor?: string }) {
       } else if (file) {
         const validation = await validateAvatar(file);
         if (validation) throw new Error(validation);
+        const canvas = canvasRef.current;
+        if (!canvas || !image) throw new Error('Ảnh chưa sẵn sàng. Vui lòng chọn lại ảnh.');
+        const cropped = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(blob => {
+            if (blob) resolve(blob);
+            else reject(new Error('Không thể chuẩn bị ảnh bìa.'));
+          }, 'image/jpeg', 0.92);
+        });
         const body = new FormData();
-        body.set('file', file);
+        body.set('file', cropped, 'team-cover.jpg');
         await requestForm(path, body, token);
       }
       setHasCover(false);
@@ -83,27 +128,53 @@ export function TeamCover({ id, editor }: { id: string; editor?: string }) {
   }
 
   return (
-    <div className="relative h-36 bg-gradient-to-br from-tint via-panel to-accent/30 sm:h-56">
-      <CoverImage key={src} src={src} onAvailable={() => setHasCover(true)} />
+    <>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-tint via-panel to-accent/30">
+        <CoverImage key={src} src={src} onAvailable={() => setHasCover(true)} className="object-top" />
+      </div>
+      <div className="relative h-36 sm:h-56">
       {editor && (
         <>
           <Button kind="secondary" size="sm" className="absolute bottom-3 right-3 !bg-surface shadow-md"
             onClick={() => { selectFile(); setEditing(true); }}>
             <Icon name="camera" size={16} /> Chỉnh sửa ảnh bìa đội
           </Button>
-          <Modal open={editing} onClose={() => { if (!busy) { selectFile(); setEditing(false); } }} title="Ảnh bìa đội"
+          <Modal open={editing} onClose={() => { if (!busy) { selectFile(); setEditing(false); } }} title="Chỉnh ảnh bìa đội" maxWidth="lg"
             description="Ảnh xuất hiện trên hồ sơ công khai của đội. Chọn ảnh PNG hoặc JPG tối đa 5 MB.">
             <input type="file" accept="image/png,image/jpeg" aria-label="Chọn ảnh bìa đội" disabled={busy}
               className="max-w-full text-sm" onChange={event => selectFile(event.target.files?.[0])} />
-            {file && preview && <img src={preview} alt="Xem trước ảnh bìa đội" className="mt-3 aspect-[4/1] w-full rounded-xl object-cover" />}
+            {image && (
+              <div className="mt-4 space-y-3">
+                <canvas ref={canvasRef} width={coverWidth} height={coverHeight} role="img" aria-label="Xem trước ảnh bìa đội"
+                  className="block aspect-video w-full rounded-xl border border-line" />
+                <label className="block text-sm font-medium">
+                  Thu phóng · {Math.round(zoom * 100)}%
+                  <input type="range" min="1" max="3" step=".05" value={zoom} disabled={busy}
+                    className="mt-1 block w-full accent-accent" onChange={event => setZoom(event.target.valueAsNumber)} />
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-medium">
+                    Dịch ngang
+                    <input type="range" min="0" max="100" value={horizontal} disabled={busy}
+                      className="mt-1 block w-full accent-accent" onChange={event => setHorizontal(event.target.valueAsNumber)} />
+                  </label>
+                  <label className="block text-sm font-medium">
+                    Dịch dọc
+                    <input type="range" min="0" max="100" value={vertical} disabled={busy}
+                      className="mt-1 block w-full accent-accent" onChange={event => setVertical(event.target.valueAsNumber)} />
+                  </label>
+                </div>
+              </div>
+            )}
             {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               {hasCover && <Button kind="secondary" disabled={busy} onClick={() => void save(true)}>Gỡ ảnh</Button>}
-              <Button loading={busy} disabled={!file} onClick={() => void save()}>Lưu ảnh bìa</Button>
+              <Button loading={busy} disabled={!image} onClick={() => void save()}>Lưu ảnh bìa</Button>
             </div>
           </Modal>
         </>
       )}
-    </div>
+      </div>
+    </>
   );
 }

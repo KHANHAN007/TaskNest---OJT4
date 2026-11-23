@@ -120,6 +120,7 @@ function TeamDirectory({ manage = false }: { manage?: boolean }) {
         'PUT',
       );
       await mine.reload();
+      window.dispatchEvent(new Event('tasknest:sync'));
       setMessage(
         value
           ? 'Bạn đã tham gia đội. Tên của bạn sẽ xuất hiện trên hồ sơ đội.'
@@ -373,6 +374,7 @@ function TeamForm({
         team ? 'PUT' : 'POST',
       );
       composer?.complete();
+      if (!team) window.dispatchEvent(new Event('tasknest:sync'));
       onSaved(team?.id ?? id);
     } catch (error) {
       setError(errorMessage(error));
@@ -576,6 +578,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
     try {
       await communityRequest('community/teams/' + id + (memberId ? '/members/' + memberId : '/membership'), resource.user, undefined, 'DELETE');
       setMembershipTarget(undefined);
+      window.dispatchEvent(new Event('tasknest:sync'));
       if (memberId) await resource.reload();
       else navigateTo('/team-management');
     } catch (cause) { setMembershipError(errorMessage(cause)); }
@@ -588,8 +591,9 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
       {team && (
         <>
           <a href={manage ? "/team-management" : "/teams"} className="text-sm text-accent">{manage ? "← Quản lý đội" : "← Tìm đội phát triển"}</a>
-          <section className={panelClass + ' relative overflow-hidden !p-0'}>
+          <section className={panelClass + ' relative isolate overflow-hidden !p-0'}>
             <TeamCover key={id} id={id} editor={manage && team.isOwner ? resource.user ?? undefined : undefined} />
+            <div className="relative bg-surface/80 backdrop-blur-xl before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-surface/80 before:to-transparent">
             <div className="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]">
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -643,6 +647,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
                 <LikeButton type="TEAM" id={id} liked={team.liked} count={team.likes} onChanged={resource.reload} />
               </div>
               {membershipError && <p role="alert" className="basis-full text-sm text-danger">{membershipError}</p>}
+            </div>
             </div>
           </section>
           {editing && resource.user && (

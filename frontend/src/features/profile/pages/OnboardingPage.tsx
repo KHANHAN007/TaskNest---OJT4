@@ -212,7 +212,7 @@ function OnboardingWizard({
         replaceTo(
           status === 'COMPLETED' && destination === '/dashboard'
             ? purpose === 'CLIENT'
-              ? '/requests?view=mine'
+              ? '/customer-overview'
               : purpose === 'DEVELOPER'
                 ? '/teams?view=recruiting'
                 : '/dashboard'
@@ -334,6 +334,7 @@ function OnboardingWizard({
             ảnh sau.
           </p>
           <ProfileForm
+            showJobTitle={isDeveloper(purpose)}
             user={user}
             submitLabel="Lưu và tiếp tục"
             onSaved={(saved) =>
