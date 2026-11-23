@@ -44,7 +44,7 @@ type Opening = {
   isMember: boolean;
   role_match?: boolean | number;
   reference_url?: string | null;
-  has_image?: boolean | number;
+  image_count?: number;
   myApplication?: ApplicationSummary | null;
 };
 type Application = ApplicationSummary & {
@@ -426,7 +426,7 @@ function OpeningForm({
   const [slots, setSlots] = useComposerField('slots', '1');
   const [closesOn, setClosesOn] = useComposerField('closesOn', '');
   const [reference, setReference] = useComposerField('reference', '');
-  const [image, setImage] = useComposerField('image', '');
+  const [images, setImages] = useComposerField('images', [] as string[]);
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -477,7 +477,7 @@ function OpeningForm({
           slots: Number(slots),
           closesOn,
           referenceUrl: reference.trim() || undefined,
-          imageBase64: image || undefined,
+          images: images.length ? images : undefined,
           requestId,
         },
         'POST',
@@ -585,7 +585,7 @@ function OpeningForm({
             setReference(event.target.value);
             setFieldErrors(previous => ({ ...previous, reference: undefined }));
           }} placeholder="https://…" />
-        <PostImagePicker value={image} onChange={setImage} />
+        <PostImagePicker value={images} onChange={setImages} />
         <p className="text-sm text-muted">
           Kiểm tra kỹ nội dung trước khi đăng. Nội dung được giữ nguyên để ứng
           viên và đội có cùng thông tin; nếu yêu cầu thay đổi, đóng tin này và
@@ -707,7 +707,7 @@ function OpeningCard({
         {opening.description}
       </p>
       <PostMedia kind="OPENING" id={opening.id} reference={opening.reference_url}
-        hasImage={opening.has_image} privateUser={!available && owner ? user : undefined} />
+        imageCount={opening.image_count} privateUser={!available && owner ? user : undefined} />
       {opening.skills && (
         <div className="flex flex-wrap gap-2" aria-label="Kỹ năng cần có">
           {opening.skills

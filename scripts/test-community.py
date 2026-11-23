@@ -557,13 +557,17 @@ def main():
                 "publish": False, "requestId": str(uuid.uuid4()),
             }
             post_png = chat_test_png(b'\x45\x67\xc0')
-            request_body["imageBase64"] = base64.b64encode(post_png).decode()
-            request(market, token="valid-other", body={**request_body,"imageBase64":"PHN2Zz4="}, expected=400)
+            second_png = chat_test_png(b'\x45\x67\xa0')
+            request_body["images"] = [base64.b64encode(img).decode() for img in (post_png, second_png, post_png, second_png)]
+            request(market, token="valid-other", body={**request_body,"images":["PHN2Zz4="]}, expected=400)
+            request(market, token="valid-other", body={**request_body,"images":request_body["images"]+[request_body["images"][0]]}, expected=400)
             posted = request(market, token="valid-other", body=request_body, expected=201)
-            post_image = f"{public}/post-images/REQUEST/{posted}"
+            post_image = f"{public}/post-images/REQUEST/{posted}/1"
             request(post_image, token=None, expected=404)
             _, draft_bytes = request(post_image, token="valid-other", raw=True)
             assert draft_bytes == post_png
+            assert request(f"{public}/post-images/REQUEST/{posted}/2", token="valid-other", raw=True)[1] == second_png
+            request(f"{public}/post-images/REQUEST/{posted}/2", token="valid-member", expected=404)
             assert request(market, token="valid-other", body=request_body, expected=201) == posted
             request(market, token="valid-other", body={**request_body, "title": "Nội dung khác"}, expected=409)
             request(market + "/" + str(posted), token=None, expected=404)
@@ -578,7 +582,7 @@ def main():
             assert request(detail, token=None)["status"] == "OPEN"
             requests_in_feed = request(public + "/feed?kind=REQUEST", token=None)["items"]
             feed_post = next(item for item in requests_in_feed if item["id"] == posted and item["kind"] == "REQUEST")
-            assert feed_post["has_image"] and feed_post["reference_url"] == request_body["referenceUrl"]
+            assert feed_post["image_count"] == 4 and feed_post["reference_url"] == request_body["referenceUrl"]
             headers, published_bytes = request(post_image, token=None, raw=True)
             assert headers.get_content_type() == "image/png" and published_bytes == post_png
 
@@ -637,7 +641,12 @@ def main():
             request(discussion + "/read", body={"messageId": reply_message}, method="PUT")
             assert request(discussion)["myReadId"] == newest
             assert request(offers)["items"][0]["unread_messages"] == 0
-            request(detail, token="valid-other", body={**request_body, "version": 1, "publish": True}, method="PUT")
+            request(detail, token="valid-other", body={**request_body, "version": 1, "publish": True,
+                "images": [request_body["images"][0]], "keepImages": [2,4]}, method="PUT")
+            assert request(detail, token=None)["image_count"] == 3
+            assert request(post_image, token=None, raw=True)[1] == second_png
+            assert request(f"{public}/post-images/REQUEST/{posted}/3", token=None, raw=True)[1] == post_png
+            request(f"{public}/post-images/REQUEST/{posted}/4", token=None, expected=404)
             request(offers + "/" + str(first_offer) + "/accept", token="valid-other", body={"version": 0}, method="PUT", expected=409)
             request(offers, body={**proposal_body, "requestVersion": 2, "version": 0}, method="PUT")
             request(offers, token="valid-outsider", body={**proposal_body, "teamId": second_team, "requestVersion": 2, "version": 0}, method="PUT")
@@ -757,14 +766,14 @@ def main():
             opening_body = {"title": "Lập trình viên React", "description": "Phát triển giao diện sản phẩm và phối hợp kiểm thử cùng đội.", "skills": "React, TypeScript", "workMode": "REMOTE", "weeklyHours": 20, "slots": 1,
                             "closesOn": str(today + timedelta(days=30)), "requestId": str(uuid.uuid4())}
             opening_body["referenceUrl"] = "https://example.test/requirements"
-            opening_body["imageBase64"] = base64.b64encode(post_png).decode()
+            opening_body["images"] = request_body["images"][:2]
             request(openings, body=opening_body, token=None, expected=401)
             request(openings, body=opening_body, token="valid-outsider", expected=403)
             request(openings, body={**opening_body, "slots": 0}, expected=400)
             request(openings, body={**opening_body, "closesOn": "2020-01-01"}, expected=400)
             opening = request(openings, body=opening_body, expected=201)
             assert request(openings, body=opening_body, expected=201) == opening
-            assert request(public + f"/post-images/OPENING/{opening}", token=None, raw=True)[1] == post_png
+            assert request(public + f"/post-images/OPENING/{opening}/2", token=None, raw=True)[1] == second_png
             feed = public + "/feed"
             react_posts = request(feed + "?skill=react", token=None)["items"]
             assert any(item["kind"] == "OPENING" and item["id"] == opening for item in react_posts)

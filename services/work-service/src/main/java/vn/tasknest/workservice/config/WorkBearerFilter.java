@@ -25,7 +25,7 @@ public class WorkBearerFilter extends OncePerRequestFilter {
                 path.equals("/api/work/community/teams")
                 || path.equals("/api/work/community/requests")
                 || path.equals("/api/work/community/feed")
-                || path.matches("/api/work/community/post-images/(REQUEST|OPENING)/[1-9][0-9]*")
+                || path.matches("/api/work/community/post-images/(REQUEST|OPENING)/[1-9][0-9]*/[1-4]")
                 || path.equals("/api/work/community/openings")
                 || path.matches("/api/work/community/teams/[1-9][0-9]*/openings")
                 || path.matches("/api/work/community/requests/[1-9][0-9]*")

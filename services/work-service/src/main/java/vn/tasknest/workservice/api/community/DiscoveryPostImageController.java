@@ -19,9 +19,9 @@ public class DiscoveryPostImageController {
         this.db = db;
     }
 
-    @GetMapping("/{kind}/{post}")
-    public ResponseEntity<byte[]> get(@PathVariable DiscoveryPostImage.Kind kind, @PathVariable long post,
+    @GetMapping("/{kind}/{post}/{position}")
+    public ResponseEntity<byte[]> get(@PathVariable DiscoveryPostImage.Kind kind, @PathVariable long post, @PathVariable int position,
                                       @AuthenticationPrincipal WorkActor actor) {
-        return DiscoveryPostImage.read(db,kind,post,actor == null ? null : actor.userId());
+        return DiscoveryPostImage.read(db,kind,post,position,actor == null ? null : actor.userId());
     }
 }

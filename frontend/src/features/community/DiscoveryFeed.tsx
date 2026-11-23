@@ -20,7 +20,7 @@ type Post = {
   skills: string;
   published_at: string;
   reference_url?: string | null;
-  has_image?: boolean | number;
+  image_count?: number;
 };
 
 function feedLink(params: URLSearchParams, changes: Record<string, string>) {
@@ -148,7 +148,7 @@ export function DiscoveryFeed() {
                 </div>
                 <h2 className="break-words text-lg font-semibold"><a className="hover:text-accent" href={destination}>{post.title}</a></h2>
                 <p className="line-clamp-3 whitespace-pre-line break-words text-sm leading-6 text-muted">{post.description}</p>
-                <PostMedia kind={post.kind} id={post.id} hasImage={post.has_image} reference={post.reference_url} />
+                <PostMedia kind={post.kind} id={post.id} imageCount={post.image_count} reference={post.reference_url} />
                 <div className="flex flex-wrap gap-2">
                   {splitSkills(post.skills).map((tag) => (
                     <a key={tag} href={feedLink(params, { skill: tag, page: '' })} className="max-w-full break-words rounded-lg bg-panel px-2 py-1 text-xs font-medium text-accent hover:bg-tint">#{tag}</a>

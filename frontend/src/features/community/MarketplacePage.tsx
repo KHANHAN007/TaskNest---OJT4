@@ -430,8 +430,9 @@ function RequestForm({
   const [reference, setReference] = useState(
     request?.reference_url ?? draft?.reference ?? '',
   );
-  const [image, setImage] = useState(draft?.image ?? '');
-  const [removeImage, setRemoveImage] = useState(false);
+  const [images, setImages] = useState(draft?.images ?? []);
+  const initialImageCount = request?.image_count ?? 0;
+  const [keepImages, setKeepImages] = useState(() => Array.from({ length: initialImageCount }, (_, index) => index + 1));
   const [publish, setPublish] = useState(request?.status === 'OPEN');
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -451,7 +452,7 @@ function RequestForm({
       minimum ||
       maximum ||
       delivery ||
-      reference || image,
+      reference || images.length,
   );
   useLayoutEffect(() => {
     onComposerState?.({ busy, dirty, error });
@@ -474,7 +475,7 @@ function RequestForm({
           maximum,
           delivery,
           reference,
-          image,
+          images,
         });
         onDraftSaved?.();
       } catch {
@@ -550,8 +551,8 @@ function RequestForm({
           budgetMax: maximum === '' ? null : Number(maximum),
           desiredDelivery: delivery,
           referenceUrl: reference.trim() || null,
-          imageBase64: image || undefined,
-          removeImage: removeImage || undefined,
+          images: images.length ? images : undefined,
+          keepImages: request && (images.length || keepImages.length !== initialImageCount) ? keepImages : undefined,
           publish: composer || publish,
           requestId,
           version: request?.version,
@@ -678,10 +679,11 @@ function RequestForm({
           }}
           placeholder="https://..."
         />
-        <PostImagePicker value={image} existing={Boolean(request?.has_image) && !removeImage} onChange={value => {
-          setImage(value);
-          setRemoveImage(!value && Boolean(request?.has_image));
-        }} />
+        <PostImagePicker value={images} onChange={setImages} existing={request ? {
+          positions: keepImages, id: request.id,
+          privateUser: request.status === 'DRAFT' ? user : undefined,
+          remove: position => setKeepImages(previous => previous.filter(value => value !== position)),
+        } : undefined} />
         {!composer && (!request || request.status === 'DRAFT') && (
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -803,7 +805,7 @@ function RequestDetails({ id }: { id: string }) {
             ))}
           </div>
         )}
-        <PostMedia kind="REQUEST" id={request.id} hasImage={request.has_image} reference={request.reference_url}
+        <PostMedia kind="REQUEST" id={request.id} imageCount={request.image_count} reference={request.reference_url}
           privateUser={request.status === 'DRAFT' ? resource.user : undefined} />
         {request.status === 'AWARDED' && (
           <div className="rounded-xl bg-success-soft p-4 text-sm">
