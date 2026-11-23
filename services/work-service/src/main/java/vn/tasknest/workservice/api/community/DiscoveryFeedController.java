@@ -20,12 +20,14 @@ public class DiscoveryFeedController {
     private static final String POSTS = """
         FROM (
             SELECT r.id, 'REQUEST' kind, r.title, r.description, r.skills,
-                   r.customer_name author, NULL team_id, r.updated_at published_at
+                   r.customer_name author, NULL team_id, r.updated_at published_at,r.reference_url,
+                   (SELECT COUNT(*) FROM request_post_images i WHERE i.post_id=r.id) image_count
             FROM customer_project_requests r
             WHERE r.status='OPEN' AND r.desired_delivery >= UTC_DATE()
             UNION ALL
             SELECT o.id, 'OPENING', o.title, o.description, o.skills,
-                   t.name, t.id, o.created_at
+                   t.name, t.id, o.created_at,o.reference_url,
+                   (SELECT COUNT(*) FROM opening_post_images i WHERE i.post_id=o.id)
             FROM team_openings o JOIN dev_teams t ON t.id=o.team_id
             WHERE o.status='OPEN' AND o.closes_on >= UTC_DATE()
               AND (SELECT COUNT(*) FROM team_applications a

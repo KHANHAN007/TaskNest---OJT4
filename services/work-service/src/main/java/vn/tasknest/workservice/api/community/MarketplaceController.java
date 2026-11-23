@@ -26,9 +26,11 @@ public class MarketplaceController {
             @PositiveOrZero @Digits(integer=12,fraction=0) BigDecimal budgetMin,
             @PositiveOrZero @Digits(integer=12,fraction=0) BigDecimal budgetMax,
             @NotNull LocalDate desiredDelivery,@Size(max=2048) String referenceUrl,@NotNull Boolean publish,
-            @NotBlank @Pattern(regexp="[0-9a-f-]{36}") String requestId,@PositiveOrZero Long version) {
+            @NotBlank @Pattern(regexp="[0-9a-f-]{36}") String requestId,@PositiveOrZero Long version,
+            @Size(max=4) java.util.List<@NotBlank @Size(max=1398104) String> images,
+            @Size(max=4) java.util.List<@NotNull @Min(1) @Max(4) Integer> keepImages) {
         MarketplaceService.RequestInput value() {
-            return new MarketplaceService.RequestInput(title,description,skills,budgetMin,budgetMax,desiredDelivery,referenceUrl,publish,requestId,version);
+            return new MarketplaceService.RequestInput(title,description,skills,budgetMin,budgetMax,desiredDelivery,referenceUrl,publish,requestId,version,images,keepImages);
         }
     }
     public record ProposalInput(@Positive long teamId,@NotNull @PositiveOrZero Long requestVersion,

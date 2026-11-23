@@ -9,6 +9,7 @@ export type CustomerRequest = {
   budget_max: number | null;
   desired_delivery: string;
   reference_url: string | null;
+  image_count?: number;
   status: string;
   version: number;
   proposal_count: number;

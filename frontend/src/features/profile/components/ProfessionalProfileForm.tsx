@@ -159,6 +159,8 @@ function ProfessionalProfileForm({
   const [github, setGithub] = useState(profile.github_url ?? '');
   const [linkedin, setLinkedin] = useState(profile.linkedin_url ?? '');
   const [website, setWebsite] = useState(profile.website_url ?? '');
+  const [contactEmail, setContactEmail] = useState(profile.contact_email ?? '');
+  const [social, setSocial] = useState(profile.social_url ?? '');
   const [portfolio, setPortfolio] = useState<
     (PortfolioItem & { key: string })[]
   >(() =>
@@ -206,6 +208,7 @@ function ProfessionalProfileForm({
       github,
       linkedin,
       website,
+      social,
       ...portfolio.map((item) => item.url ?? ''),
     ]) {
       const linkError = profileLinkError(link);
@@ -233,6 +236,8 @@ function ProfessionalProfileForm({
           githubUrl: github.trim() || null,
           linkedinUrl: linkedin.trim() || null,
           websiteUrl: website.trim() || null,
+          contactEmail: contactEmail.trim(),
+          socialUrl: social.trim(),
           portfolioItems: portfolio.map(
             ({ title, role, description, url }) => ({
               title: title.trim(),
@@ -412,6 +417,11 @@ function ProfessionalProfileForm({
           onChange={(event) => setWebsite(event.target.value)}
           placeholder="https://..."
         />
+        <TextField label="Email liên hệ" type="email" value={contactEmail} maxLength={254}
+          hint="Chỉ hiện khi bạn công khai hồ sơ. Có thể dùng email khác với email đăng nhập."
+          onChange={event => setContactEmail(event.target.value)} />
+        <TextField label="Liên kết khác" type="url" value={social} maxLength={2048}
+          placeholder="https://…" onChange={event => setSocial(event.target.value)} />
       </fieldset>
       <fieldset disabled={saving} className={panelClass + ' space-y-4'}>
         <legend className="sr-only">Portfolio sản phẩm</legend>

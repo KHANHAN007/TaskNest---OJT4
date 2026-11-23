@@ -37,11 +37,13 @@ public class MarketplaceService {
     private final JsonMapper json = new JsonMapper();
     public record RequestInput(String title, String description, String skills, BigDecimal budgetMin,
             BigDecimal budgetMax, LocalDate desiredDelivery, String referenceUrl, boolean publish,
-            String requestId, Long version) {}
+            String requestId, Long version,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) List<String> images,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) List<Integer> keepImages) {}
     public record ProposalInput(long teamId, long requestVersion, String plan, BigDecimal amount,
             LocalDate startsOn, LocalDate endsOn, Long version) {}
     private static final String REQUEST_SELECT = """
-        SELECT r.*,
+        SELECT r.*, (SELECT COUNT(*) FROM request_post_images i WHERE i.post_id=r.id) image_count,
           (SELECT COUNT(*) FROM team_project_proposals p WHERE p.request_id=r.id AND p.status IN ('SUBMITTED','ACCEPTED')) AS proposal_count,
           (SELECT t.name FROM team_project_proposals p JOIN dev_teams t ON t.id=p.team_id WHERE p.request_id=r.id AND p.status='ACCEPTED') AS selected_team_name
         FROM customer_project_requests r
@@ -103,6 +105,7 @@ public class MarketplaceService {
             return statement;
         },key);
         long created=Objects.requireNonNull(key.getKey()).longValue();
+        DiscoveryPostImage.write(db,DiscoveryPostImage.Kind.REQUEST,created,input.images(),null);
         revision("REQUEST",created,actor);
         return created;
     }
@@ -120,6 +123,7 @@ public class MarketplaceService {
               reference_url=?,status=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?
             """,input.title().strip(),input.description().strip(),input.skills().strip(),input.budgetMin(),input.budgetMax(),
             input.desiredDelivery(),ProfessionalProfileService.safeUrl(input.referenceUrl()),status,id);
+        DiscoveryPostImage.write(db,DiscoveryPostImage.Kind.REQUEST,id,input.images(),input.keepImages());
         revision("REQUEST",id,actor);
         notifyProposers(actor,id,"discovery.request.updated",String.valueOf(((Number)request.get("version")).longValue()+1),"Yêu cầu dự án đã được cập nhật","Khách hàng đã thay đổi yêu cầu. Hãy kiểm tra phạm vi và gửi lại đề xuất nếu cần.");
     }

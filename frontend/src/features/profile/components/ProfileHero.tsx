@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { authenticatedAccessToken } from '../../auth';
 import { ApiError, requestBlob, requestJson } from '../../../shared/api/client';
 import { Button } from '../../../shared/ui/Button';
+import { Icon } from '../../../shared/ui/Icon';
+import { Modal } from '../../../shared/ui/Modal';
 import { UserAvatar } from './UserAvatar';
 
 const coverPath = '/api/identity/profile/cover';
@@ -17,10 +19,14 @@ async function encodeCover(file: File) {
   });
 }
 
-export function ProfileHero({ userId, name, subtitle, own = false, children }: {
+export function ProfileHero({ userId, name, headline, bio, subtitle, own = false, projectId, onEditAvatar, children }: {
   userId: string;
   name: string;
+  headline?: string;
+  bio?: string;
   subtitle?: ReactNode;
+  projectId?: string;
+  onEditAvatar?: () => void;
   own?: boolean;
   children?: ReactNode;
 }) {
@@ -29,6 +35,7 @@ export function ProfileHero({ userId, name, subtitle, own = false, children }: {
   const [revision, refresh] = useState(0);
   const [photo, setPhoto] = useState<File>();
   const [visible, setVisible] = useState(false);
+  const [editingCover, setEditingCover] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const coverKey = `${userId}/${own}/${revision}`;
@@ -67,6 +74,7 @@ export function ProfileHero({ userId, name, subtitle, own = false, children }: {
         csrf: true,
       });
       setPhoto(undefined);
+      setEditingCover(false);
       refresh(previous => previous + 1);
       setMessage(remove ? 'Đã gỡ ảnh bìa.' : 'Đã lưu ảnh bìa.');
     } catch (error) {
@@ -80,19 +88,42 @@ export function ProfileHero({ userId, name, subtitle, own = false, children }: {
     <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-panel">
       <div className="relative h-40 bg-gradient-to-br from-tint via-panel to-accent/30 sm:h-60">
         {coverUrl && <img src={coverUrl} alt="" className="size-full object-cover" />}
+        {own && (
+          <Button kind="secondary" size="sm" className="absolute bottom-3 right-3 z-10 !bg-surface shadow-sm"
+            onClick={() => { setPhoto(undefined); setMessage(''); setEditingCover(true); }}>
+            <Icon name="camera" size={16} /> Chỉnh sửa ảnh bìa
+          </Button>
+        )}
       </div>
       <div className="relative -mt-9 space-y-3 px-4 pb-5 sm:-mt-12 sm:px-6">
-        <UserAvatar userId={userId} name={name} publicProfile={!own} className="!size-[4.5rem] border-4 border-surface !text-xl sm:!size-24" />
+        <div className="relative w-fit">
+          <UserAvatar userId={userId} projectId={projectId} name={name} publicProfile={!own}
+            className="!size-[4.5rem] border-4 border-surface !text-xl sm:!size-24" />
+          {onEditAvatar && (
+            <button type="button" aria-label="Chỉnh sửa ảnh đại diện" title="Chỉnh sửa ảnh đại diện"
+              className="absolute bottom-0 right-0 grid size-8 place-items-center rounded-full border-2 border-surface bg-accent text-on-accent shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              onClick={onEditAvatar}>
+              <Icon name="plus" size={17} />
+            </button>
+          )}
+        </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{name}</h1>
+            {headline && <p className="mt-2 flex gap-2 text-sm text-muted">
+              <Icon name="briefcase" size={16} className="mt-0.5 shrink-0 text-accent" />
+              <span className="min-w-0 break-words"><span className="font-semibold text-ink">Chuyên môn</span> · {headline}</span>
+            </p>}
+            {bio && <p className="mt-2 flex gap-2 text-sm text-muted">
+              <Icon name="person" size={16} className="mt-0.5 shrink-0 text-accent" />
+              <span className="min-w-0 whitespace-pre-wrap break-words"><span className="font-semibold text-ink">Giới thiệu bản thân</span> · {bio}</span>
+            </p>}
             {subtitle && <div className="mt-1 break-words text-sm text-muted">{subtitle}</div>}
           </div>
           {children}
         </div>
         {own && (
-          <details>
-            <summary className="w-fit cursor-pointer text-sm font-semibold text-accent">Chỉnh sửa ảnh bìa</summary>
+          <Modal open={editingCover} onClose={() => { if (!busy) setEditingCover(false); }} title="Chỉnh sửa ảnh bìa">
             <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
               <input key={revision} type="file" aria-label="Chọn ảnh bìa" accept="image/png,image/jpeg" disabled={busy}
                 className="max-w-full text-xs" onChange={event => setPhoto(event.target.files?.[0])} />
@@ -103,9 +134,10 @@ export function ProfileHero({ userId, name, subtitle, own = false, children }: {
               <Button size="sm" disabled={!photo || busy} onClick={() => void save()}>Lưu ảnh bìa</Button>
               {coverUrl && <Button size="sm" kind="secondary" disabled={busy} onClick={() => void save(true)}>Gỡ ảnh bìa</Button>}
             </div>
-          </details>
+            {message && <p role="alert" className="mt-2 text-sm text-danger">{message}</p>}
+          </Modal>
         )}
-        {(message || loadingError) && <p role="status" className="text-xs text-muted">{message || loadingError}</p>}
+        {!editingCover && (message || loadingError) && <p role="status" className="text-xs text-muted">{message || loadingError}</p>}
       </div>
     </section>
   );

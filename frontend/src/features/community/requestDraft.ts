@@ -11,8 +11,9 @@ export type RequestDraft = {
   maximum: string;
   delivery: string;
   reference: string;
+  images?: string[];
 };
-const fields: (keyof RequestDraft)[] = [
+const fields: (keyof Omit<RequestDraft, 'images'>)[] = [
   'title',
   'description',
   'skills',
@@ -36,9 +37,11 @@ export function readRequestDraft(user: string): RequestDraft | null {
       )
     )
       return null;
-    return Object.fromEntries(
-      fields.map((field) => [field, (value as RequestDraft)[field]]),
-    ) as RequestDraft;
+    const draft = Object.fromEntries(fields.map(field => [field, (value as RequestDraft)[field]])) as Omit<RequestDraft, 'images'>;
+    const images = (value as RequestDraft).images;
+    if (Array.isArray(images) && images.length <= 4 && images.every(image => typeof image === 'string' && image.length <= 1398104))
+      return { ...draft, images };
+    return draft;
   } catch {
     return null;
   }

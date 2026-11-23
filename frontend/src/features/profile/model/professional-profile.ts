@@ -19,6 +19,8 @@ export type ProfessionalProfile = {
   github_url?: string | null;
   linkedin_url?: string | null;
   website_url?: string | null;
+  social_url?: string | null;
+  contact_email?: string | null;
   portfolio_items?: PortfolioItem[];
   is_public?: boolean;
   version?: number;

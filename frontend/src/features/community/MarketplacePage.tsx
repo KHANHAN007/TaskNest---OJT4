@@ -1,3 +1,4 @@
+import { PostImagePicker, PostMedia } from './PostMedia';
 import type { ProfessionalProfile } from '../profile/model/professional-profile';
 import { DraftButton } from './DraftButton';
 import { requestDraftStorageKey } from './draftStorage';
@@ -429,6 +430,9 @@ function RequestForm({
   const [reference, setReference] = useState(
     request?.reference_url ?? draft?.reference ?? '',
   );
+  const [images, setImages] = useState(draft?.images ?? []);
+  const initialImageCount = request?.image_count ?? 0;
+  const [keepImages, setKeepImages] = useState(() => Array.from({ length: initialImageCount }, (_, index) => index + 1));
   const [publish, setPublish] = useState(request?.status === 'OPEN');
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -448,7 +452,7 @@ function RequestForm({
       minimum ||
       maximum ||
       delivery ||
-      reference,
+      reference || images.length,
   );
   useLayoutEffect(() => {
     onComposerState?.({ busy, dirty, error });
@@ -471,6 +475,7 @@ function RequestForm({
           maximum,
           delivery,
           reference,
+          images,
         });
         onDraftSaved?.();
       } catch {
@@ -546,6 +551,8 @@ function RequestForm({
           budgetMax: maximum === '' ? null : Number(maximum),
           desiredDelivery: delivery,
           referenceUrl: reference.trim() || null,
+          images: images.length ? images : undefined,
+          keepImages: request && (images.length || keepImages.length !== initialImageCount) ? keepImages : undefined,
           publish: composer || publish,
           requestId,
           version: request?.version,
@@ -672,6 +679,11 @@ function RequestForm({
           }}
           placeholder="https://..."
         />
+        <PostImagePicker value={images} onChange={setImages} existing={request ? {
+          positions: keepImages, id: request.id,
+          privateUser: request.status === 'DRAFT' ? user : undefined,
+          remove: position => setKeepImages(previous => previous.filter(value => value !== position)),
+        } : undefined} />
         {!composer && (!request || request.status === 'DRAFT') && (
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -793,16 +805,8 @@ function RequestDetails({ id }: { id: string }) {
             ))}
           </div>
         )}
-        {request.reference_url && (
-          <a
-            href={request.reference_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block text-sm font-semibold text-accent"
-          >
-            Xem tài liệu tham khảo ↗
-          </a>
-        )}
+        <PostMedia kind="REQUEST" id={request.id} imageCount={request.image_count} reference={request.reference_url}
+          privateUser={request.status === 'DRAFT' ? resource.user : undefined} />
         {request.status === 'AWARDED' && (
           <div className="rounded-xl bg-success-soft p-4 text-sm">
             <p>Đã chọn {request.selected_team_name} thực hiện dự án.</p>

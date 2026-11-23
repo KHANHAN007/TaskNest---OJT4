@@ -1,3 +1,5 @@
+import { MemberCover, TeamCover } from './TeamCover';
+import { Icon } from '../../shared/ui/Icon';
 import { Modal } from '../../shared/ui/Modal';
 import { TeamOverview } from './AreaOverviews';
 import { ConnectionActions } from './ConnectionsPage';
@@ -574,7 +576,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
         <>
           <a href={manage ? "/team-management" : "/teams"} className="text-sm text-accent">{manage ? "← Quản lý đội" : "← Tìm đội phát triển"}</a>
           <section className={panelClass + ' relative overflow-hidden !p-0'}>
-            <div className="h-2 bg-gradient-to-r from-accent via-accent/45 to-transparent" />
+            <TeamCover key={id} id={id} editor={manage && team.isOwner ? resource.user ?? undefined : undefined} />
             <div className="space-y-5 p-5 sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-3xl">
@@ -660,41 +662,62 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
               />
             </ComposerDialog>
           )}
-          <section>
-            <h2 className="mb-3 text-xl font-semibold">Thành viên</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {team.members.map((member) => (
-                <div
-                  key={member.user_id}
-                  className={panelClass + ' hover:border-accent'}
-                >
-                  <a href={'/members/' + member.user_id + (manage ? '?fromTeam=management' : '?fromTeam=public')} className="block">
-                    <div className="flex items-center gap-3">
-                      <UserAvatar
-                        userId={member.user_id}
-                        name={member.display_name}
-                        publicProfile
-                      />
-                      <h3 className="font-semibold">{member.display_name}</h3>
-                    </div>
-                    {member.specialty && (
-                      <p className="mt-1 break-words text-sm text-accent">
-                        {member.specialty}
-                      </p>
-                    )}
-                    <p className="mt-2 text-xs text-muted">
-                      {member.likes} lượt thích · {member.recognitions} ghi nhận
-                      từ khách hàng
-                    </p>
-                  </a>
-                  {manage && team.isOwner && member.user_id !== team.owner_user_id && <Button kind="danger" size="sm" disabled={membershipBusy} onClick={() => setMembershipTarget(member.user_id)}>Gỡ thành viên</Button>}
-                  {manage && resource.user && resource.user !== member.user_id && Boolean(member.can_message) && (
-                    <ChatLink destination={{ kind: 'user', id: member.user_id }} className="mt-3 !min-h-9 !px-3 !py-1.5">
-                      Nhắn tin
-                    </ChatLink>
-                  )}
-                </div>
+          {manage && (
+            <nav aria-label="Các phần quản lý đội" className="flex flex-wrap gap-2 rounded-2xl border border-line bg-surface p-2">
+              {([
+                ['#team-members', 'Thành viên', 'users'],
+                ['#team-recruitment', 'Tuyển dụng', 'plus'],
+                ['#team-reviews', 'Đánh giá', 'message'],
+              ] as const).map(([href, label, icon]) => (
+                <a key={href} href={href} className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted hover:bg-tint hover:text-accent">
+                  <Icon name={icon} size={16} />{label}
+                </a>
               ))}
+            </nav>
+          )}
+          <section id="team-members" aria-labelledby="team-members-heading" className="scroll-mt-24">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="team-members-heading" className="text-xl font-semibold">Thành viên <span className="ml-1 text-sm text-muted">{team.member_count}</span></h2>
+              {manage && team.isOwner && <a href="#team-roster" className="text-sm font-semibold text-accent">Quản lý nhân sự →</a>}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {team.members.map(member => {
+                const owner = member.user_id === team.owner_user_id;
+                const profile = '/members/' + member.user_id + (manage ? '?fromTeam=management' : '?fromTeam=public');
+                return (
+                  <article key={member.user_id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-panel">
+                    <a href={profile} className="group block flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+                      <div className="relative h-24 bg-gradient-to-br from-tint via-panel to-accent/25">
+                        <MemberCover userId={member.user_id} own={member.user_id === resource.user} />
+                      </div>
+                      <div className="relative -mt-7 px-4 pb-4">
+                        <UserAvatar userId={member.user_id} name={member.display_name} publicProfile
+                          className="!size-14 border-4 border-surface" />
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <h3 className="break-words font-semibold group-hover:text-accent">{member.display_name}</h3>
+                          {owner && <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-accent">Trưởng đội</span>}
+                        </div>
+                        {member.specialty && <p className="mt-1 break-words text-sm text-muted">{member.specialty}</p>}
+                        <p className="mt-3 text-xs text-muted">{member.likes} lượt thích · {member.recognitions} ghi nhận từ khách hàng</p>
+                      </div>
+                    </a>
+                    {manage && (
+                      <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
+                        <a href={profile} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-accent hover:bg-tint">
+                          <Icon name="person" size={14} /> Xem hồ sơ
+                        </a>
+                        {resource.user && resource.user !== member.user_id && Boolean(member.can_message) && (
+                          <ChatLink destination={{ kind: 'user', id: member.user_id }} className="!min-h-9 !px-2.5 !py-1.5">Nhắn tin</ChatLink>
+                        )}
+                        {team.isOwner && !owner && (
+                          <Button kind="ghost" size="sm" className="ml-auto !text-danger" disabled={membershipBusy}
+                            onClick={() => setMembershipTarget(member.user_id)}>Gỡ khỏi đội</Button>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           </section>
           {manage && team.isOwner && resource.user && (
@@ -710,12 +733,10 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
               <Button kind="danger" loading={membershipBusy} onClick={() => void changeMembership(membershipTarget === 'self' ? undefined : membershipTarget)}>Xác nhận</Button>
             </div>
           </Modal>
-          <RecruitmentBoard
-            team={id}
-            owner={manage && team.isOwner}
-            onJoined={resource.reload}
-          />
-          <section className="space-y-3">
+          <div id="team-recruitment" className="scroll-mt-24">
+            <RecruitmentBoard team={id} owner={manage && team.isOwner} onJoined={resource.reload} />
+          </div>
+          <section id="team-reviews" className="scroll-mt-24 space-y-3">
             <h2 className="text-xl font-semibold">Khách hàng đánh giá</h2>
             {team.reviews.length ? (
               team.reviews.map((review) => (
@@ -745,7 +766,10 @@ function MemberDetails({ id }: { id: string }) {
     `community/members/${id}?page=${page}`,
   );
   const member = resource.data;
-  const teamContext = new URLSearchParams(location.search).get('fromTeam');
+  const params = new URLSearchParams(location.search);
+  const teamContext = params.get('fromTeam');
+  const project = params.get('project');
+  const projectId = project && /^\d{1,19}$/.test(project) ? project : undefined;
   return (
     <Status error={resource.error} loading={!member} retry={resource.reload}>
       {member && (
@@ -753,8 +777,8 @@ function MemberDetails({ id }: { id: string }) {
           <a href="/teams" className="text-sm text-accent">
             ← Khám phá đội dev
           </a>
-          <ProfileHero key={id} userId={id} name={member.display_name} subtitle={<>
-            {member.professional?.headline && <p className="font-medium text-accent">{member.professional.headline}</p>}
+          <ProfileHero key={id} userId={id} name={member.display_name} projectId={projectId}
+            headline={member.professional?.headline} subtitle={<>
             <p>{member.completedProjects ?? 0} dự án đã đóng góp · {member.recognitionCount} ghi nhận từ khách hàng</p>
           </>}>
             <div className="flex flex-wrap items-center gap-2">

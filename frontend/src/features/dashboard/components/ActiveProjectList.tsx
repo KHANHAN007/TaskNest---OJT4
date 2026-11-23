@@ -43,7 +43,7 @@ export function ActiveProjectList({ projects }: { projects: ActiveProject[] }) {
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={percent}
-                        className="h-1 flex-1 overflow-hidden rounded-full bg-field"
+                        className="h-2.5 flex-1 overflow-hidden rounded-full bg-field"
                       >
                         <span className="block h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
                       </span>}

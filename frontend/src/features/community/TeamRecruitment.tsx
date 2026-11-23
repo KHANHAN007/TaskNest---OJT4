@@ -1,3 +1,5 @@
+import { PostImagePicker, PostMedia } from './PostMedia';
+import { profileLinkError } from '../profile/model/professional-profile';
 import { matchingRoleTerms } from '../profile/model/developer-roles';
 import { useSession } from '../auth';
 import type { ProfessionalProfile } from '../profile/model/professional-profile';
@@ -41,6 +43,8 @@ type Opening = {
   version: number;
   isMember: boolean;
   role_match?: boolean | number;
+  reference_url?: string | null;
+  image_count?: number;
   myApplication?: ApplicationSummary | null;
 };
 type Application = ApplicationSummary & {
@@ -421,6 +425,8 @@ function OpeningForm({
   const [hours, setHours] = useComposerField('hours', '20');
   const [slots, setSlots] = useComposerField('slots', '1');
   const [closesOn, setClosesOn] = useComposerField('closesOn', '');
+  const [reference, setReference] = useComposerField('reference', '');
+  const [images, setImages] = useComposerField('images', [] as string[]);
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -428,6 +434,7 @@ function OpeningForm({
     title?: string;
     description?: string;
     skills?: string;
+    reference?: string;
   }>({});
   const composer = useComposerStatus(busy, error);
   async function submit(event: FormEvent) {
@@ -449,6 +456,8 @@ function OpeningForm({
     if (!skills.trim()) {
       errors.skills = 'Vui lòng điền vào trường này.';
     }
+    const linkError = profileLinkError(reference);
+    if (linkError) errors.reference = linkError;
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -467,6 +476,8 @@ function OpeningForm({
           weeklyHours: Number(hours),
           slots: Number(slots),
           closesOn,
+          referenceUrl: reference.trim() || undefined,
+          images: images.length ? images : undefined,
           requestId,
         },
         'POST',
@@ -569,6 +580,12 @@ function OpeningForm({
             onChange={(event) => setClosesOn(event.target.value)}
           />
         </div>
+        <TextField label="Liên kết đính kèm" type="url" maxLength={2048} value={reference}
+          error={fieldErrors.reference} onChange={event => {
+            setReference(event.target.value);
+            setFieldErrors(previous => ({ ...previous, reference: undefined }));
+          }} placeholder="https://…" />
+        <PostImagePicker value={images} onChange={setImages} />
         <p className="text-sm text-muted">
           Kiểm tra kỹ nội dung trước khi đăng. Nội dung được giữ nguyên để ứng
           viên và đội có cùng thông tin; nếu yêu cầu thay đổi, đóng tin này và
@@ -689,6 +706,8 @@ function OpeningCard({
       <p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted">
         {opening.description}
       </p>
+      <PostMedia kind="OPENING" id={opening.id} reference={opening.reference_url}
+        imageCount={opening.image_count} privateUser={!available && owner ? user : undefined} />
       {opening.skills && (
         <div className="flex flex-wrap gap-2" aria-label="Kỹ năng cần có">
           {opening.skills

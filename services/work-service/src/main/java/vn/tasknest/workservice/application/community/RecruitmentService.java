@@ -28,10 +28,13 @@ public class RecruitmentService {
     public RecruitmentService(JdbcTemplate db,ProjectPermissionService permissions,IdentityDirectoryClient directory,DiscoveryNotifications discovery) {
         this.discovery=discovery; this.db=db;this.permissions=permissions;this.directory=directory;
     }
-    public record Opening(String title,String description,String skills,String workMode,int weeklyHours,int slots,LocalDate closesOn,String requestId) {}
+    public record Opening(String title,String description,String skills,String workMode,int weeklyHours,int slots,LocalDate closesOn,String requestId,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String referenceUrl,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) List<String> images) {}
     public record Application(String introduction,String skills,int weeklyHours) {}
     private static final String SUMMARY="""
-        SELECT o.id,o.team_id,o.title,o.description,o.skills,o.work_mode,o.weekly_hours,o.slots,o.closes_on,o.status,o.version,o.created_at,t.name AS team_name,
+        SELECT o.id,o.team_id,o.title,o.description,o.skills,o.work_mode,o.weekly_hours,o.slots,o.closes_on,o.status,o.version,o.created_at,t.name AS team_name,o.reference_url,
+          (SELECT COUNT(*) FROM opening_post_images i WHERE i.post_id=o.id) image_count,
           (SELECT COUNT(*) FROM team_applications a WHERE a.opening_id=o.id AND a.status='ACCEPTED') AS filled_slots
         FROM team_openings o JOIN dev_teams t ON t.id=o.team_id
         """;
@@ -93,12 +96,14 @@ public class RecruitmentService {
         if(input.title().strip().length()<3||input.description().strip().length()<20||input.skills().isBlank())throw invalid("Điền vị trí, mô tả công việc và kỹ năng cần tuyển.");
         var key=new GeneratedKeyHolder();
         db.update(connection->{
-            var statement=connection.prepareStatement("INSERT INTO team_openings(team_id,title,description,skills,work_mode,weekly_hours,slots,closes_on,request_id,request_hash) VALUES(?,?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS);
-            Object[] values={team,input.title().strip(),input.description().strip(),input.skills().strip(),input.workMode(),input.weeklyHours(),input.slots(),input.closesOn(),input.requestId(),hash};
+            var statement=connection.prepareStatement("INSERT INTO team_openings(team_id,title,description,skills,work_mode,weekly_hours,slots,closes_on,request_id,request_hash,reference_url) VALUES(?,?,?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS);
+            Object[] values={team,input.title().strip(),input.description().strip(),input.skills().strip(),input.workMode(),input.weeklyHours(),input.slots(),input.closesOn(),input.requestId(),hash,ProfessionalProfileService.safeUrl(input.referenceUrl())};
             for(int i=0;i<values.length;i++)statement.setObject(i+1,values[i]);
             return statement;
         },key);
-        return Objects.requireNonNull(key.getKey()).longValue();
+        long created=Objects.requireNonNull(key.getKey()).longValue();
+        DiscoveryPostImage.write(db,DiscoveryPostImage.Kind.OPENING,created,input.images(),null);
+        return created;
     }
 
     @Transactional
