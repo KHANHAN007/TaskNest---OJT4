@@ -99,7 +99,7 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
               close();
             }
           }}
-          className="fixed inset-x-0 bottom-0 z-[35] flex h-[min(88dvh,44rem)] w-full min-w-0 flex-col overflow-hidden rounded-t-[1.5rem] border border-line/80 bg-surface/95 shadow-[0_24px_70px_rgba(15,23,42,0.22)] backdrop-blur sm:inset-x-auto sm:bottom-[8.5rem] sm:right-5 sm:h-[min(33rem,calc(100dvh-9.5rem))] sm:w-[min(25rem,calc(100vw-2.5rem))] sm:rounded-[1.4rem]"
+          className="motion-sheet fixed inset-x-0 bottom-0 z-[35] flex h-[min(88dvh,44rem)] w-full min-w-0 flex-col overflow-hidden rounded-t-[1.5rem] border border-line/80 bg-surface/95 shadow-[0_24px_70px_rgba(15,23,42,0.22)] backdrop-blur sm:inset-x-auto sm:bottom-[8.5rem] sm:right-5 sm:h-[min(33rem,calc(100dvh-9.5rem))] sm:w-[min(25rem,calc(100vw-2.5rem))] sm:rounded-[1.4rem]"
         >
           <header className="flex shrink-0 items-center gap-2 border-b border-line/80 bg-gradient-to-br from-surface via-surface to-tint/40 px-3.5 py-3 shadow-sm backdrop-blur">
             {room && (

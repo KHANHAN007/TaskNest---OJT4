@@ -13,5 +13,5 @@ export function Tabs<T extends string>({ items, value, onChange, idPrefix, label
     event.preventDefault();
     onChange(items[next].value);
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-  }} className={`shrink-0 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-semibold transition-all duration-150 ease-out focus-visible:outline-2 focus-visible:outline-accent active:opacity-80 ${value === item.value ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink'}`}>{item.label}{item.count !== undefined && <span className="ml-1.5 rounded-md bg-panel px-1.5 py-0.5 text-[10px] text-ink">{item.count}</span>}</button>)}</div>;
+  }} className={`motion-press shrink-0 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-semibold transition-all duration-150 ease-out focus-visible:outline-2 focus-visible:outline-accent active:opacity-80 ${value === item.value ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink'}`}>{item.label}{item.count !== undefined && <span className="ml-1.5 rounded-md bg-panel px-1.5 py-0.5 text-[10px] text-ink">{item.count}</span>}</button>)}</div>;
 }

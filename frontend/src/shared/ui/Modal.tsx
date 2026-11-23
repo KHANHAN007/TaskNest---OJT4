@@ -83,7 +83,7 @@ export function Modal({
             onClose();
         }
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} rounded-2xl border border-line bg-surface text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm ${scrollBody ? 'overflow-hidden open:flex open:flex-col' : 'overflow-y-auto p-5 sm:p-7'}`}
+      className={`motion-dialog m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[maxWidth]} rounded-2xl border border-line bg-surface text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm ${scrollBody ? 'overflow-hidden open:flex open:flex-col' : 'overflow-y-auto p-5 sm:p-7'}`}
     >
       {open && (
         <>
