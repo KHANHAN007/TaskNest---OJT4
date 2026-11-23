@@ -12,6 +12,11 @@ export type RecentProject = {
   tone: 'accent' | 'danger' | 'success' | 'warning' | 'review';
 };
 export type ShellData = {
+  client?: boolean;
+  canWork?: boolean;
+  ownsTeam?: boolean;
+  memberOfTeam?: boolean;
+  hasTeamInvitations?: boolean;
   user: LayoutUser;
   unreadCount?: number;
   myTaskCount?: number;

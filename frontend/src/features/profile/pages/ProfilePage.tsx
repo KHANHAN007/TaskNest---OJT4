@@ -16,9 +16,10 @@ export function ProfilePage() {
   const session = useSession();
   const [tab, setTab] = useState<'professional' | 'account'>('professional');
   const [editing, setEditing] = useState<'avatar' | 'details' | null>(null);
-  const professional = useCommunityResource<ProfessionalProfile>(session.status === 'authenticated' ? 'community/profile' : null);
+  const client = session.status === 'authenticated' && session.user.accountPurpose === 'CLIENT';
+  const professional = useCommunityResource<ProfessionalProfile>(session.status === 'authenticated' && !client ? 'community/profile' : null);
   if (session.status !== 'authenticated') return null;
-  const headline = professional.data?.headline || session.user.jobTitle;
+  const headline = client ? undefined : professional.data?.headline || session.user.jobTitle;
   return (
     <div className="profile-page mx-auto w-full" aria-label="Trang cá nhân">
       <ProfileHero key={session.user.id} own userId={session.user.id} name={session.user.fullName}
@@ -27,7 +28,7 @@ export function ProfilePage() {
       </ProfileHero>
       <Modal open={editing !== null} onClose={() => setEditing(null)}
         title={editing === 'avatar' ? 'Chỉnh sửa ảnh đại diện' : 'Chỉnh sửa trang cá nhân'}>
-        {editing && <ProfileForm key={`${session.user.id}/${editing}`} user={session.user} mode={editing} onSaved={() => setEditing(null)} />}
+        {editing && <ProfileForm key={`${session.user.id}/${editing}`} user={session.user} mode={editing} showJobTitle={!client} onSaved={() => setEditing(null)} />}
       </Modal>
       <section className="my-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
         <div>
@@ -60,10 +61,13 @@ export function ProfilePage() {
       />
       {tab === 'professional' ? (
         <div className="mt-5 min-w-0 w-full">
-          <ProfessionalProfileSection
+          {client ? <section className="rounded-2xl border border-line bg-surface p-5">
+            <h2 className="text-lg font-semibold">Thông tin thuê đội</h2>
+            <a href="/setup?returnTo=%2Fprofile" className="mt-2 inline-block text-sm font-semibold text-accent">Cập nhật thông tin cá nhân hoặc doanh nghiệp →</a>
+          </section> : <ProfessionalProfileSection
             user={session.user}
             resource={professional}
-          />
+          />}
         </div>
       ) : (
         <div className="profile-layout">

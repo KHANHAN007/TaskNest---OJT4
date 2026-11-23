@@ -1,3 +1,5 @@
+import { getSessionSnapshot } from '../features/auth/model/session.store';
+import { useCommunityResource, type MyTeams } from '../features/community/community.api';
 import { needsOnboarding } from '../features/profile/model/onboarding';
 import { countActionableInvitations } from '../features/projects';
 import { RealtimeBridge } from '../features/workspace/components/RealtimeBridge';
@@ -80,10 +82,11 @@ export default function App() {
     if (guestPage && session.status === 'authenticated')
       replaceTo(
         safeReturnTo(
-          new URLSearchParams(window.location.search).get('returnTo'),
+          new URLSearchParams(window.location.search).get('returnTo') ??
+            (session.user.accountPurpose === 'CLIENT' ? '/customer-overview' : null),
         ),
       );
-  }, [guestPage, session.status]);
+  }, [guestPage, session]);
   const finishVerification = useCallback(
     () => replaceTo('/login', { emailVerified: true }),
     [],
@@ -153,10 +156,14 @@ export default function App() {
           } catch {
             /* Continue with the URL destination. */
           }
+          const signedIn = getSessionSnapshot();
+          const home = signedIn.status === 'authenticated' && signedIn.user.accountPurpose === 'CLIENT'
+            ? '/customer-overview'
+            : '/dashboard';
           replaceTo(
             safeReturnTo(
               new URLSearchParams(window.location.search).get('returnTo') ??
-                pending,
+                pending ?? home,
             ),
           );
         }}
@@ -200,6 +207,13 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
   );
   const collection = useProjectCollection(sessionUser?.id);
   const projects = collection.projects;
+  const teams = useCommunityResource<MyTeams>(sessionUser?.emailVerified ? 'community/me' : null);
+  const client = sessionUser?.accountPurpose === 'CLIENT';
+  const ownsTeam = teams.data?.teams.some(team => team.owner_user_id === sessionUser?.id) ?? false;
+  const memberOfTeam = Boolean(teams.data?.teams.length);
+  const canWork = !client || memberOfTeam || projects.some(project => project.role !== 'Customer');
+  const showCustomerHome = client && !canWork && pathname === '/dashboard';
+
   const tasks = useTasks();
   const workspace = useWorkspace();
   const { timer, now, error: timerError, stopTimer } = useServerTimer();
@@ -223,6 +237,8 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
       };
     });
   const shell = {
+    client, canWork, ownsTeam, memberOfTeam,
+    hasTeamInvitations: Boolean(teams.data?.invitations.length),
     unreadCount: inbox.data?.unreadCount,
     hasPendingInvitations:
       countActionableInvitations(workspace.data?.invitations ?? []) > 0,
@@ -261,6 +277,10 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
       );
   }, [setupNeeded]);
 
+  useEffect(() => {
+    if (!setupNeeded && showCustomerHome) replaceTo('/customer-overview');
+  }, [setupNeeded, showCustomerHome]);
+
   const projectMatch = pathname.match(/^\/projects\/([^/]+)$/);
   const project = projectMatch
     ? findProject(projects, projectMatch[1])
@@ -269,8 +289,8 @@ function WorkspaceContent({ pathname }: { pathname: string }) {
     Boolean(projectMatch) ||
     pathname === '/my-projects' ||
     pathname === '/projects';
-  const content = setupNeeded ? (
-    <p role="status">Đang mở thiết lập tài khoản…</p>
+  const content = setupNeeded || showCustomerHome ? (
+    <p role="status">{setupNeeded ? 'Đang mở thiết lập tài khoản…' : 'Đang mở tổng quan khách hàng…'}</p>
   ) : pathname === '/setup' && sessionUser ? (
     <OnboardingPage user={sessionUser} />
   ) : pathname === '/customer-overview' && sessionUser ? (

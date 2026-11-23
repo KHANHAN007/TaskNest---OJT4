@@ -8,12 +8,14 @@ type Props = {
   user: SessionUser;
   onSaved?: (user: SessionUser) => void;
   submitLabel?: string;
+  showJobTitle?: boolean;
   mode?: 'full' | 'avatar' | 'details';
 };
 export function ProfileForm({
   user,
   onSaved,
   submitLabel = 'Lưu hồ sơ',
+  showJobTitle = true,
   mode = 'full',
 }: Props) {
   const { email, emailVerified } = user;
@@ -86,7 +88,7 @@ export function ProfileForm({
           )}
         </div>}
         {mode !== 'avatar' && <>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+        <div className={showJobTitle ? "mt-6 grid gap-5 sm:grid-cols-2" : "mt-6"}>
           <TextField
             label="Họ và tên"
             autoComplete="name"
@@ -96,7 +98,7 @@ export function ProfileForm({
             error={form.errors.fullName}
             onChange={(event) => form.update('fullName', event.target.value)}
           />
-          <TextField
+          {showJobTitle && <TextField
             label="Chức danh"
             autoComplete="organization-title"
             name="jobTitle"
@@ -104,7 +106,7 @@ export function ProfileForm({
             value={form.values.jobTitle}
             error={form.errors.jobTitle}
             onChange={(event) => form.update('jobTitle', event.target.value)}
-          />
+          />}
         </div>
         <div className="mt-5">
           <label htmlFor={bioId} className="mb-2 block text-sm font-medium">

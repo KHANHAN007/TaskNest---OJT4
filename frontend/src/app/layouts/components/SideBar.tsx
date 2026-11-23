@@ -29,7 +29,7 @@ const projectTones = {
 };
 type SidebarContentProps = Pick<
   ShellData,
-  'myTaskCount' | 'hasPendingInvitations' | 'recentProjects'
+  'myTaskCount' | 'hasPendingInvitations' | 'recentProjects' | 'client' | 'canWork' | 'ownsTeam' | 'memberOfTeam' | 'hasTeamInvitations'
 > & {
   unreadMessages: number;
   pathname: string;
@@ -47,9 +47,16 @@ function SidebarContent({
   myTaskCount,
   hasPendingInvitations,
   recentProjects,
+  client = false,
+  canWork = true,
+  ownsTeam = false,
+  memberOfTeam = false,
+  hasTeamInvitations = false,
   unreadMessages,
 }: SidebarContentProps) {
-  const area = navigationArea(pathname, search);
+  const areas = workspaceAreas.filter(item => item.key === 'discovery' || (item.key === 'work' ? canWork && !guest : ownsTeam));
+  const routeArea = navigationArea(pathname, search);
+  const area = areas.some(item => item.key === routeArea) ? routeArea : client || guest ? 'discovery' : 'work';
   const discovery = area === 'discovery';
   const selected = selectedNavigation(pathname, search);
   function group(label: string, items: NavigationItem[]) {
@@ -120,7 +127,7 @@ function SidebarContent({
     >
       <div className="flex h-[68px] shrink-0 items-center gap-3 px-5">
         <a
-          href={guest ? '/teams' : '/dashboard'}
+          href={guest ? '/teams' : client ? '/customer-overview' : '/dashboard'}
           aria-label="TaskNest · Trang chính"
           className="rounded-lg focus-visible:outline-2 focus-visible:outline-accent"
         >
@@ -138,14 +145,14 @@ function SidebarContent({
           </button>
         )}
       </div>
-      <nav aria-label="Khu vực TaskNest" className="mx-3 mb-1 shrink-0 rounded-2xl border border-line bg-panel p-1">
-        <div className="relative grid grid-cols-3">
+      {areas.length > 1 && <nav aria-label="Khu vực TaskNest" className="mx-3 mb-1 shrink-0 rounded-2xl border border-line bg-panel p-1">
+        <div className="relative grid" style={{ gridTemplateColumns: `repeat(${areas.length}, minmax(0, 1fr))` }}>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-xl bg-surface shadow-sm ring-1 ring-inset ring-accent/20 motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-out"
-            style={{ transform: `translateX(${workspaceAreas.findIndex(item => item.key === area) * 100}%)` }}
+            className="pointer-events-none absolute inset-y-0 left-0 rounded-xl bg-surface shadow-sm ring-1 ring-inset ring-accent/20 motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-out"
+            style={{ width: `${100 / areas.length}%`, transform: `translateX(${areas.findIndex(item => item.key === area) * 100}%)` }}
           />
-          {workspaceAreas.map(item => {
+          {areas.map(item => {
             const href = guest && 'guestHref' in item ? item.guestHref : item.href;
             const active = item.key === area;
             return (
@@ -169,12 +176,23 @@ function SidebarContent({
             );
           })}
         </div>
-      </nav>
+      </nav>}
       <nav
         aria-label={discovery ? 'Menu khám phá' : 'Menu làm việc'}
         className="flex-1 overflow-y-auto px-3 pb-5"
       >
-        {area === 'team' ? group('Quản lý đội', teamNavigation) : discovery ? (
+        {area === 'team' ? group('Quản lý đội', teamNavigation) : discovery && client ? (
+          group('Dành cho khách hàng', [
+            { href: '/customer-overview', label: 'Tổng quan khách hàng', icon: 'home' },
+            { href: '/requests?view=mine', label: 'Yêu cầu đã đăng', icon: 'list' },
+            { href: '/teams', label: 'Tìm đội phát triển', icon: 'users' },
+            { href: '/customer-overview#customer-proposals', label: 'Đề xuất đã nhận', icon: 'inbox' },
+            { href: '/customer-overview#customer-projects', label: 'Dự án đang thuê', icon: 'folder' },
+            ...(hasTeamInvitations ? [{ href: '/team-management', label: 'Lời mời vào đội', icon: 'inbox' as const }] : []),
+            { href: '/discovery', label: 'Bảng tin', icon: 'search' },
+            { href: '/connections?area=discovery', label: 'Kết nối', icon: 'users' },
+          ])
+        ) : discovery ? (
           <>
             {group('Khám phá', discoveryNavigation)}
             {!guest && group('Kết nối của tôi', connectionNavigation)}
@@ -195,6 +213,9 @@ function SidebarContent({
         ) : (
           <>
             {group('Làm việc', workNavigation)}
+            {!ownsTeam && (memberOfTeam || !client) && group(memberOfTeam ? 'Đội của bạn' : 'Đội phát triển', [
+              { href: '/team-management', label: memberOfTeam ? 'Đội của tôi' : 'Tạo đội', icon: 'users' },
+            ])}
             {recentProjects.length > 0 && (
               <section className="mt-5 border-t border-line pt-4">
                 <h2 className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -247,7 +268,7 @@ function SidebarContent({
 }
 type SideBarProps = Pick<
   SidebarContentProps,
-  'myTaskCount' | 'hasPendingInvitations' | 'recentProjects' | 'onClose' | 'unreadMessages'
+  'myTaskCount' | 'hasPendingInvitations' | 'recentProjects' | 'onClose' | 'unreadMessages' | 'client' | 'canWork' | 'ownsTeam' | 'memberOfTeam' | 'hasTeamInvitations'
 > & { open: boolean; guest?: boolean };
 
 export function SideBar({
