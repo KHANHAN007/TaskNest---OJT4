@@ -129,12 +129,29 @@ def check_messaging(request, sql, project, team):
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         ids = list(pool.map(lambda _: request(room + '/messages', body=duplicate, expected=201), range(3)))
     assert len(set(ids)) == 1
+    before_limit = request(room)
+    assert before_limit['remainingBeforeFriendship'] == 1 and before_limit['connectionState'] == 'NONE'
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda i: request(room + '/messages', body={'body': f'Mở lời {i}', 'clientId': str(uuid.uuid4())}, expected=(201, 409)), range(2)))
+    assert sum(isinstance(result, int) for result in results) == 1
+    assert request(room)['remainingBeforeFriendship'] == 0 and not request(room)['canSend']
+    assert request(room, token='valid-member')['remainingBeforeFriendship'] == 3
+    assert request(room + '/messages', body=duplicate, expected=201) == ids[0]
+    send_chat_image(request, room, png, expected=409)
+    connections = '/api/work/community/connections/'
+    request(connections + base.MEMBER, body={'action': 'REQUEST'}, method='PUT')
+    outgoing = request(room)
+    assert not outgoing['canSend'] and outgoing['connectionState'] == 'OUTGOING'
+    assert request(room, token='valid-member')['connectionState'] == 'INCOMING'
+    request(connections + base.OWNER, token='valid-member', body={'action': 'ACCEPT'}, method='PUT')
+    accepted = request(room)
+    assert accepted['remainingBeforeFriendship'] is None and accepted['canSend'] and accepted['connectionState'] == 'ACCEPTED'
     for index in range(41):
         request(room + '/messages', body={'body': f'Tin nhắn lịch sử số {index}', 'clientId': str(uuid.uuid4())}, expected=201)
     history = request(room)
     assert len(history['items']) == 40 and history['nextBefore']
     older = request(room + '?before=' + str(history['nextBefore']))
-    assert len(older['items']) == 3 and older['nextBefore'] is None
+    assert len(older['items']) == 4 and older['nextBefore'] is None
     assert not set(m['id'] for m in history['items']) & set(m['id'] for m in older['items'])
     request(room + '/read', token='valid-member', body={'messageId': history['items'][-1]['id']}, method='PUT')
     request(room + '/read', token='valid-member', body={'messageId': first}, method='PUT')

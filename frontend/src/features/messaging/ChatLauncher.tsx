@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '../auth';
 import { areaHref } from '../../app/router/location';
 import { Avatar } from '../../shared/ui/Avatar';
+import { ConnectionActions } from '../community/ConnectionsPage';
+import { ConversationAvatar } from './ConversationAvatar';
 import { Icon } from '../../shared/ui/Icon';
 import { communityRequest } from '../community/community.api';
 import { ChatComposer } from './ChatComposer';
@@ -112,7 +114,7 @@ function SignedInLauncher({ user, unreadCount }: { user: string; unreadCount: nu
                 <span className="rotate-180"><Icon name="arrow" size={17} /></span>
               </button>
             )}
-            {room && <Avatar name={room.title} tone={room.kind === 'PROJECT' ? 'purple' : room.kind === 'DIRECT' ? 'blue' : 'neutral'} className="size-9 text-xs" />}
+            {room && <ConversationAvatar room={room} className="size-9 text-xs" />}
             <div className="min-w-0 flex-1">
               <h2 id="quick-chat-title" ref={heading} tabIndex={-1} className="truncate text-sm font-semibold focus:outline-none">
                 {room?.title ?? 'Tin nhắn'}
@@ -242,6 +244,12 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
           )} />
         )}
       </div>
+      {data?.kind === 'DIRECT' && data.peerId && !data.myBlocked && !resource.error && (
+        <ConnectionActions key={data.peerId} userId={data.peerId} inChat chatState={data.connectionState} onChanged={resource.reload} />
+      )}
+      {typeof data?.remainingBeforeFriendship === 'number' && data.canSend && !resource.error && (
+        <p className="px-3 pt-2 text-xs text-muted">Còn {data.remainingBeforeFriendship}/3 tin nhắn trước khi kết bạn.</p>
+      )}
       {data?.canSend && !resource.error ? (
         <ChatComposer
           compact
@@ -254,7 +262,9 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         />
       ) : data && (
         <p className="border-t border-line/80 bg-panel/30 p-3.5 text-xs text-muted">
-          Cuộc trò chuyện này đang chỉ đọc.
+          {data.remainingBeforeFriendship === 0 && !resource.error && !data.myBlocked ? (
+            <>Đã gửi đủ 3 tin nhắn. <a href={'/members/' + data.peerId} className="font-semibold text-accent underline">Mở hồ sơ để kết bạn</a>.</>
+          ) : 'Cuộc trò chuyện này đang chỉ đọc.'}
         </p>
       )}
     </>

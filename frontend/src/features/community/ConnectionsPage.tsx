@@ -7,12 +7,17 @@ import { ChatLink } from '../messaging/ChatLink';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import { communityRequest, errorMessage, panelClass, useCommunityResource } from './community.api';
 
-type ConnectionState = 'NONE' | 'INCOMING' | 'OUTGOING' | 'ACCEPTED' | 'UNAVAILABLE';
+export type ConnectionState = 'NONE' | 'INCOMING' | 'OUTGOING' | 'ACCEPTED' | 'UNAVAILABLE';
 type Action = 'REQUEST' | 'ACCEPT' | 'DECLINE' | 'CANCEL' | 'REMOVE';
 type Connection = { userId: string; name: string; state: ConnectionState };
 
-export function ConnectionActions({ userId, onChanged }: { userId: string; onChanged?: () => void }) {
-  const resource = useCommunityResource<ConnectionState>('community/connections/' + userId);
+export function ConnectionActions({ userId, onChanged, inChat = false, chatState }: {
+  userId: string;
+  onChanged?: () => void | Promise<void>;
+  chatState?: ConnectionState;
+  inChat?: boolean;
+}) {
+  const resource = useCommunityResource<ConnectionState>(chatState === undefined ? 'community/connections/' + userId : null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   async function change(action: Action) {
@@ -21,25 +26,29 @@ export function ConnectionActions({ userId, onChanged }: { userId: string; onCha
     setError('');
     try {
       await communityRequest('community/connections/' + userId, resource.user, { action }, 'PUT');
-      await resource.reload();
-      onChanged?.();
+      if (chatState === undefined) await resource.reload();
+      await onChanged?.();
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
       setPending(false);
     }
   }
-  const state = resource.data;
+  const state = chatState ?? resource.data;
   if (resource.error) return <Button kind="ghost" onClick={() => void resource.reload()}>Tải lại trạng thái kết bạn</Button>;
-  if (!state || state === 'UNAVAILABLE') return null;
+  if (!state || state === 'UNAVAILABLE' || (inChat && state === 'ACCEPTED')) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {state === 'NONE' && <Button icon="plus" loading={pending} onClick={() => void change('REQUEST')}>Kết bạn</Button>}
+    <div className={inChat ? 'flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-panel/40 px-3 py-2 sm:px-4' : 'flex flex-wrap items-center gap-2'}>
+      {inChat && <p className="min-w-0 flex-1 text-xs font-medium text-muted">
+        {state === 'OUTGOING' ? 'Đã gửi lời mời kết bạn.' : state === 'INCOMING'
+          ? 'Người này đã gửi bạn lời mời kết bạn.' : 'Hãy kết bạn để kết nối và trò chuyện dễ dàng hơn.'}
+      </p>}
+      {state === 'NONE' && <Button size={inChat ? 'sm' : undefined} icon="plus" loading={pending} onClick={() => void change('REQUEST')}>Kết bạn</Button>}
       {state === 'INCOMING' && <>
-        <Button loading={pending} onClick={() => void change('ACCEPT')}>Chấp nhận kết bạn</Button>
-        <Button kind="secondary" disabled={pending} onClick={() => void change('DECLINE')}>Từ chối</Button>
+        <Button size={inChat ? 'sm' : undefined} loading={pending} onClick={() => void change('ACCEPT')}>Chấp nhận kết bạn</Button>
+        <Button size={inChat ? 'sm' : undefined} kind="secondary" disabled={pending} onClick={() => void change('DECLINE')}>Từ chối</Button>
       </>}
-      {state === 'OUTGOING' && <Button kind="secondary" loading={pending} onClick={() => void change('CANCEL')}>Hủy lời mời đã gửi</Button>}
+      {state === 'OUTGOING' && <Button size={inChat ? 'sm' : undefined} kind="secondary" loading={pending} onClick={() => void change('CANCEL')}>Hủy lời mời đã gửi</Button>}
       {state === 'ACCEPTED' && <details>
         <summary className="cursor-pointer rounded-xl bg-success-soft px-3 py-2 text-sm font-semibold text-success">Đã kết bạn</summary>
         <Button kind="ghost" loading={pending} onClick={() => void change('REMOVE')}>Hủy kết bạn</Button>

@@ -17,6 +17,8 @@ import { Modal } from '../../shared/ui/Modal';
 import { TextField } from '../../shared/ui/TextField';
 import { PageHeader } from '../../shared/ui/PageHeader';
 import { Avatar } from '../../shared/ui/Avatar';
+import { ConnectionActions } from '../community/ConnectionsPage';
+import { ConversationAvatar } from './ConversationAvatar';
 import { Icon } from '../../shared/ui/Icon';
 import {
   communityRequest,
@@ -582,7 +584,7 @@ function Thread({
             >
               <Icon name="arrow" size={17} />
             </a>
-            <Avatar name={data?.title ?? 'Cuộc trò chuyện'} tone={data?.kind === 'PROJECT' ? 'purple' : 'blue'} className="size-10 shrink-0 text-xs sm:size-11" />
+            <ConversationAvatar room={data} className="size-10 text-xs sm:size-11" />
             <div className="min-w-0">
               <h2 className="truncate text-sm font-bold tracking-tight sm:text-base">
                 {data?.title ?? 'Cuộc trò chuyện'}
@@ -894,6 +896,12 @@ function Thread({
           {error}
         </p>
       )}
+      {data?.kind === 'DIRECT' && data.peerId && !data.myBlocked && !resource.error && (
+        <ConnectionActions key={data.peerId} userId={data.peerId} inChat chatState={data.connectionState} onChanged={resource.reload} />
+      )}
+      {typeof data?.remainingBeforeFriendship === 'number' && data.canSend && !resource.error && (
+        <p className="px-4 pt-2 text-xs text-muted">Còn {data.remainingBeforeFriendship}/3 tin nhắn trước khi kết bạn.</p>
+      )}
       {data?.canSend && !resource.error ? (
         <ChatComposer
           conversationId={id}
@@ -912,7 +920,9 @@ function Thread({
               ? 'Bạn đã chặn tin nhắn riêng từ tài khoản này.'
               : resource.error
                 ? 'Tạm dừng gửi tin cho đến khi xác nhận lại quyền truy cập.'
-                : 'Cuộc trò chuyện đang chỉ đọc hoặc không thể nhận tin nhắn mới.'}
+                : data.remainingBeforeFriendship === 0 ? (
+                  <>Đã gửi đủ 3 tin nhắn. <a href={'/members/' + data.peerId} className="font-semibold text-accent underline">Mở hồ sơ để kết bạn</a>.</>
+                ) : 'Cuộc trò chuyện đang chỉ đọc hoặc không thể nhận tin nhắn mới.'}
           </p>
         )
       )}

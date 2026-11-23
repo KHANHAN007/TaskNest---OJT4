@@ -1,3 +1,4 @@
+import type { ConnectionState } from '../community/ConnectionsPage';
 import { ApiError, requestBlob, requestForm } from '../../shared/api/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authenticatedAccessToken } from '../auth';
@@ -44,6 +45,8 @@ export type ChatHistory = Conversation & {
   nextBefore: number | null;
   canSend: boolean;
   myBlocked: boolean;
+  connectionState?: ConnectionState;
+  remainingBeforeFriendship?: number | null;
   myReadId: number;
   participants: { userId: string; name: string; readId: number }[];
 };
