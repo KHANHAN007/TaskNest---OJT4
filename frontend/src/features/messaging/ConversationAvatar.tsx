@@ -4,7 +4,7 @@ import type { Conversation } from './messaging.api';
 
 export function ConversationAvatar({ room, className, linked = true }: { room?: Conversation; className: string; linked?: boolean }) {
   if (room?.kind === 'DIRECT' && room.peerId) {
-    const avatar = <UserAvatar userId={room.peerId} name={room.title} publicProfile className={className} />;
+    const avatar = <UserAvatar userId={room.peerId} name={room.title} conversationId={room.id} publicProfile className={className} />;
     if (!linked) return avatar;
     return (
       <a

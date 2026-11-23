@@ -794,6 +794,7 @@ function Thread({
         {data && (
           <ChatTimeline
             messages={data.items}
+            conversationId={data.id}
             userId={user}
             unreadAfterId={!before && !around ? unreadAfterId : undefined}
             highlightMessageId={highlightMessageId}

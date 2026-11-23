@@ -365,6 +365,17 @@ public class MessagingService {
         return value instanceof Number number ? number.longValue() : null;
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
+    public byte[] participantAvatar(WorkActor actor, long conversationId, String userId) {
+        var room = access(actor, conversationId, false);
+        if ("DIRECT".equals(room.get("kind"))) {
+            if (!userId.equals(peer(room, actor.userId())) || !"ACCEPTED".equals(connectionState(room, actor.userId())))
+                throw missing();
+        } else if (!participants(room).contains(userId)) {
+            throw missing();
+        }
+        return directory.avatar(userId);
+    }
+
     public void read(WorkActor actor,long id,long message){access(actor,id,true);if(count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?",id,message)!=1)throw invalid("Tin nhắn không thuộc cuộc trò chuyện.");db.update("INSERT INTO chat_reads(conversation_id,user_id,last_message_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE last_message_id=GREATEST(last_message_id,?),read_at=UTC_TIMESTAMP(6)",id,actor.userId(),message,message);}
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void block(WorkActor actor,long id,boolean blocked){var room=access(actor,id,true);if(!"DIRECT".equals(room.get("kind")))throw invalid("Chỉ chặn được cuộc trò chuyện riêng.");String other=peer(room,actor.userId());if(blocked)db.update("INSERT IGNORE INTO chat_blocks(blocker_user_id,blocked_user_id) VALUES(?,?)",actor.userId(),other);else db.update("DELETE FROM chat_blocks WHERE blocker_user_id=? AND blocked_user_id=?",actor.userId(),other);}

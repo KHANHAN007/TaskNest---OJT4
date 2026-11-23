@@ -18,6 +18,7 @@ export function ChatInboxTime({ value, now }: { value?: string; now: Date }) {
 
 export function ChatTimeline({
   messages,
+  conversationId,
   userId,
   unreadAfterId,
   highlightMessageId,
@@ -30,6 +31,7 @@ export function ChatTimeline({
   renderMessage,
 }: {
   messages: ChatMessage[];
+  conversationId: number;
   userId: string;
   unreadAfterId?: number;
   highlightMessageId?: number;
@@ -76,7 +78,7 @@ export function ChatTimeline({
         <div className={'group/message flex items-end gap-1.5 ' + (own ? 'flex-row-reverse' : '')}>
           {!own && /^[0-9a-f-]{36}$/.test(message.sender_user_id) && (
             <a href={'/members/' + message.sender_user_id} aria-label={'Xem hồ sơ ' + message.sender_name} className="mb-5 shrink-0 rounded-full">
-              <UserAvatar userId={message.sender_user_id} name={message.sender_name} publicProfile className="!size-7" />
+              <UserAvatar userId={message.sender_user_id} name={message.sender_name} conversationId={conversationId} publicProfile className="!size-7" />
             </a>
           )}
           <div className={'flex min-w-0 max-w-full flex-col ' + (own ? 'items-end' : 'items-start')}>

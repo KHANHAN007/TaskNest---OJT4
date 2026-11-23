@@ -375,6 +375,7 @@ export function TeamMembersPanel({
                         <UserAvatar
                           userId={member.user_id}
                           name={member.display_name}
+                          teamId={team.id}
                           publicProfile
                         />
                         <span>
