@@ -417,43 +417,61 @@ button {
   outline-offset: 3px;
 }
 
-/* Smooth route and tab enter transitions */
-@keyframes routePageEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Motion shared by routes, controls and overlays. */
+:root {
+  --motion-fast: 150ms;
+  --motion-enter: 220ms;
+  --motion-ease: cubic-bezier(.16, 1, .3, 1);
 }
 
-.route-page-enter {
-  animation: routePageEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: opacity, transform;
-}
-
-@keyframes tabPageEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(4px);
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes motion-enter {
+    from {
+      opacity: 0;
+      transform: translateY(var(--motion-y, 0)) translateX(var(--motion-x, 0)) scale(var(--motion-scale, 1));
+    }
   }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
-.tab-page-enter {
-  animation: tabPageEnter 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: opacity, transform;
+  @keyframes motion-fade {
+    from { opacity: 0; }
+  }
+
+  .route-page-enter {
+    animation: motion-fade var(--motion-enter) ease-out;
+  }
+
+  .tab-page-enter,
+  .motion-dialog[open],
+  .motion-drawer[open],
+  .motion-sheet {
+    animation: motion-enter var(--motion-enter) var(--motion-ease);
+  }
+
+  .tab-page-enter { --motion-y: 4px; }
+  .motion-dialog[open] { --motion-y: 8px; --motion-scale: .98; }
+  .motion-drawer[open] { --motion-x: -16px; }
+  .motion-sheet { --motion-y: 10px; }
+
+  :is(.motion-dialog, .motion-drawer)[open]::backdrop {
+    animation: motion-fade var(--motion-enter) ease-out;
+  }
+
+  .motion-press {
+    transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out,
+      border-color var(--motion-fast) ease-out, scale var(--motion-fast) var(--motion-ease);
+  }
+
+  .motion-press:not(:disabled):active { scale: .98; }
+
+  .workspace-area-hint {
+    transition: opacity var(--motion-fast) ease-out, visibility var(--motion-fast);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .route-page-enter,
-  .tab-page-enter {
-    animation: none !important;
-    transition: none !important;
+  .app-shell :is(.motion-press, .workspace-nav-link, [role="tab"]) {
+    transition: none;
   }
+
+  .app-shell .workspace-nav-link:active { scale: 1; }
 }

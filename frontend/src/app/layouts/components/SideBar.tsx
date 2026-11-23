@@ -152,16 +152,19 @@ function SidebarContent({
               <a
                 key={item.key}
                 href={href}
+                aria-label={item.label}
                 aria-current={active ? 'true' : undefined}
                 onClick={event => {
                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || guest) return;
                   event.preventDefault();
                   if (pathname !== href || search) navigateTo(href);
                 }}
-                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-center text-[10px] font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-accent motion-safe:transition-colors ${active ? 'text-accent' : 'text-muted hover:text-ink'}`}
+                className={`group/area relative flex min-h-11 min-w-0 items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-accent motion-safe:transition-colors ${active ? 'text-accent' : 'text-muted hover:text-ink'}`}
               >
-                <Icon name={item.icon} size={16} />
-                <span>{item.label}</span>
+                <Icon name={item.icon} size={19} />
+                <span aria-hidden="true" className="workspace-area-hint pointer-events-none invisible absolute left-1/2 top-full z-20 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-line bg-surface px-2 py-1 text-xs font-semibold text-ink opacity-0 shadow-panel group-hover/area:visible group-hover/area:opacity-100 group-focus-visible/area:visible group-focus-visible/area:opacity-100">
+                  {item.label}
+                </span>
               </a>
             );
           })}
@@ -297,7 +300,7 @@ export function SideBar({
         ref={dialogRef}
         id="app-sidebar"
         aria-label="Điều hướng chính"
-        className="workspace-sidebar fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(18rem,88vw)] max-w-none border-0 bg-surface p-0 text-ink backdrop:bg-black/40 lg:hidden"
+        className="workspace-sidebar motion-drawer fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(18rem,88vw)] max-w-none border-0 bg-surface p-0 text-ink backdrop:bg-black/40 lg:hidden"
         onCancel={(event) => {
           event.preventDefault();
           onClose();

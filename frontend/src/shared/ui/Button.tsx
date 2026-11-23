@@ -19,7 +19,7 @@ const sizeClasses: Record<ButtonSize, string> = {
 export function Button({ loading = false, size = 'md', variant = 'primary', kind, icon, disabled, children, className = '', type = 'button', ...props }: ButtonProps) {
   return (
     <button {...props} type={type} disabled={disabled || loading} aria-busy={loading || undefined}
-      className={`button ${kind ?? variant} figma-button inline-flex ${sizeClasses[size]} shrink-0 items-center justify-center gap-2 rounded-xl ${variantClasses[kind??variant]} text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}>
+      className={`motion-press button ${kind ?? variant} figma-button inline-flex ${sizeClasses[size]} shrink-0 items-center justify-center gap-2 rounded-xl ${variantClasses[kind??variant]} text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}>
       {loading && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current/40 border-t-current motion-reduce:animate-none" />}
       {icon && !loading && <Icon name={icon} />}
       {children}
