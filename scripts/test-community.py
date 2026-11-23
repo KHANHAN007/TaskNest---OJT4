@@ -365,6 +365,30 @@ def main():
             profile = public + "/teams/" + str(team)
             assert request(profile, token=None)["members"][0]["display_name"] == "Trưởng đội"
             request(profile, body={"name": "Giả mạo", "description": "Không có quyền sửa hồ sơ đội.", "skills": "", "acceptingWork": True, "version": 0}, method="PUT", token="valid-outsider", expected=403)
+            cover = profile + "/cover"
+            request(cover, token=None, expected=404)
+            def upload_cover(image, token="valid-owner", expected=200):
+                boundary = "tasknest-cover-" + uuid.uuid4().hex
+                body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="cover.png"\r\n'
+                        'Content-Type: image/png\r\n\r\n').encode() + image + f'\r\n--{boundary}--\r\n'.encode()
+                return request(cover, token=token, body=body, method="POST",
+                               content_type=f"multipart/form-data; boundary={boundary}", expected=expected)
+
+            png_cover = chat_test_png(b"\x20\x40\x60")
+            upload_cover(png_cover, token=None, expected=401)
+            upload_cover(png_cover, token="valid-outsider", expected=403)
+            upload_cover(b"invalid", expected=400)
+            upload_cover(png_cover)
+            headers, image = request(cover, token=None, raw=True)
+            assert image == png_cover and headers.get_content_type() == "image/png"
+            assert headers["X-Content-Type-Options"] == "nosniff"
+            replacement = chat_test_png(b"\x80\x60\x20")
+            upload_cover(replacement)
+            assert request(cover, token=None, raw=True)[1] == replacement
+            request(cover, token="valid-outsider", method="DELETE", expected=403)
+            request(cover, method="DELETE")
+            request(cover, token=None, expected=404)
+            print("PASS team covers: public read, owner-only upload/replace/remove, and image validation.")
             request(profile + "/people?search=dev", token=None, expected=401)
             request(profile + "/people?search=dev", token="valid-outsider", expected=403)
             assert len(request(profile + "/people?search=dev")) == 2
