@@ -35,16 +35,16 @@ export function AttentionTaskList({ tasks, taskHints }: { tasks: AttentionTask[]
               <li key={task.id}>
                 <a
                   href={`/tasks/${task.id}`}
-                  className="attention-row hover:bg-field focus-visible:outline-2 focus-visible:outline-accent"
+                  className="my-1 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-xl px-2 py-3 hover:bg-field focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <span role="img" aria-label={priority.label} className={`h-9 w-1 shrink-0 rounded-full ${priority.className}`} />
-                  <span className="task-main min-w-0">
-                    <strong className="truncate">{task.title}</strong>
-                    <small className="truncate">{task.projectName} · {task.dueLabel}</small>
+                  <span className="min-w-0">
+                    <strong className="block break-words text-sm">{task.title}</strong>
+                    <small className="mt-1 block break-words text-muted">{task.projectName} · {task.dueLabel}</small>
                     {task.decision && <small className="mt-1 block whitespace-normal text-ink">{task.decision.reasons.join(' · ')}<span className="mt-1 block text-muted">{task.decision.nextStep}</span></small>}
                     <InlineAiHint text={taskHints?.[task.id]} existing={[...(task.decision?.reasons ?? []), task.decision?.nextStep ?? '']} />
                   </span>
-                    <span className="flex flex-wrap gap-1">
+                    <span className="col-start-2 row-start-2 flex flex-wrap gap-1">
                       {task.reasons.map((key) => (
                         <span key={key} className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${reasonConfig[key].className}`}>{reasonConfig[key].label}</span>
                       ))}
@@ -52,7 +52,7 @@ export function AttentionTaskList({ tasks, taskHints }: { tasks: AttentionTask[]
                   <span
                     title={task.assignee.name}
                     aria-label={`Người thực hiện: ${task.assignee.name}`}
-                    className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${avatarTone(task.assignee.initials)}`}
+                    className={`col-start-3 row-start-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${avatarTone(task.assignee.initials)}`}
                   >
                     {task.assignee.initials}
                   </span>

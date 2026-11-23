@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 type DashboardPanelProps = {
+  id?: string;
   title: string;
   description: string;
   viewAllHref: string;
@@ -8,9 +9,9 @@ type DashboardPanelProps = {
 };
 
 // Card shell shared by the dashboard list sections.
-export function DashboardPanel({ title, description, viewAllHref, children }: DashboardPanelProps) {
+export function DashboardPanel({ id, title, description, viewAllHref, children }: DashboardPanelProps) {
   return (
-    <section className="flex flex-col rounded-2xl border border-line bg-surface shadow-panel">
+    <section id={id} className="scroll-mt-20 min-w-0 flex flex-col rounded-2xl border border-line bg-surface shadow-panel">
       <header className="flex items-start justify-between gap-4 px-5 pt-5 pb-4">
         <div className="min-w-0">
           <h2 className="text-base font-semibold">{title}</h2>
