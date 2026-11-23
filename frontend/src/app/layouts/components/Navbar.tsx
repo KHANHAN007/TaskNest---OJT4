@@ -1,11 +1,17 @@
 import type { ReactNode } from 'react';
-import { areaHref, navigateTo } from '../../router/location';
+import { areaHref } from '../../router/location';
 import { usePathname } from '../../router/usePathname';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
 import { useTheme } from '../../../shared/theme/useTheme';
 import type { LayoutUser } from '../layout.types';
 import { Icon } from '../../../shared/ui/Icon';
 import { navigationArea, navigationTitle } from '../navigation';
+
+const workspaceAreas = [
+  { key: 'work', href: '/dashboard', label: 'Làm việc' },
+  { key: 'discovery', href: '/customer-overview', guestHref: '/discovery', label: 'Khám phá' },
+  { key: 'team', href: '/team-management', guestHref: '/login?returnTo=%2Fteam-management', label: 'Quản lý đội' },
+] as const;
 
 type NavbarProps = {
   title?: string;
@@ -39,7 +45,7 @@ export function Navbar({
       ? title
       : navigationTitle(pathname, window.location.search);
   return (
-    <header className="sticky top-0 z-20 flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface/95 px-3 py-2 backdrop-blur sm:px-6 lg:h-[68px] lg:flex-nowrap lg:py-0">
       <button
         type="button"
         onClick={onMenuClick}
@@ -61,14 +67,20 @@ export function Navbar({
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
       </button>
-      <nav aria-label="Khu vực TaskNest" className="hidden min-w-0 items-center gap-1 lg:flex">
-        {[['work', '/dashboard', 'Làm việc'], ['discovery', '/discovery', 'Khám phá'], ['team', '/team-management', 'Quản lý đội']].map(([key, href, label]) => (
-          <a key={key} href={guest && key === 'team' ? '/login?returnTo=%2Fteam-management' : href} aria-current={area === key ? 'true' : undefined} className={'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ' + (area === key ? 'bg-tint text-accent' : 'text-muted hover:bg-panel')}>{label}</a>
+      <nav aria-label="Khu vực TaskNest" className="order-last grid w-full grid-cols-3 gap-1 rounded-xl border border-line bg-panel p-1 lg:order-none lg:w-auto lg:shrink-0">
+        {workspaceAreas.map(item => (
+          <a
+            key={item.key}
+            href={guest && 'guestHref' in item ? item.guestHref : item.href}
+            aria-current={area === item.key ? 'true' : undefined}
+            className={`whitespace-nowrap rounded-lg px-2 py-2 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-accent sm:px-3 sm:text-sm ${area === item.key
+              ? 'bg-tint text-accent ring-1 ring-inset ring-accent/15'
+              : 'text-muted hover:bg-surface hover:text-ink'}`}
+          >
+            {item.label}
+          </a>
         ))}
       </nav>
-      <select aria-label="Chuyển khu vực" className="min-w-0 max-w-27 rounded-lg border border-line bg-surface p-1 text-xs text-ink lg:hidden" value={area} onChange={(event) => navigateTo(event.target.value === 'team' ? '/team-management' : event.target.value === 'discovery' ? '/discovery' : '/dashboard')}>
-        <option value="work">Làm việc</option><option value="discovery">Khám phá</option><option value="team">Quản lý đội</option>
-      </select>
       <span className="hidden min-w-0 truncate text-xs text-muted xl:inline">{pageTitle}</span>
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         {timer && <div className="hidden sm:block">{timer}</div>}
