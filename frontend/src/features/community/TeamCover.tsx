@@ -132,7 +132,8 @@ export function TeamCover({ id, editor }: { id: string; editor?: string }) {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-tint via-panel to-accent/30">
         <CoverImage key={src} src={src} onAvailable={() => setHasCover(true)} className="object-top" />
       </div>
-      <div className="relative h-36 sm:h-56">
+      <div aria-hidden="true" className="cover-hero-fade pointer-events-none absolute inset-0" />
+      <div className="cover-hero-spacer relative">
       {editor && (
         <>
           <Button kind="secondary" size="sm" className="absolute bottom-3 right-3 !bg-surface shadow-md"

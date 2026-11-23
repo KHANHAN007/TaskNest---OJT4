@@ -475,3 +475,35 @@ button {
 
   .app-shell .workspace-nav-link:active { scale: 1; }
 }
+
+
+.cover-hero-card {
+  --cover-hero-height: clamp(12rem, 29vw, 27rem);
+}
+
+.cover-hero-spacer {
+  min-height: var(--cover-hero-height);
+}
+
+.cover-hero-fade {
+  background: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--cover-hero-height) - 6rem),
+    color-mix(in srgb, var(--surface) 70%, transparent) var(--cover-hero-height),
+    color-mix(in srgb, var(--surface) 86%, transparent) calc(var(--cover-hero-height) + 8rem),
+    color-mix(in srgb, var(--surface) 94%, transparent) 100%
+  );
+}
+
+.cover-hero-fade::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--cover-hero-height) - 5rem),
+    #000 calc(var(--cover-hero-height) + 9rem)
+  );
+}

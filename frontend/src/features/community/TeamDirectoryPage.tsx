@@ -591,9 +591,9 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
       {team && (
         <>
           <a href={manage ? "/team-management" : "/teams"} className="text-sm text-accent">{manage ? "← Quản lý đội" : "← Tìm đội phát triển"}</a>
-          <section className={panelClass + ' relative isolate overflow-hidden !p-0'}>
+          <section className={panelClass + ' cover-hero-card relative isolate overflow-hidden !p-0'}>
             <TeamCover key={id} id={id} editor={manage && team.isOwner ? resource.user ?? undefined : undefined} />
-            <div className="relative bg-surface/80 backdrop-blur-xl before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-surface/80 before:to-transparent">
+            <div className="relative">
             <div className="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]">
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -621,7 +621,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
                   detail={team.rating == null ? undefined : `/ 5 · ${team.review_count} đánh giá`} />
               </dl>
             </div>
-            <div aria-label="Thao tác với đội" className="flex flex-wrap items-center gap-2.5 border-t border-line bg-panel/30 px-4 py-3 sm:px-6">
+            <div aria-label="Thao tác với đội" className="flex flex-wrap items-center gap-2.5 border-t border-line/75 px-4 py-3 sm:px-6">
               {manage && memberOfTeam && <ChatLink destination={{ kind: 'team', id }} className="!border-accent !bg-accent !text-on-accent hover:!bg-accent-hover">Chat nội bộ</ChatLink>}
               {resource.user && resource.user !== team.owner_user_id && (
                 <ChatLink destination={{ kind: 'user', id: team.owner_user_id }}>Nhắn cho trưởng đội</ChatLink>
