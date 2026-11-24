@@ -43,16 +43,6 @@ export function RegisterForm({
         >
           Tiếp tục tạo tài khoản
         </Button>
-        <Button
-          kind="ghost"
-          className="w-full"
-          onClick={() => {
-            updateField('accountPurpose', 'UNDECIDED');
-            setStep('account');
-          }}
-        >
-          Để sau
-        </Button>
       </div>
     );
   return (

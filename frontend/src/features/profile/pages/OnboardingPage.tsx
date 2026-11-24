@@ -115,8 +115,9 @@ function OnboardingWizard({
   const [purpose, setPurpose] = useState(
     suggestedPurpose(initial.user.accountPurpose, context, profile),
   );
+  const purposeSaved = ['CLIENT', 'DEVELOPER', 'BOTH'].includes(user.accountPurpose ?? '');
   const [step, setStep] = useState(
-    initial.user.onboardingStatus === 'COMPLETED'
+    (!purposeSaved || initial.user.onboardingStatus === 'COMPLETED')
       ? 0
       : (initial.user.onboardingStep ?? 0),
   );
@@ -173,7 +174,7 @@ function OnboardingWizard({
     version = user.version,
     draftOverride = draft,
   ) {
-    if (busy) return;
+    if (busy || purpose === 'UNDECIDED') return;
     setBusy(true);
     setError('');
     const snapshot = { ...draftOverride, skills: parseProfileTags(skills) };
@@ -241,17 +242,14 @@ function OnboardingWizard({
             Thiết lập tài khoản của bạn
           </h1>
           <p className="mt-2 text-sm text-muted">
-            Hoàn thiện theo nhu cầu của bạn. Bạn có thể để sau và tiếp tục từ
-            trang hồ sơ.
+            Chọn nhu cầu sử dụng trước. Bạn có thể bổ sung thông tin hồ sơ sau.
           </p>
         </div>
-        <Button
-          kind="ghost"
-          disabled={busy}
-          onClick={() => void persist(step, 'DEFERRED')}
-        >
-          Để sau
-        </Button>
+        {purposeSaved && purpose !== 'UNDECIDED' && (
+          <Button kind="ghost" disabled={busy} onClick={() => void persist(step, 'DEFERRED')}>
+            Để sau
+          </Button>
+        )}
       </div>
       <ol
         aria-label="Tiến độ thiết lập"
