@@ -1,3 +1,6 @@
+import { CoverImage } from './TeamCover';
+import { ProposalPlan } from './ProposalPlan';
+import { planSections, readProposalPlan } from './proposal-plan';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { PostImagePicker, PostMedia, RequestImageSlideshow } from './PostMedia';
 import type { ProfessionalProfile } from '../profile/model/professional-profile';
@@ -32,6 +35,7 @@ import {
   dateLabel,
   useCommunityResource,
   type MyTeams,
+  type TeamProfile,
 } from './community.api';
 import {
   readRequestDraft,
@@ -72,7 +76,9 @@ function RequestDirectory() {
   const resource = useCommunityResource<MarketplacePageResult<CustomerRequest>>(
     `community/${view === 'mine' ? 'my-requests' : 'requests'}?search=${encodeURIComponent(query)}&page=${page}`,
   );
-  const profile = useCommunityResource<ProfessionalProfile>(resource.user ? 'community/profile' : null);
+  const profile = useCommunityResource<ProfessionalProfile>(resource.user && view === 'all' ? 'community/profile' : null);
+  const myTeams = useCommunityResource<MyTeams>(resource.user && view === 'all' ? 'community/me' : null);
+  const ownedTeams = myTeams.data?.teams.filter(team => team.owner_user_id === resource.user) ?? [];
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-tint via-panel to-surface px-5 py-6 shadow-panel sm:px-8 sm:py-8">
@@ -189,18 +195,17 @@ function RequestDirectory() {
                     <span className="rounded-full bg-tint px-2.5 py-1 text-[11px] font-semibold text-accent">
                       {requestStatuses[request.status]}
                     </span>
-                    {(() => {
+                    {view === 'all' && (() => {
                       const saved = getSavedMatchingSkills(resource.user, profile.data);
-                      const match = computeSkillMatch(request.skills, saved.skills);
+                      const matches = ownedTeams.map(team => ({ name: team.name, match: computeSkillMatch(request.skills, team.skills) }));
+                      const best = matches.filter(item => item.match.assessable).sort((left, right) => right.match.score - left.match.score)[0];
+                      const match = best?.match ?? computeSkillMatch(request.skills, saved.skills);
+                      if (!match.assessable) return null;
                       return (
-                        <span
-                          className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                            match.score >= 70
-                              ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                          }`}
-                        >
-                          ✦ {match.summaryLabel}
+                        <span title={match.matchedSkills.length ? 'Kỹ năng khớp: ' + match.matchedSkills.join(', ') : undefined} className="rounded-full border border-line bg-panel px-2.5 py-1 text-[11px] font-semibold text-muted">
+                          {best ? best.name : 'Hồ sơ của bạn'} · {match.matchedSkills.length
+                            ? 'Khớp ' + match.matchedSkills.length + '/' + (match.matchedSkills.length + match.missingSkills.length) + ' kỹ năng'
+                            : 'Chưa có kỹ năng trùng khớp'}
                         </span>
                       );
                     })()}
@@ -943,7 +948,10 @@ function RequestProposals({
       : null,
   );
   const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState<Proposal | null>(null);
+  const [previewId, setPreviewId] = useState<number | null>(null);
+  const [confirmChoice, setConfirmChoice] = useState(false);
+  const preview = proposals.data?.items.find(proposal => proposal.id === previewId);
+  const teamProfile = useCommunityResource<TeamProfile>(preview ? 'community/teams/' + preview.team_id : null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const ownedTeams =
@@ -959,7 +967,7 @@ function RequestProposals({
         { version: proposal.version },
         'PUT',
       );
-      setConfirm(null);
+      setPreviewId(null);
       await proposals.reload();
       await onChanged();
       if (action === 'accept') {
@@ -990,7 +998,7 @@ function RequestProposals({
           Tải dữ liệu mới
         </Button>
       </div>
-      {message && (
+      {message && !preview && (
         <p role="status" className="rounded-xl bg-panel p-3 text-sm">
           {message}
         </p>
@@ -1030,9 +1038,7 @@ function RequestProposals({
                     Chi phí đề xuất cao hơn ngân sách tối đa đang công bố.
                   </p>
                 )}
-              <p className="whitespace-pre-wrap break-words text-sm leading-7">
-                {proposal.plan}
-              </p>
+              {!request.isOwner && <ProposalPlan plan={proposal.plan} />}
               {proposal.request_version !== request.version &&
                 request.status !== 'AWARDED' && (
                   <p className="text-sm text-warning">
@@ -1040,16 +1046,15 @@ function RequestProposals({
                     mới trước khi khách hàng chọn.
                   </p>
                 )}
-              {request.status === 'OPEN' && proposal.status === 'SUBMITTED' && (
+              {(request.isOwner || (request.status === 'OPEN' && proposal.status === 'SUBMITTED')) && (
                 <div className="flex flex-wrap gap-2">
                   {request.isOwner ? (
-                    <Button
-                      disabled={
-                        proposal.request_version !== request.version || busy
-                      }
-                      onClick={() => setConfirm(proposal)}
-                    >
-                      Xem và chọn đội
+                    <Button kind="secondary" icon="users" aria-haspopup="dialog" onClick={() => {
+                      setMessage('');
+                      setConfirmChoice(false);
+                      setPreviewId(proposal.id);
+                    }}>
+                      Xem đội và đề xuất
                     </Button>
                   ) : (
                     proposal.team_owner === user && (
@@ -1100,34 +1105,47 @@ function RequestProposals({
           />
         </>
       )}
-      {confirm && (
-        <div className={panelClass + ' space-y-4 border-accent'}>
-          <h3 className="font-semibold">Chọn {confirm.team_name} thực hiện</h3>
-          <p className="text-sm">
-            Chi phí đề xuất {money(confirm.amount)} ·{' '}
-            {dateLabel(confirm.starts_on)} – {dateLabel(confirm.ends_on)}.
-          </p>
-          <p className="text-sm leading-6 text-muted">
-            Hệ thống tạo dự án với bạn là khách hàng, chủ đội quản lý triển khai
-            và thành viên đội tham gia. Đề xuất và yêu cầu được giữ lại làm cơ
-            sở hợp tác.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              loading={busy}
-              onClick={() => void execute(confirm, 'accept')}
-            >
-              Chọn đội & tạo dự án
-            </Button>
-            <Button
-              kind="secondary"
-              disabled={busy}
-              onClick={() => setConfirm(null)}
-            >
-              Quay lại
-            </Button>
+      {preview && (
+        <Modal open onClose={() => { if (!busy) setPreviewId(null); }} title={preview.team_name} maxWidth="xl" scrollBody>
+          <div className="space-y-4">
+            {teamProfile.error ? (
+              <LoadError error={teamProfile.error} reload={teamProfile.reload} />
+            ) : !teamProfile.data ? (
+              <p role="status" className="text-sm text-muted">Đang tải hồ sơ đội…</p>
+            ) : (
+              <section className="overflow-hidden rounded-2xl border border-line bg-panel/60">
+                <div className="relative h-28 bg-gradient-to-br from-tint to-panel">
+                  <CoverImage src={'/api/work/community/teams/' + preview.team_id + '/cover'} />
+                </div>
+                <div className="space-y-3 p-4">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6">{teamProfile.data.description || 'Đội chưa thêm giới thiệu.'}</p>
+                  <p className="text-sm font-semibold">{teamProfile.data.member_count} thành viên · {teamProfile.data.completed_projects} dự án đã nghiệm thu · {teamProfile.data.rating == null ? 'Chưa có đánh giá' : Number(teamProfile.data.rating).toFixed(1) + '/5 sao'}</p>
+                  {teamProfile.data.skills && <p className="break-words text-sm text-muted">{teamProfile.data.skills}</p>}
+                  {teamProfile.data.members.length > 0 && (
+                    <p className="text-sm text-muted"><strong className="text-ink">Thành viên</strong> · {teamProfile.data.members.slice(0, 5).map(member => member.display_name).join(', ')}{teamProfile.data.members.length > 5 && '…'}</p>
+                  )}
+                  <a href={'/teams/' + preview.team_id} target="_blank" rel="noreferrer" className="inline-block text-sm font-semibold text-accent">Mở hồ sơ đầy đủ của đội ↗</a>
+                </div>
+              </section>
+            )}
+            <p className="text-sm font-semibold">{money(preview.amount)} · {dateLabel(preview.starts_on)} – {dateLabel(preview.ends_on)}</p>
+            <ProposalPlan plan={preview.plan} />
+            {message && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm text-danger">{message}</p>}
+            {request.status === 'OPEN' && preview.status === 'SUBMITTED' && (
+              preview.request_version !== request.version ? (
+                <p className="text-sm text-warning">Chờ đội gửi lại đề xuất theo phiên bản mới của yêu cầu.</p>
+              ) : confirmChoice ? (
+                <div className="space-y-3 rounded-xl border border-accent/30 bg-tint p-4">
+                  <p className="text-sm">Xác nhận chọn {preview.team_name} với chi phí {money(preview.amount)}. TaskNest sẽ tạo dự án và lưu đề xuất làm thỏa thuận hợp tác.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button loading={busy} onClick={() => void execute(preview, 'accept')}>Xác nhận và tạo dự án</Button>
+                    <Button kind="secondary" disabled={busy} onClick={() => setConfirmChoice(false)}>Quay lại</Button>
+                  </div>
+                </div>
+              ) : teamProfile.data && <Button onClick={() => setConfirmChoice(true)}>Chọn đội này</Button>
+            )}
           </div>
-        </div>
+        </Modal>
       )}
       {!request.isOwner && request.status === 'OPEN' && (
         <>
@@ -1228,7 +1246,13 @@ function ProposalFormFields({
   proposal?: Proposal;
   onSaved: () => Promise<void>;
 }) {
-  const [plan, setPlan] = useComposerField('plan', proposal?.plan ?? '');
+  const [legacyPlan] = useComposerField('plan', proposal?.plan ?? '');
+  const initial = readProposalPlan(legacyPlan);
+  const [scope, setScope] = useComposerField('scope', initial.scope);
+  const [approach, setApproach] = useComposerField('approach', initial.approach);
+  const [milestones, setMilestones] = useComposerField('milestones', initial.milestones);
+  const sections = { scope, approach, milestones };
+  const setters = { scope: setScope, approach: setApproach, milestones: setMilestones };
   const [amount, setAmount] = useComposerField(
     'amount',
     proposal?.amount == null ? '' : String(proposal.amount),
@@ -1248,6 +1272,9 @@ function ProposalFormFields({
     start?: string;
     end?: string;
     plan?: string;
+    scope?: string;
+    approach?: string;
+    milestones?: string;
   }>({});
   const composer = useComposerStatus(busy, error);
   async function save(event: FormEvent) {
@@ -1266,14 +1293,11 @@ function ProposalFormFields({
     } else if (start && end < start) {
       errors.end = 'Ngày bàn giao không được trước ngày bắt đầu.';
     }
-    const trimmedPlan = plan.trim();
-    if (!trimmedPlan) {
-      errors.plan = 'Vui lòng điền vào trường này.';
-    } else if (trimmedPlan.length < 20) {
-      errors.plan = 'Nội dung đề xuất cần tối thiểu 20 ký tự.';
-    } else if (trimmedPlan.length > 4000) {
-      errors.plan = 'Nội dung đề xuất không được vượt quá 4000 ký tự.';
+    for (const { key } of planSections) {
+      if (!sections[key].trim()) errors[key] = 'Vui lòng điền nội dung cho phần này.';
     }
+    const plan = planSections.map(({ key, title }) => '## ' + title + '\n' + sections[key].trim()).join('\n\n');
+    if (plan.length > 4000) errors.plan = 'Tổng nội dung đề xuất không được vượt quá 4000 ký tự.';
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -1354,20 +1378,17 @@ function ProposalFormFields({
             }}
           />
         </div>
-        <TextAreaField
-          label="Phạm vi, cách thực hiện và các mốc bàn giao"
-          rows={6}
-          required
-          maxLength={4000}
-          value={plan}
-          error={fieldErrors.plan}
-          onChange={(event) => {
-            setPlan(event.target.value);
-            if (fieldErrors.plan)
-              setFieldErrors((prev) => ({ ...prev, plan: undefined }));
-          }}
-          placeholder="Nêu các chức năng cam kết, mốc bàn giao, tiêu chí nghiệm thu và nhân sự dự kiến."
-        />
+        {planSections.map(({ key, title, hint }) => (
+          <div key={key} className="rounded-xl border border-line bg-panel/40 p-3">
+            <TextAreaField label={title} rows={3} required maxLength={4000}
+              value={sections[key]} error={fieldErrors[key]} placeholder={hint}
+              onChange={event => {
+                setters[key](event.target.value);
+                setFieldErrors(previous => ({ ...previous, [key]: undefined, plan: undefined }));
+              }} />
+          </div>
+        ))}
+        {fieldErrors.plan && <p role="alert" className="text-sm text-danger">{fieldErrors.plan}</p>}
         <p className="text-xs text-muted">
           Đề xuất chỉ được khách hàng và chủ đội xem. Bạn có thể cập nhật hoặc
           rút trước khi khách hàng chọn đội.

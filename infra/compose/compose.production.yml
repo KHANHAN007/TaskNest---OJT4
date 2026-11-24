@@ -23,6 +23,7 @@ services:
     healthcheck:
       <<: *startup
   work-service:
+    mem_limit: 1g
     image: ${IMAGE_PREFIX:?Missing image registry}/work-service:${RELEASE_SHA:?Missing release SHA}
     healthcheck:
       <<: *startup

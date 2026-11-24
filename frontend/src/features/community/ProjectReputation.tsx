@@ -1,3 +1,4 @@
+import { Icon } from '../../shared/ui/Icon';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
 import { useState } from 'react';
@@ -28,7 +29,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
   const [teamId, setTeamId] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [publish, setPublish] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ text: string; failed: boolean; completion: boolean }>();
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const teams =
@@ -46,8 +47,9 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
     success: string,
     propagate = false,
   ) {
+    if (busy) return;
     setBusy(true);
-    setMessage('');
+    setMessage(undefined);
     try {
       await communityRequest(
         `projects/${project.id}/reputation${path}`,
@@ -57,9 +59,9 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
       );
       await resource.reload();
       window.dispatchEvent(new Event('tasknest:sync'));
-      setMessage(success);
+      setMessage({ text: success, failed: false, completion: path === '/complete' });
     } catch (error) {
-      setMessage(errorMessage(error));
+      setMessage({ text: errorMessage(error), failed: true, completion: path === '/complete' });
       if (propagate) throw error;
     } finally {
       setBusy(false);
@@ -82,12 +84,20 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
         </p>
       </div>
       {message && (
-        <p
-          role="status"
-          className="rounded-xl border border-line bg-panel p-3 text-sm"
-        >
-          {message}
-        </p>
+        <div role={message.failed ? 'alert' : 'status'}
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${message.failed ? 'border-danger/25 bg-danger-soft text-danger' : 'border-accent/25 bg-tint text-ink'}`}>
+          <Icon name={message.failed ? 'alert' : 'check'} size={20} />
+          <div className="min-w-0 space-y-2">
+            {message.completion && <p className="font-bold">{message.failed ? 'Chưa thể nghiệm thu dự án' : 'Nghiệm thu thành công'}</p>}
+            <p>{message.text}</p>
+            {message.failed && message.completion && (
+              <div className="flex flex-wrap gap-3 font-semibold text-accent">
+                <a href={`/projects/${project.id}?tab=milestones`}>Kiểm tra mốc bàn giao →</a>
+                <a href={`/projects/${project.id}?tab=tasks`}>Kiểm tra nhiệm vụ →</a>
+              </div>
+            )}
+          </div>
+        </div>
       )}
       {!data.configured ? (
         <section className={panelClass + ' space-y-4'}>
@@ -175,7 +185,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
         </section>
       ) : (
         <>
-          <section className={panelClass + ' space-y-4'}>
+          <section className={panelClass + ' space-y-4 rounded-3xl shadow-panel'}>
             <div className="flex flex-wrap justify-between gap-3">
               <div>
                 <h3 className="font-semibold">
@@ -187,7 +197,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                   Khách hàng · {data.customer_name}
                 </p>
               </div>
-              <span className="text-sm font-semibold">
+              <span className="self-start rounded-full bg-tint px-3 py-1 text-xs font-bold text-accent">
                 {data.status === 'PROPOSED'
                   ? 'Chờ khách hàng xác nhận'
                   : data.status === 'ACTIVE'
@@ -236,11 +246,13 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                   );
                 }}
               >
-                <p className="text-sm">
-                  Xác nhận sản phẩm đã được bàn giao và đáp ứng thỏa thuận. Hệ
-                  thống kiểm tra tất cả nhiệm vụ đã hoàn thành hoặc hủy trước
-                  khi ghi nhận nghiệm thu.
-                </p>
+                <div className="rounded-2xl border border-line bg-panel/60 p-4 text-sm">
+                  <h4 className="font-bold">Điều kiện nghiệm thu</h4>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
+                    <li><a className="font-semibold text-accent" href={`/projects/${project.id}?tab=milestones`}>Mốc bàn giao</a> đã được chấp nhận hoặc thống nhất hủy.</li>
+                    <li><a className="font-semibold text-accent" href={`/projects/${project.id}?tab=tasks`}>Nhiệm vụ</a> đã hoàn thành hoặc hủy, với ít nhất một nhiệm vụ hoàn thành.</li>
+                  </ul>
+                </div>
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" required className="mt-1" />
                   Tôi xác nhận nghiệm thu dự án.
@@ -406,10 +418,10 @@ function ReviewForm({
   onSave: (body: unknown) => Promise<void>;
 }) {
   const [scores, setScores] = useComposerField('scores', {
-    quality: review?.quality ?? 5,
-    schedule: review?.schedule ?? 5,
-    communication: review?.communication ?? 5,
-    support: review?.support ?? 5,
+    quality: review?.quality ?? 0,
+    schedule: review?.schedule ?? 0,
+    communication: review?.communication ?? 0,
+    support: review?.support ?? 0,
   });
   const [comment, setComment] = useComposerField(
     'comment',
@@ -451,30 +463,24 @@ function ReviewForm({
         });
       }}
     >
-      <h3 className="text-lg font-semibold">
-        {review ? 'Cập nhật đánh giá của bạn' : 'Đánh giá đội thực hiện'}
-      </h3>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {Object.entries(labels).map(([key, label]) => (
-          <label key={key} className="text-sm">
-            {label}
-            <select
-              className={inputClass}
-              value={scores[key as keyof typeof scores]}
-              onChange={(event) =>
-                setScores((current) => ({
-                  ...current,
-                  [key]: Number(event.target.value),
-                }))
-              }
-            >
-              {[5, 4, 3, 2, 1].map((score) => (
-                <option key={score} value={score}>
-                  {score} sao
-                </option>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {(Object.keys(labels) as Array<keyof typeof labels>).map(key => (
+          <fieldset key={key} disabled={busy} className="relative min-w-0 rounded-2xl border border-line bg-panel/40 p-3 pt-8">
+            <legend className="absolute top-3 px-0 text-sm font-semibold">{labels[key]}</legend>
+            <div className="mt-1 flex items-center">
+              {[1, 2, 3, 4, 5].map(score => (
+                <label key={score} className="cursor-pointer">
+                  <input type="radio" required name={key} value={score} checked={scores[key] === score}
+                    onChange={() => setScores(current => ({ ...current, [key]: score }))} className="peer sr-only" />
+                  <span aria-hidden="true" className={`grid size-9 place-items-center rounded-lg text-2xl transition-colors hover:bg-tint peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${score <= scores[key] ? 'text-amber-600 dark:text-amber-300' : 'text-muted'}`}>
+                    {score <= scores[key] ? '★' : '☆'}
+                  </span>
+                  <span className="sr-only">{score} sao</span>
+                </label>
               ))}
-            </select>
-          </label>
+            </div>
+            <p className="mt-1 text-xs text-muted">{scores[key] ? scores[key] + '/5 sao' : 'Chọn số sao'}</p>
+          </fieldset>
         ))}
       </div>
       <label className="block text-sm">
