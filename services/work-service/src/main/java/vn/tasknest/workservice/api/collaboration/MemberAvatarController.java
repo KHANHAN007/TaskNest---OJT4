@@ -47,6 +47,11 @@ public class MemberAvatarController {
         return avatarResponse(chat.participantAvatar(actor, conversationId, userId.toString()));
     }
 
+    @GetMapping("/api/work/community/members/{userId}/avatar")
+    public ResponseEntity<byte[]> connectedAvatar(@AuthenticationPrincipal WorkActor actor, @PathVariable UUID userId) {
+        return avatarResponse(chat.connectedAvatar(actor, userId.toString()));
+    }
+
     private ResponseEntity<byte[]> avatarResponse(byte[] image) {
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore().cachePrivate())
             .header("X-Content-Type-Options", "nosniff").body(image);

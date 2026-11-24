@@ -145,12 +145,17 @@ def check_messaging(request, sql, project, team):
     assert request(room, token='valid-member')['remainingBeforeFriendship'] == 3
     assert request(room + '/messages', body=duplicate, expected=201) == ids[0]
     send_chat_image(request, room, png, expected=409)
+    profile_avatar = f"/api/work/community/members/{base.MEMBER}/avatar"
+    request(profile_avatar, token=None, expected=401)
+    request(profile_avatar, expected=404)
     connections = '/api/work/community/connections/'
     request(connections + base.MEMBER, body={'action': 'REQUEST'}, method='PUT')
     outgoing = request(room)
     assert not outgoing['canSend'] and outgoing['connectionState'] == 'OUTGOING'
     assert request(room, token='valid-member')['connectionState'] == 'INCOMING'
     request(connections + base.OWNER, token='valid-member', body={'action': 'ACCEPT'}, method='PUT')
+    assert request(profile_avatar, raw=True)[1] == png
+    request(profile_avatar, token='valid-outsider', expected=404)
     accepted = request(room)
     avatar = f"{chat}/{direct}/participants/{base.MEMBER}/avatar"
     assert request(avatar, raw=True)[1] == png

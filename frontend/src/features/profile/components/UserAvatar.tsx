@@ -8,6 +8,7 @@ export function UserAvatar({
   projectId,
   teamId,
   conversationId,
+  connectedProfile = false,
   publicProfile = false,
   ...props
 }: ComponentProps<typeof Avatar> & {
@@ -15,6 +16,7 @@ export function UserAvatar({
   projectId?: string;
   teamId?: number | string;
   conversationId?: number | string;
+  connectedProfile?: boolean;
   publicProfile?: boolean;
 }) {
   const session = useSession();
@@ -36,9 +38,12 @@ export function UserAvatar({
       : projectId
         ? `/api/work/projects/${encodeURIComponent(projectId)}/members/${memberId}/avatar`
         : undefined;
-  const key = `${scopedPath}/${userId}/${version}/${publicProfile}`;
+  const friendPath = connectedProfile && session.status === 'authenticated'
+    ? `/api/work/community/members/${memberId}/avatar`
+    : undefined;
+  const key = `${scopedPath}/${friendPath}/${userId}/${version}/${publicProfile}`;
   useEffect(() => {
-    if (!userId || (!self && !scopedPath && !publicProfile)) return;
+    if (!userId || (!self && !scopedPath && !friendPath && !publicProfile)) return;
     if (self && !selfHasAvatar) return;
     let active = true;
     let url: string | undefined;
@@ -46,10 +51,11 @@ export function UserAvatar({
     async function load() {
       if (self)
         return requestBlob('/api/identity/profile/avatar', await authenticatedAccessToken());
-      if (scopedPath) {
+      for (const path of [scopedPath, friendPath]) {
+        if (!path) continue;
         try {
           const token = await authenticatedAccessToken();
-          return await requestBlob(scopedPath, token);
+          return await requestBlob(path, token);
         } catch (error) {
           if (!publicProfile) throw error;
         }
@@ -73,6 +79,7 @@ export function UserAvatar({
   }, [
     userId,
     scopedPath,
+    friendPath,
     memberId,
     key,
     self,

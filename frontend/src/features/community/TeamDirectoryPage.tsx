@@ -592,7 +592,8 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
         <>
           <a href={manage ? "/team-management" : "/teams"} className="text-sm text-accent">{manage ? "← Quản lý đội" : "← Tìm đội phát triển"}</a>
           <section className={panelClass + ' cover-hero-card relative isolate overflow-hidden !p-0'}>
-            <TeamCover key={id} id={id} editor={manage && team.isOwner ? resource.user ?? undefined : undefined} />
+            <TeamCover key={id} id={id} editor={manage && team.isOwner ? resource.user ?? undefined : undefined}
+              coverAction={<LikeButton type="TEAM" id={id} liked={team.liked} count={team.likes} onChanged={resource.reload} />} />
             <div className="relative">
             <div className="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]">
               <div className="min-w-0">
@@ -643,9 +644,6 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
               {manage && memberOfTeam && !team.isOwner && (
                 <Button kind="ghost" size="sm" className="!min-h-10 !text-danger" disabled={membershipBusy} onClick={() => setMembershipTarget('self')}>Rời đội</Button>
               )}
-              <div className="sm:ml-auto">
-                <LikeButton type="TEAM" id={id} liked={team.liked} count={team.likes} onChanged={resource.reload} />
-              </div>
               {membershipError && <p role="alert" className="basis-full text-sm text-danger">{membershipError}</p>}
             </div>
             </div>
@@ -769,6 +767,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
 }
 function MemberDetails({ id }: { id: string }) {
   const [page, setPage] = useState(0);
+  const [avatarRevision, refreshAvatar] = useState(0);
   const resource = useCommunityResource<MemberProfile>(
     `community/members/${id}?page=${page}`,
   );
@@ -784,7 +783,8 @@ function MemberDetails({ id }: { id: string }) {
           <a href="/teams" className="text-sm text-accent">
             ← Khám phá đội dev
           </a>
-          <ProfileHero key={id} userId={id} name={member.display_name} projectId={projectId}
+          <ProfileHero key={id} userId={id} name={member.display_name} projectId={projectId} avatarRevision={avatarRevision}
+            coverAction={!member.connectionOnly && <LikeButton type="MEMBER" id={id} count={member.likes} liked={member.liked} onChanged={resource.reload} />}
             headline={member.professional?.headline} subtitle={<>
             <p>{member.completedProjects ?? 0} dự án đã đóng góp · {member.recognitionCount} ghi nhận từ khách hàng</p>
           </>}>
@@ -792,13 +792,10 @@ function MemberDetails({ id }: { id: string }) {
               {resource.user && resource.user !== id && (
                 <>
                   {!teamContext && <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>}
-                  <ConnectionActions userId={id} whenFriends={teamContext === 'management'
+                  <ConnectionActions userId={id} onChanged={() => refreshAvatar(value => value + 1)} whenFriends={teamContext === 'management'
                     ? <ChatLink destination={{ kind: 'user', id }}>Nhắn tin</ChatLink>
                     : undefined} />
                 </>
-              )}
-              {!member.connectionOnly && (
-                <LikeButton type="MEMBER" id={id} count={member.likes} liked={member.liked} onChanged={resource.reload} />
               )}
             </div>
           </ProfileHero>

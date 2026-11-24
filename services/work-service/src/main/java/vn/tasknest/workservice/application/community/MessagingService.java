@@ -364,6 +364,16 @@ public class MessagingService {
     private Long nullableLong(Object value) {
         return value instanceof Number number ? number.longValue() : null;
     }
+    public byte[] connectedAvatar(WorkActor actor, String userId) {
+        permissions.requireVerified(actor);
+        String viewer = actor.userId();
+        if (blocked(viewer, userId) || blocked(userId, viewer) || count("""
+            SELECT COUNT(*) FROM account_connections
+            WHERE user_low=LEAST(?,?) AND user_high=GREATEST(?,?) AND status='ACCEPTED'
+            """, viewer, userId, viewer, userId) != 1) throw missing();
+        return directory.avatar(userId);
+    }
+
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public byte[] participantAvatar(WorkActor actor, long conversationId, String userId) {
         var room = access(actor, conversationId, false);
