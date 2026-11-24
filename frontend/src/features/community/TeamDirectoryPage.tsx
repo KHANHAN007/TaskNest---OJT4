@@ -683,41 +683,47 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
           )}
           <section id="team-members" aria-labelledby="team-members-heading" className="scroll-mt-24">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="team-members-heading" className="text-xl font-semibold">Thành viên <span className="ml-1 text-sm text-muted">{team.member_count}</span></h2>
-              {manage && team.isOwner && <a href="#team-roster" className="text-sm font-semibold text-accent">Quản lý nhân sự →</a>}
+              <h2 id="team-members-heading" className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+                Thành viên <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-accent">{team.member_count}</span>
+              </h2>
+              {manage && team.isOwner && <a href="#team-roster" className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-accent hover:bg-tint">Quản lý nhân sự →</a>}
             </div>
             <div className={manage ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-4" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
               {team.members.map(member => {
                 const owner = member.user_id === team.owner_user_id;
                 const profile = '/members/' + member.user_id + (manage ? '?fromTeam=management' : '?fromTeam=public');
                 return (
-                  <article key={member.user_id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-panel">
+                  <article key={member.user_id} className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-panel hover:border-accent/35 motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5">
                     <a href={profile} className="group block flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
-                      <div className="relative h-24 bg-gradient-to-br from-tint via-panel to-accent/25">
+                      <div className="relative h-28 bg-gradient-to-br from-accent/30 via-tint to-panel">
                         <MemberCover userId={member.user_id} own={member.user_id === resource.user} />
+                        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-transparent from-30% to-surface" />
                       </div>
-                      <div className="relative -mt-7 px-4 pb-4">
+                      <div className="relative -mt-11 px-4 pb-4">
                         <UserAvatar userId={member.user_id} name={member.display_name} teamId={manage && memberOfTeam ? id : undefined} publicProfile
-                          className="!size-14 border-4 border-surface" />
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <h3 className="break-words font-semibold group-hover:text-accent">{member.display_name}</h3>
+                          className="!size-16 border-4 border-surface shadow-sm" />
+                        <div className="mt-2.5 flex flex-col items-start gap-1.5">
+                          <h3 className="break-words text-base font-bold tracking-tight group-hover:text-accent">{member.display_name}</h3>
                           {owner && <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-accent">Trưởng đội</span>}
                         </div>
                         {member.specialty && <p className="mt-1 break-words text-sm text-muted">{member.specialty}</p>}
-                        <p className="mt-3 text-xs text-muted">{member.likes} lượt thích · {member.recognitions} ghi nhận từ khách hàng</p>
+                        <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                          <span><strong className="text-ink">{member.likes}</strong> lượt thích</span>
+                          <span><strong className="text-ink">{member.recognitions}</strong> ghi nhận từ khách hàng</span>
+                        </p>
                       </div>
                     </a>
                     {manage && (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
-                        <a href={profile} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-accent hover:bg-tint">
+                      <div className="flex items-center gap-1.5 border-t border-line bg-panel/45 px-3 py-2.5">
+                        <a href={profile} className="mr-auto inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-accent hover:bg-tint">
                           <Icon name="person" size={14} /> Xem hồ sơ
                         </a>
                         {resource.user && resource.user !== member.user_id && Boolean(member.can_message) && (
-                          <ChatLink destination={{ kind: 'user', id: member.user_id }} className="!min-h-9 !px-2.5 !py-1.5">Nhắn tin</ChatLink>
+                          <ChatLink destination={{ kind: 'user', id: member.user_id }} iconOnly title="Nhắn tin" className="!size-10 !shrink-0 !p-0">Nhắn tin</ChatLink>
                         )}
                         {team.isOwner && !owner && (
-                          <Button kind="ghost" size="sm" className="ml-auto !text-danger" disabled={membershipBusy}
-                            onClick={() => setMembershipTarget(member.user_id)}>Gỡ khỏi đội</Button>
+                          <Button kind="ghost" size="sm" icon="close" className="!size-10 !shrink-0 !p-0 !text-danger hover:!bg-danger/10" title="Gỡ khỏi đội" disabled={membershipBusy}
+                            onClick={() => setMembershipTarget(member.user_id)}><span className="sr-only">Gỡ {member.display_name} khỏi đội</span></Button>
                         )}
                       </div>
                     )}

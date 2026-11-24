@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../shared/ui/Button';
+import { Icon } from '../../shared/ui/Icon';
 import { Modal } from '../../shared/ui/Modal';
 import { UserAvatar } from '../profile/components/UserAvatar';
 import {
@@ -7,7 +8,6 @@ import {
   dateLabel,
   errorMessage,
   inputClass,
-  panelClass,
   useCommunityResource,
   type TeamProfile,
 } from './community.api';
@@ -131,16 +131,15 @@ export function TeamMembersPanel({
     }
   }
   return (
-    <section className={panelClass + ' space-y-4'}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">Mời và bố trí thành viên</h2>
-          <p className="mt-2 text-sm text-muted">
-            Mời người vào đội hoặc phân bổ thành viên vào dự án đang triển khai.
-          </p>
+    <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-panel">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-gradient-to-br from-tint via-panel/60 to-surface p-4 sm:p-6">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-surface text-accent shadow-sm"><Icon name="users" size={21} /></span>
+          <h2 className="text-xl font-bold tracking-tight">Mời và bố trí thành viên</h2>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
+            icon="plus"
             aria-haspopup="dialog"
             onClick={() => openInvite()}
           >
@@ -162,15 +161,15 @@ export function TeamMembersPanel({
         </div>
       </div>
       {notice && (
-        <p role="status" className="text-sm text-accent">
+        <p role="status" className="mx-4 mt-4 rounded-xl bg-tint px-4 py-3 text-sm text-accent sm:mx-6">
           {notice}
         </p>
       )}
-      <div className="grid gap-5 border-t border-line pt-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.48fr)]">
         <div className="min-w-0 space-y-3">
           <div>
-            <h3 className="font-semibold">Ứng viên phù hợp</h3>
-            <p className="mt-1 text-sm text-muted">Những người đang tìm đội và có kỹ năng phù hợp với vị trí tuyển dụng hoặc chuyên môn của đội.</p>
+            <h3 className="text-base font-bold">Ứng viên phù hợp</h3>
+            <p className="mt-1 text-sm text-muted">Gợi ý dựa trên kỹ năng của đội và các vị trí đang tuyển.</p>
           </div>
           {recommendations.error ? (
             <p role="alert" className="text-sm text-muted">{recommendations.error}{' '}
@@ -180,37 +179,35 @@ export function TeamMembersPanel({
             recommendations.data.length ? (
               <ul className="grid gap-3">
                 {recommendations.data.map(person => {
-                  const fit = Math.round(person.matchedCount / Math.max(1, person.requiredCount) * 100);
+                  const fit = Math.min(100, Math.round(person.matchedCount / Math.max(1, person.requiredCount) * 100));
                   return (
                     <li key={person.userId}
-                      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-panel motion-safe:transition-[translate,box-shadow,border-color] motion-safe:duration-200 hover:border-accent/35 motion-safe:hover:-translate-y-0.5">
-                      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 bg-gradient-to-br from-tint via-surface to-surface" />
-                      <div className="relative flex flex-1 flex-col gap-4 p-4 sm:p-5">
+                      className="rounded-2xl border border-line bg-panel/40 p-4 hover:border-accent/35 motion-safe:transition-colors sm:p-5">
+                      <div className="flex items-start justify-between gap-3">
                         <a href={'/members/' + person.userId} className="flex min-w-0 items-center gap-3 rounded-lg hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
-                          <UserAvatar userId={person.userId} name={person.fullName} publicProfile className="size-11 border-2 border-surface shadow-sm" />
+                          <UserAvatar userId={person.userId} name={person.fullName} publicProfile className="!size-12 shrink-0 border-2 border-surface shadow-sm" />
                           <span className="min-w-0 break-words">
-                            <strong className="block text-base">{person.fullName}</strong>
+                            <strong className="block text-base font-bold">{person.fullName}</strong>
                             {person.headline && <span className="mt-0.5 block text-xs leading-5 text-muted">{person.headline}</span>}
                           </span>
                         </a>
-                        <div className="space-y-2 rounded-xl bg-panel/70 p-3">
-                          <div className="flex flex-wrap items-baseline justify-between gap-1.5">
-                            <strong className="text-xs text-ink">Khớp {person.matchedCount}/{person.requiredCount} kỹ năng</strong>
-                            <span className="text-sm font-bold tabular-nums text-accent">{fit}%</span>
-                          </div>
-                          <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-tint">
-                            <div className="h-full rounded-full bg-accent" style={{ width: fit + '%' }} />
-                          </div>
-                          {person.openingTitle && <p className="break-words text-xs text-muted">{person.openingTitle}</p>}
-                        </div>
-                        <ul aria-label="Kỹ năng phù hợp" className="flex flex-wrap gap-1.5">
+                        <span className="grid size-14 shrink-0 place-items-center rounded-full text-accent"
+                          style={{ background: 'conic-gradient(currentColor ' + fit + '%, transparent 0)' }}>
+                          <span className="grid size-12 place-items-center rounded-full bg-surface text-xs font-bold tabular-nums"
+                            aria-label={fit + '% phù hợp'}>{fit}%</span>
+                        </span>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-xs">
+                        <strong>Khớp {person.matchedCount}/{person.requiredCount} kỹ năng</strong>
+                        {person.openingTitle && <span className="break-words text-muted">· {person.openingTitle}</span>}
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+                        <ul aria-label="Kỹ năng phù hợp" className="flex min-w-0 flex-wrap gap-1.5">
                           {person.matchedSkills.split(', ').map(skill => (
-                            <li key={skill} className="max-w-full break-words rounded-md bg-tint px-2 py-1 text-xs font-medium text-accent">{skill}</li>
+                            <li key={skill} className="max-w-full break-words rounded-full border border-accent/15 bg-surface px-2.5 py-1 text-xs font-medium text-accent">{skill}</li>
                           ))}
                         </ul>
-                      </div>
-                      <div className="flex justify-end border-t border-line px-4 py-3 sm:px-5">
-                        <Button size="sm" icon="plus" disabled={busy} aria-haspopup="dialog"
+                        <Button size="sm" className="ml-auto" icon="plus" disabled={busy} aria-haspopup="dialog"
                           onClick={() => openInvite({ userId: person.userId, fullName: person.fullName, status: 'AVAILABLE' })}>Mời tham gia</Button>
                       </div>
                     </li>
@@ -221,7 +218,7 @@ export function TeamMembersPanel({
           ) : <p role="status" className="text-sm text-muted">Đang tìm ứng viên phù hợp…</p>}
         </div>
         <div className="min-w-0 space-y-3 self-start rounded-2xl border border-line bg-panel/50 p-4">
-          <h3 className="font-semibold">Lời mời đang chờ {pending.data?.length ? <span className="ml-1 text-sm text-muted">{pending.data.length}</span> : null}</h3>
+          <h3 className="flex items-center gap-2 font-semibold"><Icon name="clock" size={17} /> Lời mời đang chờ {pending.data?.length ? <span className="ml-1 text-sm text-muted">{pending.data.length}</span> : null}</h3>
           {pending.error ? (
             <p role="alert" className="text-sm text-danger">
               {pending.error}{' '}
