@@ -224,7 +224,7 @@ public class CommunityService {
             result.put("reopenRequest", Map.of("id", reopenId, "requestedByMe", actor.userId().equals(requester),
                 "fromCustomer", requester.equals(result.get("customer_user_id"))));
         }
-        result.put("contributors", rows("SELECT c.user_id,c.display_name,c.completed_tasks,c.tracked_seconds,r.strengths,r.comment FROM team_engagement_contributors c LEFT JOIN member_recognitions r ON r.project_id=c.project_id AND r.user_id=c.user_id WHERE c.project_id=? ORDER BY c.display_name", project));
+        result.put("contributors", Boolean.TRUE.equals(result.get("isCustomer")) ? List.of() : rows("SELECT c.user_id,c.display_name,c.completed_tasks,c.tracked_seconds,r.strengths,r.comment FROM team_engagement_contributors c LEFT JOIN member_recognitions r ON r.project_id=c.project_id AND r.user_id=c.user_id WHERE c.project_id=? ORDER BY c.display_name", project));
         var reviews = rows("SELECT * FROM team_reviews WHERE project_id=?", project);
         result.put("review", reviews.isEmpty() ? null : reviews.getFirst());
         return result;
@@ -376,26 +376,28 @@ public class CommunityService {
         permissions.requireMember(project, actor);
         one("SELECT id FROM projects WHERE id=? FOR UPDATE", project);
         var engagement = customer(project, actor);
-        if (!"COMPLETED".equals(engagement.get("status"))) throw conflict("Khách hàng chỉ đánh giá sau nghiệm thu.");
+        boolean completed = "COMPLETED".equals(engagement.get("status"));
         var existing = rows("SELECT * FROM team_reviews WHERE project_id=? FOR UPDATE", project);
         if (existing.isEmpty()) {
+            if (!completed) throw conflict("Khách hàng chỉ đánh giá sau nghiệm thu.");
             if (input.version() != null) throw conflict("Đánh giá chưa tồn tại. Vui lòng tải lại.");
             db.update("INSERT INTO team_reviews(project_id,quality,schedule,communication,support,comment,would_rehire) VALUES(?,?,?,?,?,?,?)",
                 project, input.quality(), input.schedule(), input.communication(), input.support(), input.comment().strip(), input.wouldRehire());
         } else {
+            permissions.requireWritable(project, actor);
             if (input.version() == null || ((Number) existing.getFirst().get("version")).longValue() != input.version()) throw conflict("Đánh giá đã thay đổi. Vui lòng tải lại.");
             db.update("UPDATE team_reviews SET quality=?,schedule=?,communication=?,support=?,comment=?,would_rehire=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE project_id=?",
                 input.quality(), input.schedule(), input.communication(), input.support(), input.comment().strip(), input.wouldRehire(), project);
         }
         revision(project, actor);
         audit(project, actor, "CUSTOMER_REVIEW_SAVED");
-        engagementNotice(actor,project,engagement,"discovery.review.created","Khách hàng đã đăng đánh giá","Dự án của đội có đánh giá mới hoặc được cập nhật. Mở dự án để xem và phản hồi.","review:"+one("SELECT version FROM team_reviews WHERE project_id=?",project).get("version"));
+        engagementNotice(actor,project,engagement,"discovery.review.created","Khách hàng đã đăng đánh giá","Dự án của đội có đánh giá mới hoặc vừa được cập nhật. Mở dự án để xem.","review:"+one("SELECT version FROM team_reviews WHERE project_id=?",project).get("version"));
     }
 
     @Transactional
     public void reply(WorkActor actor, long project, String comment, long version) {
         permissions.requireMember(project, actor);
-        one("SELECT id FROM projects WHERE id=? FOR UPDATE", project);
+        permissions.requireWritable(project, actor);
         var engagement = one("SELECT team_id FROM team_engagements WHERE project_id=?", project);
         owner(((Number) engagement.get("team_id")).longValue(), actor);
         if (db.update("UPDATE team_reviews SET reply=?,reply_updated_at=UTC_TIMESTAMP(6),version=version+1 WHERE project_id=? AND version=?", comment.strip(), project, version) != 1) {
@@ -408,9 +410,9 @@ public class CommunityService {
     @Transactional
     public void recognize(WorkActor actor, long project, String user, String comment, Set<String> strengths) {
         permissions.requireMember(project, actor);
-        one("SELECT id FROM projects WHERE id=? FOR UPDATE", project);
+        permissions.requireWritable(project, actor);
         var engagement = customer(project, actor);
-        if (!"COMPLETED".equals(engagement.get("status"))) throw conflict("Chỉ ghi nhận thành viên sau nghiệm thu.");
+        if (engagement.get("completed_at") == null) throw conflict("Chỉ ghi nhận thành viên sau khi dự án đã từng được nghiệm thu.");
         if (user.equals(actor.userId()) || strengths == null || !STRENGTHS.containsAll(strengths)) throw conflict("Điểm mạnh không hợp lệ.");
         one("SELECT user_id FROM team_engagement_contributors WHERE project_id=? AND user_id=?", project, user);
         db.update("""

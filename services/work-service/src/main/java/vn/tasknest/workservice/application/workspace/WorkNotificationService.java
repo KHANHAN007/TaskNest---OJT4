@@ -20,6 +20,7 @@ public class WorkNotificationService {
     @Transactional(propagation=Propagation.MANDATORY)
     public String sendTo(long project,Long task,String actor,String recipient,String type,String title,String body,boolean email,List<String> reasons,boolean allowNonMember,String destination){
         if(recipient==null)return null;
+        if(task!=null && Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM team_engagements WHERE project_id=? AND customer_user_id=?)",Boolean.class,project,recipient)))return null;
         if(!allowNonMember&&db.queryForObject("SELECT COUNT(*) FROM project_memberships WHERE project_id=? AND user_id=? AND status='ACTIVE'",Long.class,project,recipient)!=1)return null;
         String id=UUID.randomUUID().toString();var payload=new LinkedHashMap<String,Object>();
         payload.put("destinationPath",destination);payload.put("userId",recipient);payload.put("projectId",project);payload.put("taskId",task);payload.put("actorId",actor);payload.put("type",type);payload.put("title",title);payload.put("body",body);payload.put("email",email);payload.put("reasons",reasons);payload.put("allowNonMember",allowNonMember);payload.put("expiresAt",clock.instant().plus(Duration.ofDays(7)).toString());

@@ -28,13 +28,13 @@ class SubmissionFileDownloadTest {
             "attached_at", Timestamp.from(Instant.EPOCH), "temporary_expires_at", Timestamp.from(Instant.EPOCH)));
         when(db.queryForList("SELECT * FROM stored_files WHERE project_id=? AND id=? AND status='READY'", 7L, 44L)).thenReturn(List.of(row));
         assertArrayEquals(bytes, service.download(actor, 7, 44).bytes());
-        verify(permissions).requireMember(7L, actor);
+        verify(permissions).requireInternalMember(7L, actor);
         verify(permissions, never()).requireWritable(7L, actor);
     }
 
     @Test void membershipRevocationBlocksEvenAKnownHistoricalFileId() throws Exception {
         var service = new ProjectFileService(db, permissions, Clock.systemUTC(), root.toString());
-        doThrow(new WorkException(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "Không có quyền")).when(permissions).requireMember(7L, actor);
+        doThrow(new WorkException(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "Không có quyền")).when(permissions).requireInternalMember(7L, actor);
         assertThrows(WorkException.class, () -> service.download(actor, 7, 44));
         verifyNoInteractions(db);
     }

@@ -34,7 +34,7 @@ public class ProjectMembersService {
         db.update("INSERT INTO activity_logs(project_id,actor_user_id,action,entity_type,entity_id,created_at) VALUES(?,?,?,'PROJECT_MEMBER',?,?)",project,actor,action,id,now());
     }
     public Snapshot list(WorkActor actor,Long projectId,String tab,int page,int size) {
-        var access=permissions.requireMember(projectId,actor);
+        var access=permissions.requireInternalMember(projectId,actor);
         if(!List.of("members","invitations","requests").contains(tab) || page<0 || page>100000 || !List.of(10,20,50).contains(size))
             throw new WorkException(HttpStatus.BAD_REQUEST,"INVALID_REQUEST","Điều kiện phân trang không hợp lệ.");
         if(!tab.equals("members")) manager(access);
@@ -53,7 +53,7 @@ public class ProjectMembersService {
         },projectId,size,page*size);
         Set<String> ids=new HashSet<>(); items.forEach(i->{ids.add(i.userId());if(i.actorId()!=null)ids.add(i.actorId());});
         var names=directory.names(ids);
-        return new Snapshot(items.stream().map(i->new Item(i.id(),i.userId(),names.getOrDefault(i.userId(),i.userId()),(permissions.isCustomer(projectId,i.userId())?"Customer":i.role()),i.status(),i.actorId(),names.get(i.actorId()),i.createdAt(),i.expiresAt(),i.reason())).toList(),total,page,size,access.role().name(),access.project().getStatus().name().equals("ARCHIVED"));
+        return new Snapshot(items.stream().map(i->new Item(i.id(),i.userId(),names.getOrDefault(i.userId(),i.userId()),(permissions.isCustomer(projectId,i.userId())?"Customer":i.role()),i.status(),i.actorId(),names.get(i.actorId()),i.createdAt(),i.expiresAt(),i.reason())).toList(),total,page,size,access.role().name(),access.project().getStatus().name().equals("ARCHIVED") || "COMPLETED".equals(permissions.developmentState(projectId)));
     }
     @Transactional
     public Long invite(WorkActor actor,Long project,String email) {
@@ -123,7 +123,7 @@ public class ProjectMembersService {
         audit(project,actor.userId(),"MEMBER_REMOVED",user);
     }
     public Link link(WorkActor actor,Long project) {
-        manager(permissions.requireMember(project,actor));
+        manager(permissions.requireInternalMember(project,actor));
         var links=db.query("SELECT public_code,created_by,created_at FROM project_invitation_links WHERE project_id=? AND status='ACTIVE'",(rs,n)->new Link(rs.getString("public_code"),rs.getString("created_by"),null,rs.getTimestamp("created_at").toInstant()),project);
         if(links.isEmpty()) return null;
         Link link=links.getFirst();

@@ -36,7 +36,7 @@ public class ProjectActivityController {
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
-        permissions.requireMember(projectId, actor);
+        permissions.requireInternalMember(projectId, actor);
         if (page < 0 || (size != 10 && size != 20 && size != 50) || (long) page * size > 100_000) {
             throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_PAGINATION", "Tham số phân trang không hợp lệ.");
         }

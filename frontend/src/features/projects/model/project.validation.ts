@@ -39,7 +39,7 @@ export function developmentReadOnlyReason(
   project: Pick<MyProjectItem, 'developmentState'> | null | undefined,
 ): string | undefined {
   if (project?.developmentState === 'COMPLETED')
-    return 'Dự án đã được khách hàng nghiệm thu. Công việc và giờ làm được giữ nguyên; bạn vẫn có thể trao đổi, xem kết quả và đánh giá.';
+    return 'Dự án đã được khách hàng nghiệm thu. Dữ liệu dự án chỉ được xem. Khách hàng và chủ đội cần đồng ý để mở lại.';
   if (project?.developmentState === 'PENDING_KICKOFF')
     return 'Chủ đội cần chọn nhân sự và khởi động dự án trong tab Tổng quan trước khi giao việc.';
   return undefined;

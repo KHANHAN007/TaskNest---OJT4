@@ -14,12 +14,13 @@ import {ProtectedFile} from './ProtectedFile';
 export function ProjectResources({project,role,archived}:{project:string;role:'Owner'|'Manager'|'Member'|'Customer';archived:boolean}) {
   const workspace=useWorkspace();const [search,setSearch]=useState('');const [type,setType]=useState('ALL');const [page,setPage]=useState(0);const [size,setSize]=useState(20);const [editor,setEditor]=useState<{item?:Resource}>();const [removing,setRemoving]=useState<Resource>();const [error,setError]=useState('');const [pending,setPending]=useState(false);
   const load=useCallback(()=>listResources(project,search,type,page,size),[project,search,type,page,size]);const state=useCollaborationData(load);
-  async function remove(){if(!removing||pending)return;setPending(true);setError('');try{await deleteResource(project,removing.id,removing.version);setRemoving(undefined);state.refresh();}catch(error){setError(error instanceof Error?error.message:'Không thể xóa.');}finally{setPending(false);}}
+  const readOnly = archived || state.data?.readOnly;
+  async function remove(){if(readOnly||!removing||pending)return;setPending(true);setError('');try{await deleteResource(project,removing.id,removing.version);setRemoving(undefined);state.refresh();}catch(error){setError(error instanceof Error?error.message:'Không thể xóa.');}finally{setPending(false);}}
   const used = state.data?.usage.used_bytes ?? 0;
   const limit = state.data?.usage.limit_bytes ?? 0;
   const usagePercent = limit > 0 ? Math.min(100, used / limit * 100) : 0;
   return <section className="space-y-5">
-    <SectionHeader title="Tài liệu & Liên kết" description="Tập trung tài liệu và tài nguyên của dự án tại một nơi." actions={!archived && <Button icon="plus" onClick={() => setEditor({})}>Thêm tài liệu / liên kết</Button>} />
+    <SectionHeader title="Tài liệu & Liên kết" description="Tập trung tài liệu và tài nguyên của dự án tại một nơi." actions={!readOnly && <Button icon="plus" onClick={() => setEditor({})}>Thêm tài liệu / liên kết</Button>} />
     {state.data && <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface p-4">
       <span className="grid size-10 place-items-center rounded-xl bg-tint text-accent"><Icon name="folder" size={22} /></span>
       <div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap justify-between gap-2 text-xs"><strong>Dung lượng dự án</strong><span className="text-muted">{(used / 1048576).toFixed(2)} / {(limit / 1048576).toFixed(0)} MiB</span></div>
@@ -45,14 +46,14 @@ export function ProjectResources({project,role,archived}:{project:string;role:'O
         <div className="mt-auto space-y-3 pt-4">
           <div className="break-all text-xs">{item.resource_type === 'LINK' && item.link_url ? <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent">Mở {new URL(item.link_url).hostname} ↗</a> : item.stored_file_id && <ProtectedFile project={project} id={item.stored_file_id} name={item.original_name ?? item.title} />}</div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11px] text-muted"><span>{workspace.data?.members.find(member => member.id === item.created_by && member.projectId === project)?.name ?? 'Thành viên cũ'}</span><span>{new Date(item.created_at).toLocaleDateString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'})}{item.size_bytes ? ` · ${(item.size_bytes / 1048576).toFixed(2)} MiB` : ''}</span></div>
-          {!archived && ((role === 'Owner' || role === 'Manager') || item.created_by === workspace.userId) && <div className="flex justify-end gap-2"><Button kind="ghost" size="sm" onClick={() => setEditor({item})}>Chỉnh sửa</Button><Button kind="danger" size="sm" onClick={() => {setRemoving(item);setError('');}}>Xóa</Button></div>}
+          {!readOnly && ((role === 'Owner' || role === 'Manager') || item.created_by === workspace.userId) && <div className="flex justify-end gap-2"><Button kind="ghost" size="sm" onClick={() => setEditor({item})}>Chỉnh sửa</Button><Button kind="danger" size="sm" onClick={() => {setRemoving(item);setError('');}}>Xóa</Button></div>}
         </div>
       </article>)}
     </div>
     {state.data?.total === 0 && <div className="rounded-2xl border border-dashed border-line bg-surface p-10 text-center"><span className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-panel text-muted"><Icon name="folder" size={24} /></span><p className="text-sm font-semibold">{search || type !== 'ALL' ? 'Không có kết quả phù hợp' : 'Chưa có tài liệu hoặc liên kết'}</p><p className="mt-2 text-xs text-muted">{search || type !== 'ALL' ? 'Thử đổi từ khóa hoặc loại tài nguyên.' : 'Thêm tài nguyên để mọi người trong nhóm dễ tìm và sử dụng.'}</p></div>}
     {state.data && <Pagination page={page} total={state.data.total} size={size} onChange={setPage} />}
-    {editor && <ResourceEditor key={editor.item?.id ?? 'new'} project={project} initial={editor.item} onClose={() => setEditor(undefined)} onSaved={() => {state.refresh();setEditor(undefined);}} />}
-    {removing && <Modal open title="Xóa tài liệu / liên kết" onClose={() => {if(!pending)setRemoving(undefined);}}><p className="mb-4 text-sm text-muted">Mục sẽ bị ẩn và không thể tải tệp qua liên kết cũ.</p>{error && <p role="alert" className="text-danger">{error}</p>}<Button kind="danger" loading={pending} onClick={() => void remove()}>Xác nhận xóa</Button></Modal>}
+    {!readOnly && editor && <ResourceEditor key={editor.item?.id ?? 'new'} project={project} initial={editor.item} onClose={() => setEditor(undefined)} onSaved={() => {state.refresh();setEditor(undefined);}} />}
+    {!readOnly && removing && <Modal open title="Xóa tài liệu / liên kết" onClose={() => {if(!pending)setRemoving(undefined);}}><p className="mb-4 text-sm text-muted">Mục sẽ bị ẩn và không thể tải tệp qua liên kết cũ.</p>{error && <p role="alert" className="text-danger">{error}</p>}<Button kind="danger" loading={pending} onClick={() => void remove()}>Xác nhận xóa</Button></Modal>}
   </section>;
 }
 function ResourceEditor({project,initial,onClose,onSaved}:{project:string;initial?:Resource;onClose:()=>void;onSaved:()=>void}) {

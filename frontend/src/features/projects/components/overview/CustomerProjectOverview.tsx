@@ -1,23 +1,21 @@
-import type { Task } from '../../../tasks';
+import type { CustomerProgress } from '../../../workspace/api/workspace.api';
 import type { MyProjectItem } from '../../model/project.types';
 import { Button } from '../../../../shared/ui/Button';
 import { ChatLink } from '../../../messaging/ChatLink';
 export function CustomerProjectOverview({
   project,
-  tasks,
+  progress,
   onNavigate,
 }: {
   project: MyProjectItem;
-  tasks: Task[];
+  progress?: CustomerProgress;
   onNavigate: (
-    tab: 'tasks' | 'milestones' | 'resources' | 'reputation',
+    tab: 'milestones' | 'reputation',
   ) => void;
 }) {
-  const working = tasks.filter((task) => task.status !== 'CANCELLED');
-  const done = working.filter((task) => task.status === 'DONE').length;
-  const percent = working.length
-    ? Math.round((done / working.length) * 100)
-    : 0;
+  const total = progress?.total ?? 0;
+  const done = progress?.done ?? 0;
+  const percent = total ? Math.round((done / total) * 100) : 0;
   return (
     <section
       className="space-y-5"
@@ -48,14 +46,9 @@ export function CustomerProjectOverview({
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {[
-          [working.length, 'Nhiệm vụ trong kế hoạch'],
+          [total, 'Nhiệm vụ trong kế hoạch'],
           [done, 'Nhiệm vụ đã hoàn thành'],
-          [
-            working.filter(
-              (task) => !['DONE', 'CANCELLED'].includes(task.status),
-            ).length,
-            'Nhiệm vụ còn thực hiện',
-          ],
+          [total - done, 'Nhiệm vụ còn thực hiện'],
         ].map(([value, label]) => (
           <div
             key={String(label)}
@@ -74,22 +67,15 @@ export function CustomerProjectOverview({
         <progress
           aria-label="Tiến độ nhiệm vụ"
           value={done}
-          max={working.length || 1}
+          max={total || 1}
           className="mt-3 h-2 w-full accent-accent"
         />
         <p className="mt-3 text-sm text-muted">
-          {working.length
+          {total
             ? 'Kết quả bàn giao được xác nhận riêng tại mốc nghiệm thu.'
             : 'Đội thực hiện đang chuẩn bị kế hoạch công việc cho dự án.'}
         </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button kind="ghost" onClick={() => onNavigate('tasks')}>
-            Xem công việc
-          </Button>
-          <Button kind="ghost" onClick={() => onNavigate('resources')}>
-            Tài liệu & liên kết
-          </Button>
-        </div>
+
       </div>
     </section>
   );

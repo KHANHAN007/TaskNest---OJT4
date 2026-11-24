@@ -54,6 +54,7 @@ class ProjectPermissionServiceTest {
         when(members.isCustomer(1L,MEMBER)).thenReturn(true);
         var actor=new WorkActor(MEMBER,true);
         assertEquals(ProjectRole.CUSTOMER,permissions.requireMember(1L,actor).role());
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN,assertThrows(WorkException.class,()->permissions.requireInternalMember(1L,actor)).status());
         assertThrows(WorkException.class,()->permissions.requireDeveloper(1L,actor));
         assertThrows(WorkException.class,()->permissions.requireManager(1L,actor));
         when(project.getId()).thenReturn(2L);

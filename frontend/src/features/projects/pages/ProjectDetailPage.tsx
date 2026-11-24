@@ -46,12 +46,14 @@ interface Props {
   tasks: Task[];
 }
 export function ProjectDetailPage({ project, tasks }: Props) {
-  const [tab, setTab] = useState<'overview' | 'tasks' | 'members' | 'resources' | 'milestones' | 'reputation' | 'activities' | 'settings'>(
+  const [requestedTab, setTab] = useState<'overview' | 'tasks' | 'members' | 'resources' | 'milestones' | 'reputation' | 'activities' | 'settings'>(
     () => {
       const requested=new URLSearchParams(window.location.search).get('tab');
       return requested==='tasks'||requested==='members'||requested==='resources'||requested==='milestones'||requested==='reputation'||requested==='activities'||requested==='settings'?requested:'overview';
     },
   );
+  const customer = project.role === 'Customer';
+  const tab = customer && !['overview', 'milestones', 'reputation'].includes(requestedTab) ? 'overview' : requestedTab;
   const [filter, setFilter] = useState<TaskStatus | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
   const [taskDeadline, setTaskDeadline] = useState<string>();
@@ -173,14 +175,14 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           </div>
         </div>
         <div className="project-people flex items-center">
-          <div className="avatar-stack" aria-label={`${members.length} thành viên`}>
+          {!customer && <div className="avatar-stack" aria-label={`${members.length} thành viên`}>
             {members.slice(0,3).map(member => <Avatar key={member.id} userId={member.id} projectId={project.id} name={member.name} tone={member.role === 'Owner' ? 'purple' : member.role === 'Manager' ? 'green' : 'blue'} />)}
-          </div>
-          {members.length > 3 && <span>+{members.length - 3}</span>}
+          </div>}
+          {!customer && members.length > 3 && <span>+{members.length - 3}</span>}
           {archived && <Badge>Đã lưu trữ</Badge>}
           {project.developmentState === 'COMPLETED' && <Badge>Đã hoàn thành</Badge>}
           <ChatLink destination={{ kind: 'project', id: project.id }} className="!min-h-9 !px-3 !py-1.5">Trao đổi dự án</ChatLink>
-          <Button kind="secondary" icon="users" onClick={() => setTab('members')}>Thành viên</Button>
+          {!customer && <Button kind="secondary" icon="users" onClick={() => setTab('members')}>Thành viên</Button>}
         </div>
       </header>
       {!archived && project.developmentState === 'COMPLETED' && (
@@ -207,7 +209,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           )}
         </div>
       )}
-      <Tabs value={tab} onChange={(value) => { setTab(value); setFilter(undefined); }} items={[
+      <Tabs<typeof tab> value={tab} onChange={(value) => { setTab(value); setFilter(undefined); }} items={([
         { value: 'overview', label: 'Tổng quan' },
         { value: 'tasks', label: 'Nhiệm vụ', count: tasks.length },
         { value: 'members', label: 'Thành viên' },
@@ -216,12 +218,12 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         { value: 'reputation', label: 'Nghiệm thu & Đánh giá' },
         { value: 'activities', label: 'Hoạt động' },
         { value: 'settings', label: 'Cài đặt' },
-      ]} />
+      ] as const).filter(item => !customer || ['overview', 'milestones', 'reputation'].includes(item.value))} />
       {!archived && project.developmentState !== 'COMPLETED' && developmentReason && <p role="status" className="rounded-xl border border-line bg-panel p-4 text-sm text-muted">{developmentReason}</p>}
       <div key={tab} className="tab-page-enter">
         {tab === 'overview' && <ProjectAgreement project={project.id} onChanged={()=>void workspace.refresh()}/>}
         {tab === 'overview' ? (
-          project.role === 'Customer' ? <CustomerProjectOverview project={project} tasks={tasks} onNavigate={setTab}/> : <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
+          project.role === 'Customer' ? <CustomerProjectOverview project={project} progress={workspace.data?.customerProgress?.find(item => String(item.projectId) === project.id)} onNavigate={setTab}/> : <ProjectOverviewView projectId={project.id} tasks={tasks} onNavigateToTasks={openTasks} />
         ) : tab === 'tasks' ? (
           <TaskBoard
             key={filter ?? 'ALL'}

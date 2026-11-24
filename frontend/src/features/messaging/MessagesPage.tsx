@@ -800,7 +800,7 @@ function Thread({
             highlightMessageId={highlightMessageId}
             pinnedIds={pinnedMessages.map((m) => m.id)}
             onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, id, message) : undefined}
-            onReaction={!resource.error ? async (messageId, emoji, remove) => {
+            onReaction={!data.readOnly && !resource.error ? async (messageId, emoji, remove) => {
               await reactToChatMessage(id, messageId, user, emoji, remove);
               await resource.reload();
             } : undefined}

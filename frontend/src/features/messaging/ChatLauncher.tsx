@@ -231,7 +231,7 @@ function QuickThread({ room, user }: { room: Conversation; user: string }) {
         {!data && !resource.error && <p role="status" className="text-sm text-muted">Đang tải tin nhắn…</p>}
         {data && data.items.length === 0 && <p className="p-4 text-center text-sm text-muted">Chưa có tin nhắn.</p>}
         {data && (
-          <ChatTimeline messages={data.items} conversationId={room.id} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, room.id, message) : undefined} onReaction={!resource.error ? async (messageId, emoji, remove) => {
+          <ChatTimeline messages={data.items} conversationId={room.id} userId={user} unreadAfterId={unreadAfterId ?? data.myReadId} onReply={data.canSend && !resource.error ? (message) => setChatReplyTarget(user, room.id, message) : undefined} onReaction={!data.readOnly && !resource.error ? async (messageId, emoji, remove) => {
             await reactToChatMessage(room.id, messageId, user, emoji, remove);
             await resource.reload();
           } : undefined} renderReceipt={(message) => <ChatReceiptStatus messageId={message.id} user={user} participants={data.participants} compact />} renderMessage={(message, own) => (

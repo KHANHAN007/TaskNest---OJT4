@@ -95,6 +95,12 @@ public class MessagingService {
             room.put("TEAM".equals(kind)?"team_id":"project_id",id);
             authorizeSource(actor,room,true);scope=kind+"/"+id;if("TEAM".equals(kind))team=id;else project=id;
         }else throw invalid("Loại cuộc trò chuyện không hợp lệ.");
+        if (project != null && !canSend(room)) {
+            var existing = rows("SELECT id FROM chat_conversations WHERE scope_key=?",scope);
+            if (!existing.isEmpty()) return ((Number)existing.getFirst().get("id")).longValue();
+            permissions.requireUncompleted(project);
+            throw conflict("Dự án đang ở chế độ chỉ xem.");
+        }
         db.update("INSERT INTO chat_conversations(kind,scope_key,user_low,user_high,team_id,project_id) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE scope_key=scope_key",kind,scope,low,high,team,project);
         return db.queryForObject("SELECT id FROM chat_conversations WHERE scope_key=?",Long.class,scope);
     }
@@ -118,9 +124,11 @@ public class MessagingService {
         result.put("participants",participants.stream().map(u->Map.of("userId",u,"name",names.getOrDefault(u,"Thành viên"),"readId",readId(id,u))).toList());
         String connection = connectionState(room, actor.userId());
         Integer remaining = remainingBeforeFriendship(room, actor.userId(), connection);
+        boolean writable = connection == null ? canSend(room) : !"UNAVAILABLE".equals(connection);
         result.put("connectionState", connection);
+        result.put("readOnly", "PROJECT".equals(room.get("kind")) && !writable);
         result.put("myReadId", readId(id, actor.userId()));
-        result.put("canSend", (connection == null ? canSend(room) : !"UNAVAILABLE".equals(connection)) && !Integer.valueOf(0).equals(remaining));
+        result.put("canSend", writable && !Integer.valueOf(0).equals(remaining));
         result.put("remainingBeforeFriendship", remaining);
         result.put("myBlocked","DIRECT".equals(room.get("kind"))&&blocked(actor.userId(),peer(room,actor.userId())));
         return result;
@@ -256,7 +264,8 @@ public class MessagingService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void react(WorkActor actor, long conversationId, long messageId, String emoji) {
-        access(actor, conversationId, true);
+        var room = access(actor, conversationId, true);
+        if ("PROJECT".equals(room.get("kind")) && !canSend(room)) throw conflict("Dự án đang ở chế độ chỉ xem.");
         validateReaction(emoji);
         if (count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?", conversationId, messageId) != 1) {
             throw invalid("Tin nhắn không thuộc cuộc trò chuyện.");
@@ -269,7 +278,8 @@ public class MessagingService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unreact(WorkActor actor, long conversationId, long messageId, String emoji) {
-        access(actor, conversationId, true);
+        var room = access(actor, conversationId, true);
+        if ("PROJECT".equals(room.get("kind")) && !canSend(room)) throw conflict("Dự án đang ở chế độ chỉ xem.");
         validateReaction(emoji);
         if (count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?", conversationId, messageId) != 1) {
             throw invalid("Tin nhắn không thuộc cuộc trò chuyện.");
@@ -386,7 +396,7 @@ public class MessagingService {
         return directory.avatar(userId);
     }
 
-    public void read(WorkActor actor,long id,long message){access(actor,id,true);if(count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?",id,message)!=1)throw invalid("Tin nhắn không thuộc cuộc trò chuyện.");db.update("INSERT INTO chat_reads(conversation_id,user_id,last_message_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE last_message_id=GREATEST(last_message_id,?),read_at=UTC_TIMESTAMP(6)",id,actor.userId(),message,message);}
+    public void read(WorkActor actor,long id,long message){var room=access(actor,id,true);if("PROJECT".equals(room.get("kind"))&&!canSend(room))return;if(count("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND id=?",id,message)!=1)throw invalid("Tin nhắn không thuộc cuộc trò chuyện.");db.update("INSERT INTO chat_reads(conversation_id,user_id,last_message_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE last_message_id=GREATEST(last_message_id,?),read_at=UTC_TIMESTAMP(6)",id,actor.userId(),message,message);}
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void block(WorkActor actor,long id,boolean blocked){var room=access(actor,id,true);if(!"DIRECT".equals(room.get("kind")))throw invalid("Chỉ chặn được cuộc trò chuyện riêng.");String other=peer(room,actor.userId());if(blocked)db.update("INSERT IGNORE INTO chat_blocks(blocker_user_id,blocked_user_id) VALUES(?,?)",actor.userId(),other);else db.update("DELETE FROM chat_blocks WHERE blocker_user_id=? AND blocked_user_id=?",actor.userId(),other);}
     private Map<String,Object> access(WorkActor actor,long id,boolean lock){permissions.requireVerified(actor);var rooms=rows("SELECT * FROM chat_conversations WHERE id=?",id);if(rooms.isEmpty())throw missing();var room=rooms.getFirst();authorizeSource(actor,room,lock);if(lock)room=rows("SELECT * FROM chat_conversations WHERE id=? FOR UPDATE",id).getFirst();return room;}
@@ -418,7 +428,7 @@ public class MessagingService {
         return 3 - (int) sent;
     }
 
-    private boolean canSend(Map<String,Object> room){if("DIRECT".equals(room.get("kind")))return !blocked(room.get("user_low").toString(),room.get("user_high").toString())&&!blocked(room.get("user_high").toString(),room.get("user_low").toString());if("PROJECT".equals(room.get("kind")))return count("SELECT COUNT(*) FROM projects WHERE id=? AND status='ACTIVE'",room.get("project_id"))==1;return true;}
+    private boolean canSend(Map<String,Object> room){if("DIRECT".equals(room.get("kind")))return !blocked(room.get("user_low").toString(),room.get("user_high").toString())&&!blocked(room.get("user_high").toString(),room.get("user_low").toString());if("PROJECT".equals(room.get("kind")))return count("SELECT COUNT(*) FROM projects p WHERE p.id=? AND p.status='ACTIVE' AND NOT EXISTS (SELECT 1 FROM team_engagements e WHERE e.project_id=p.id AND e.status='COMPLETED')",room.get("project_id"))==1;return true;}
     private String peer(Map<String,Object> room,String u){return room.get(u.equals(room.get("user_low"))?"user_high":"user_low").toString();}
     private boolean blocked(String u,String other){return count("SELECT COUNT(*) FROM chat_blocks WHERE blocker_user_id=? AND blocked_user_id=?",u,other)>0;}
     private long readId(long id,String u){return db.queryForObject("SELECT COALESCE(MAX(last_message_id),0) FROM chat_reads WHERE conversation_id=? AND user_id=?",Long.class,id,u);}

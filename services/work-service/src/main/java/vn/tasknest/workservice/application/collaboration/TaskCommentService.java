@@ -26,7 +26,7 @@ public class TaskCommentService {
         String body=body(input);if(input.imageIds()==null||input.mentions()==null||input.imageIds().size()>5||new HashSet<>(input.imageIds()).size()!=input.imageIds().size()||input.mentions().size()>10||new HashSet<>(input.mentions()).size()!=input.mentions().size()||(body==null&&input.imageIds().isEmpty())||(body!=null&&body.length()>2000))throw conflict("Bình luận cần nội dung hoặc ảnh; tối đa 2000 ký tự, 5 ảnh và 10 người được nhắc.");
         for(String user:input.mentions())if(db.queryForObject("SELECT COUNT(*) FROM project_memberships WHERE project_id=? AND user_id=? AND status='ACTIVE'",Long.class,project,user)!=1)throw conflict("Người được nhắc không còn là thành viên dự án.");
     }
-    public Map<String,Object> list(WorkActor actor,long project,long task,Long parent,int page,int size){permissions.requireMember(project,actor);task(project,task);if(page<0||page>100000||!List.of(10,20,50).contains(size))throw conflict("Phân trang không hợp lệ.");
+    public Map<String,Object> list(WorkActor actor,long project,long task,Long parent,int page,int size){permissions.requireInternalMember(project,actor);task(project,task);if(page<0||page>100000||!List.of(10,20,50).contains(size))throw conflict("Phân trang không hợp lệ.");
         String condition=parent==null?"parent_comment_id IS NULL":"parent_comment_id=?";var parameters=new ArrayList<Object>(List.of(project,task));if(parent!=null)parameters.add(parent);
         long total=db.queryForObject("SELECT COUNT(*) FROM task_comments WHERE project_id=? AND task_id=? AND "+condition,Long.class,parameters.toArray());parameters.add(size);parameters.add(page*size);
         var items=db.queryForList("SELECT c.*,(SELECT COUNT(*) FROM task_comments r WHERE r.parent_comment_id=c.id) reply_count FROM task_comments c WHERE c.project_id=? AND c.task_id=? AND c."+condition+" ORDER BY c.created_at,c.id LIMIT ? OFFSET ?",parameters.toArray());
@@ -38,7 +38,7 @@ public class TaskCommentService {
         return Map.of("items",items,"total",total,"page",page,"size",size);
     }
     @Transactional public long save(WorkActor actor,long project,long task,Long id,Input input){
-        permissions.requireWritable(project,actor);var taskRow=task(project,task);
+        permissions.requireInternalRole(permissions.requireWritable(project,actor));var taskRow=task(project,task);
         Map<String,Object> existing=null;
         if(id!=null){
             var rows=db.queryForList("SELECT * FROM task_comments WHERE id=? AND project_id=? AND task_id=? FOR UPDATE",id,project,task);
@@ -78,7 +78,7 @@ public class TaskCommentService {
     }
     private void reason(Map<String,Set<String>> recipients,String user,String reason){if(user!=null)recipients.computeIfAbsent(user,k->new LinkedHashSet<>()).add(reason);}
     @Transactional public void delete(WorkActor actor,long project,long task,long id,long version){
-        var access=permissions.requireWritable(project,actor);var rows=db.queryForList("SELECT * FROM task_comments WHERE id=? AND project_id=? AND task_id=? FOR UPDATE",id,project,task);if(rows.isEmpty())throw conflict("Bình luận không tồn tại.");var row=rows.getFirst();
+        var access=permissions.requireWritable(project,actor);permissions.requireInternalRole(access);var rows=db.queryForList("SELECT * FROM task_comments WHERE id=? AND project_id=? AND task_id=? FOR UPDATE",id,project,task);if(rows.isEmpty())throw conflict("Bình luận không tồn tại.");var row=rows.getFirst();
         if(!actor.userId().equals(row.get("author_user_id"))&&!access.role().canManage())throw new WorkException(HttpStatus.FORBIDDEN,"COMMENT_FORBIDDEN","Bạn không có quyền xóa bình luận.");
         if(row.get("deleted_at")!=null)return;if(((Number)row.get("version")).longValue()!=version)throw conflict("Bình luận đã thay đổi. Vui lòng tải lại.");
         for(long file:db.queryForList("SELECT stored_file_id FROM comment_attachments WHERE comment_id=?",Long.class,id))files.remove(project,file,actor.userId());

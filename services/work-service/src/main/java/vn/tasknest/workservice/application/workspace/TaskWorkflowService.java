@@ -38,7 +38,7 @@ public class TaskWorkflowService {
 
     @Transactional(readOnly = true)
     public Submission latestSubmission(WorkActor actor, Long projectId, Long taskId) {
-        permissions.requireMember(projectId, actor);
+        permissions.requireInternalMember(projectId, actor);
         var rows = db.query("SELECT s.submission_no,s.result_note,s.decision,s.submitted_at,s.result_url,s.result_file_id,f.original_name FROM tasks t LEFT JOIN task_submissions s ON s.id=t.latest_submission_id AND s.task_id=t.id LEFT JOIN stored_files f ON f.id=s.result_file_id AND f.project_id=t.project_id WHERE t.project_id=? AND t.id=?",
             (rs, index) -> rs.getObject("submission_no") == null ? null : new Submission(rs.getInt("submission_no"), rs.getString("result_note"), rs.getString("decision"), rs.getTimestamp("submitted_at").toInstant(),rs.getString("result_url"),rs.getObject("result_file_id",Long.class),rs.getString("original_name")), projectId, taskId);
         if (rows.isEmpty()) throw new WorkException(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "Không tìm thấy nhiệm vụ trong dự án.");

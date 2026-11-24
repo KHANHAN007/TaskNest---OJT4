@@ -32,7 +32,7 @@ class ProjectActivityControllerTest {
 
         var response = controller.list(actor, 7L, "ALL", 0, 20);
 
-        verify(permissions).requireMember(7L, actor);
+        verify(permissions).requireInternalMember(7L, actor);
         assertEquals(2L, response.data().get("total"));
         assertEquals(0, response.data().get("page"));
         assertEquals(20, response.data().get("size"));

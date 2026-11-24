@@ -93,7 +93,7 @@ class TaskSubmissionHistoryServiceTest {
     }
 
     @Test void rejectsOutsidersAndRemovedMembersBeforeAnyDataOrFileAccess() {
-        doThrow(new WorkException(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "Không có quyền")).when(permissions).requireMember(7L, actor);
+        doThrow(new WorkException(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "Không có quyền")).when(permissions).requireInternalMember(7L, actor);
         assertThrows(WorkException.class, () -> service.list(actor, 7, 9, query));
         assertThrows(WorkException.class, () -> service.download(actor, 7, 9, 11));
         verifyNoInteractions(db, directory, files);
@@ -130,7 +130,7 @@ class TaskSubmissionHistoryServiceTest {
         doReturn(List.of(44L)).when(db).query(contains("SELECT s.result_file_id"), any(RowMapper.class), eq(7L), eq(9L), eq(11L));
         when(files.download(actor, 7, 44)).thenReturn(expected);
         assertSame(expected, service.download(actor, 7, 9, 11));
-        verify(permissions).requireMember(7L, actor);
+        verify(permissions).requireInternalMember(7L, actor);
         verify(permissions, never()).requireWritable(anyLong(), any());
         verify(db).query(argThat(sql -> sql.contains("s.project_id=? AND s.task_id=? AND s.id=?")
             && sql.contains("f.project_id=s.project_id") && sql.contains("f.status='READY'")

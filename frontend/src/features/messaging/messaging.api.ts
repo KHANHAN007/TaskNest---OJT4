@@ -44,6 +44,7 @@ export type ChatHistory = Conversation & {
   items: ChatMessage[];
   nextBefore: number | null;
   canSend: boolean;
+  readOnly?: boolean;
   myBlocked: boolean;
   connectionState?: ConnectionState;
   remainingBeforeFriendship?: number | null;

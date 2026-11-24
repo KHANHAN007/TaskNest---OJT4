@@ -96,6 +96,7 @@ public class WorkspaceWriteService {
         if(project.isEmpty()) throw notFound();
         var rows=db.queryForList("SELECT * FROM project_invitations WHERE id=? AND project_id=? AND invitee_user_id=? FOR UPDATE",id,projectId,actor.userId());
         if(rows.isEmpty()) throw notFound();
+        permissions.requireUncompleted(projectId);
         var invitation=rows.getFirst();
         if(!"ACTIVE".equals(project.getFirst().get("status"))) throw conflict("Dự án đã lưu trữ.");
         if(!"PENDING".equals(invitation.get("status")) || !instant(invitation.get("expires_at")).isAfter(clock.instant())) throw conflict("Lời mời đã được xử lý hoặc hết hạn.");
@@ -111,6 +112,7 @@ public class WorkspaceWriteService {
         var project=db.queryForList("SELECT status FROM projects WHERE id=? FOR UPDATE",projectId);
         if (project.isEmpty()) throw notFound();
         if (!"ACTIVE".equals(project.getFirst().get("status"))) throw conflict("Dự án đã lưu trữ chỉ được xem lại.");
+        permissions.requireUncompleted(projectId);
         int changed=db.update("UPDATE project_join_requests SET status='CANCELLED',resolved_at=?,resolved_by=? WHERE id=? AND project_id=? AND user_id=? AND status='PENDING'",now(),actor.userId(),id,projectId,actor.userId());
         if(changed!=1) throw conflict("Yêu cầu không còn chờ duyệt hoặc bạn không có quyền hủy.");
     }
@@ -130,6 +132,7 @@ public class WorkspaceWriteService {
         db.queryForList("SELECT id FROM projects WHERE id=? FOR UPDATE",info.projectId());
         // Re-check link/project/membership after acquiring the project mutex.
         info=link(actor,code);
+        permissions.requireUncompleted(info.projectId());
         if(info.member()) throw conflict("Bạn đã là thành viên dự án.");
         if(!db.queryForList("SELECT id FROM project_join_requests WHERE project_id=? AND user_id=? AND status='PENDING'",info.projectId(),actor.userId()).isEmpty()) throw conflict("Bạn đã có yêu cầu đang chờ duyệt.");
         var rejected=db.queryForList("SELECT resolved_at FROM project_join_requests WHERE project_id=? AND user_id=? AND status='REJECTED' ORDER BY resolved_at DESC LIMIT 1",info.projectId(),actor.userId());

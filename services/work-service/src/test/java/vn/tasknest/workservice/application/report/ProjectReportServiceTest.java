@@ -35,7 +35,7 @@ class ProjectReportServiceTest {
 
     private void role(ProjectRole role) {
         var project = Project.create(USER, "Dự án thử", "Mô tả", day, day.plusDays(10), clock.instant());
-        when(permissions.requireMember(7L, actor)).thenReturn(new ProjectAccess(project, role));
+        when(permissions.requireInternalMember(7L, actor)).thenReturn(new ProjectAccess(project, role));
     }
 
     @Test void memberTaskExportScopesBothAssignmentAndTimeAtTheDatabase() {
@@ -110,7 +110,7 @@ class ProjectReportServiceTest {
     }
 
     @Test void rejectsOutsidersBeforeReadingAnyReportData() {
-        when(permissions.requireMember(7L, actor)).thenThrow(new WorkException(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "Không có quyền."));
+        when(permissions.requireInternalMember(7L, actor)).thenThrow(new WorkException(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "Không có quyền."));
         assertThrows(WorkException.class, () -> service.export(actor, 7, TIME, day, day));
         verifyNoInteractions(db, directory);
     }

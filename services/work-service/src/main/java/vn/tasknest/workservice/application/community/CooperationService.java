@@ -37,7 +37,7 @@ public class CooperationService {
         boolean commercial=owner||actor.userId().equals(snap.get("customerId"));
         var safe=new LinkedHashMap<>(snap);if(!commercial)safe.remove("amount");
         var result=new LinkedHashMap<String,Object>();result.put("configured",true);result.put("requestId",row.get("request_id"));result.put("proposalId",row.get("proposal_id"));result.put("snapshot",safe);result.put("kickoffAt",row.get("kickoff_at"));result.put("version",row.get("version"));result.put("canKickoff",owner&&access.project().getStatus().name().equals("ACTIVE")&&row.get("kickoff_at")==null);result.put("canViewPrivateDiscussion",commercial);result.put("developmentState",permissions.developmentState(project));result.put("canDraftMilestone",owner && access.project().getStatus().name().equals("ACTIVE") && "ACTIVE".equals(permissions.developmentState(project)) && row.get("milestone_id")==null);result.put("milestoneId",row.get("milestone_id"));
-        result.put("roster",rows("SELECT m.user_id,m.display_name FROM dev_team_members m JOIN project_memberships p ON p.user_id=m.user_id AND p.project_id=? AND p.status='ACTIVE' WHERE m.team_id=?",project,snap.get("teamId")));
+        result.put("roster",access.role()==vn.tasknest.workservice.domain.project.ProjectRole.CUSTOMER ? List.of() : rows("SELECT m.user_id,m.display_name FROM dev_team_members m JOIN project_memberships p ON p.user_id=m.user_id AND p.project_id=? AND p.status='ACTIVE' WHERE m.team_id=?",project,snap.get("teamId")));
         result.put("candidates",owner?rows("SELECT user_id,display_name FROM dev_team_members WHERE team_id=? ORDER BY display_name",snap.get("teamId")):List.of());return result;
     }
     @Transactional
