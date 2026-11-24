@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { requestBlob, requestForm, requestJson } from '../../shared/api/client';
 import { Button } from '../../shared/ui/Button';
 import { Icon } from '../../shared/ui/Icon';
@@ -40,7 +40,7 @@ export function MemberCover({ userId, own }: { userId: string; own: boolean }) {
 const coverWidth = 1600;
 const coverHeight = 900;
 
-export function TeamCover({ id, editor }: { id: string; editor?: string }) {
+export function TeamCover({ id, editor, coverAction }: { id: string; editor?: string; coverAction?: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState('');
@@ -134,6 +134,7 @@ export function TeamCover({ id, editor }: { id: string; editor?: string }) {
       </div>
       <div aria-hidden="true" className="cover-hero-fade pointer-events-none absolute inset-0" />
       <div className="cover-hero-spacer relative">
+      {coverAction && <div className="absolute right-3 top-3 z-10 sm:right-5 sm:top-5">{coverAction}</div>}
       {editor && (
         <>
           <Button kind="secondary" size="sm" className="absolute bottom-3 right-3 !bg-surface shadow-md"

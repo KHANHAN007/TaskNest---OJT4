@@ -19,15 +19,17 @@ async function encodeCover(file: File) {
   });
 }
 
-export function ProfileHero({ userId, name, headline, bio, subtitle, own = false, projectId, onEditAvatar, children }: {
+export function ProfileHero({ userId, name, headline, bio, subtitle, own = false, projectId, onEditAvatar, avatarRevision, coverAction, children }: {
   userId: string;
   name: string;
   headline?: string;
   bio?: string;
   subtitle?: ReactNode;
   projectId?: string;
+  avatarRevision?: number;
   onEditAvatar?: () => void;
   own?: boolean;
+  coverAction?: ReactNode;
   children?: ReactNode;
 }) {
   const [cover, setCover] = useState<{ key: string; url: string }>();
@@ -91,6 +93,7 @@ export function ProfileHero({ userId, name, headline, bio, subtitle, own = false
       </div>
       <div aria-hidden="true" className="cover-hero-fade pointer-events-none absolute inset-0" />
       <div className="cover-hero-spacer relative">
+        {coverAction && <div className="absolute right-3 top-3 z-10 sm:right-5 sm:top-5">{coverAction}</div>}
         {own && (
           <Button kind="secondary" size="sm" className="absolute bottom-3 right-3 z-10 !bg-surface shadow-sm"
             onClick={() => { setPhoto(undefined); setMessage(''); setEditingCover(true); }}>
@@ -100,7 +103,7 @@ export function ProfileHero({ userId, name, headline, bio, subtitle, own = false
       </div>
       <div className="relative -mt-9 space-y-3 px-4 pb-5 sm:-mt-12 sm:px-6">
         <div className="relative w-fit">
-          <UserAvatar userId={userId} projectId={projectId} name={name} publicProfile={!own}
+          <UserAvatar key={avatarRevision} userId={userId} projectId={projectId} name={name} publicProfile={!own} connectedProfile={!own}
             className="!size-[4.5rem] border-4 border-surface !text-xl sm:!size-24" />
           {onEditAvatar && (
             <button type="button" aria-label="Chỉnh sửa ảnh đại diện" title="Chỉnh sửa ảnh đại diện"
