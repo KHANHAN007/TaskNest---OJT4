@@ -21,6 +21,12 @@ public class TeamWorkspaceController {
     public record Assignment(@NotNull @Size(min=1,max=100) Set<@NotBlank @Pattern(regexp="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}") String> userIds){}
     @GetMapping("/people")
     public WorkResponse<List<Map<String,Object>>> people(@PathVariable long team,@AuthenticationPrincipal WorkActor actor,@RequestParam @Size(min=2,max=100) String search){check(actor);return WorkResponse.read(teams.candidates(actor,team,search));}
+    @GetMapping("/recommendations")
+    public WorkResponse<List<TeamWorkspaceService.Recommendation>> recommendations(
+        @PathVariable long team, @AuthenticationPrincipal WorkActor actor
+    ) {
+        return WorkResponse.read(teams.recommendations(actor, team));
+    }
     @GetMapping("/invitations")
     public WorkResponse<List<Map<String,Object>>> invitations(@PathVariable long team,@AuthenticationPrincipal WorkActor actor){return WorkResponse.read(teams.invitations(actor,team));}
     @PostMapping("/invitations/by-user")

@@ -78,7 +78,7 @@ public class RecruitmentService {
         return Map.of("items",items,"total",total,"page",page);
     }
 
-    private String canonicalSkill(String expression){
+    static String canonicalSkill(String expression){
         return "CASE REGEXP_REPLACE(LOWER(TRIM("+expression+")),'[[:space:]]+',' ') WHEN 'reactjs' THEN 'react' WHEN 'react.js' THEN 'react' WHEN 'ts' THEN 'typescript' WHEN 'js' THEN 'javascript' WHEN 'nodejs' THEN 'node' WHEN 'node.js' THEN 'node' WHEN 'springboot' THEN 'spring boot' WHEN 'spring' THEN 'spring boot' WHEN 'postgres' THEN 'postgresql' WHEN 'mysql8' THEN 'mysql' WHEN 'tailwindcss' THEN 'tailwind' WHEN 'tailwind css' THEN 'tailwind' ELSE REGEXP_REPLACE(LOWER(TRIM("+expression+")),'[[:space:]]+',' ') END";
     }
 
