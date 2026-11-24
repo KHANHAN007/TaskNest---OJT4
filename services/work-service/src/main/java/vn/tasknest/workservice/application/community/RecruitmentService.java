@@ -69,6 +69,8 @@ public class RecruitmentService {
         var items=rows(cte+"SELECT * FROM scored WHERE COALESCE(match_score,0)>=? ORDER BY "+(criteria.sort().equals("MATCH")?"role_match DESC,match_score DESC,":"")+"id DESC LIMIT 12 OFFSET ?",all.toArray());
         for(var item:items) {
             long opening=((Number)item.get("id")).longValue();
+            if(owner) item.put("canEdit", !"CLOSED".equals(item.get("status")) &&
+                count("SELECT COUNT(*) FROM team_applications WHERE opening_id=?", opening)==0);
             item.put("isMember",actor!=null&&member(((Number)item.get("team_id")).longValue(),actor.userId()));
             if(actor!=null) {
                 var application=rows("SELECT id,status,version FROM team_applications WHERE opening_id=? AND user_id=?",opening,actor.userId());
@@ -91,9 +93,7 @@ public class RecruitmentService {
             if(!MessageDigest.isEqual(hash,(byte[])previous.getFirst().get("request_hash")))throw conflict("Mã đăng tin đã dùng cho nội dung khác.");
             return ((Number)previous.getFirst().get("id")).longValue();
         }
-        if(!Set.of("REMOTE","HYBRID","ONSITE").contains(input.workMode()))throw invalid("Hình thức làm việc không hợp lệ.");
-        if(input.closesOn().isBefore(today())||input.closesOn().isAfter(today().plusYears(1)))throw invalid("Ngày đóng tin cần nằm trong một năm tới.");
-        if(input.title().strip().length()<3||input.description().strip().length()<20||input.skills().isBlank())throw invalid("Điền vị trí, mô tả công việc và kỹ năng cần tuyển.");
+        validateOpening(input);
         var key=new GeneratedKeyHolder();
         db.update(connection->{
             var statement=connection.prepareStatement("INSERT INTO team_openings(team_id,title,description,skills,work_mode,weekly_hours,slots,closes_on,request_id,request_hash,reference_url) VALUES(?,?,?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS);
@@ -104,6 +104,31 @@ public class RecruitmentService {
         long created=Objects.requireNonNull(key.getKey()).longValue();
         DiscoveryPostImage.write(db,DiscoveryPostImage.Kind.OPENING,created,input.images(),null);
         return created;
+    }
+
+    private void validateOpening(Opening input) {
+        if(!Set.of("REMOTE","HYBRID","ONSITE").contains(input.workMode()))throw invalid("Hình thức làm việc không hợp lệ.");
+        if(input.closesOn().isBefore(today())||input.closesOn().isAfter(today().plusYears(1)))throw invalid("Ngày đóng tin cần nằm trong một năm tới.");
+        if(input.title().strip().length()<3||input.description().strip().length()<20||input.skills().isBlank())throw invalid("Điền vị trí, mô tả công việc và kỹ năng cần tuyển.");
+    }
+
+    @Transactional
+    public void update(WorkActor actor, long team, long id, Opening input, long expectedVersion) {
+        owner(actor, team);
+        var current = opening(team, id);
+        version(current, expectedVersion);
+        if ("CLOSED".equals(current.get("status"))) throw conflict("Tin tuyển dụng đã đóng.");
+        if (count("SELECT COUNT(*) FROM team_applications WHERE opening_id=?", id)>0)
+            throw conflict("Tin đã nhận hồ sơ. Hãy đăng tin mới nếu điều kiện tuyển dụng thay đổi.");
+        validateOpening(input);
+        db.update("""
+            UPDATE team_openings SET title=?,description=?,skills=?,work_mode=?,weekly_hours=?,slots=?,
+                closes_on=?,reference_url=?,version=version+1,updated_at=UTC_TIMESTAMP(6)
+            WHERE id=?
+            """, input.title().strip(), input.description().strip(), input.skills().strip(),
+            input.workMode(), input.weeklyHours(), input.slots(), input.closesOn(),
+            ProfessionalProfileService.safeUrl(input.referenceUrl()), id);
+        DiscoveryPostImage.write(db, DiscoveryPostImage.Kind.OPENING, id, input.images(), null);
     }
 
     @Transactional
