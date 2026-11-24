@@ -169,6 +169,7 @@ function ProfessionalProfileForm({
       key: crypto.randomUUID(),
     })),
   );
+  const [newProductKey, setNewProductKey] = useState<string>();
   const [isPublic, setIsPublic] = useState(profile.is_public ?? false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -252,6 +253,7 @@ function ProfessionalProfileForm({
         'PUT',
       );
       await onSaved();
+      setNewProductKey(undefined);
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -430,19 +432,12 @@ function ProfessionalProfileForm({
           <Button
             kind="secondary"
             size="sm"
-            disabled={portfolio.length >= 6}
-            onClick={() =>
-              setPortfolio((items) => [
-                ...items,
-                {
-                  key: crypto.randomUUID(),
-                  title: '',
-                  role: '',
-                  description: '',
-                  url: '',
-                },
-              ])
-            }
+            disabled={portfolio.length >= 6 || Boolean(newProductKey)}
+            onClick={() => {
+              const key = crypto.randomUUID();
+              setNewProductKey(key);
+              setPortfolio(items => [...items, { key, title: '', role: '', description: '', url: '' }]);
+            }}
           >
             Thêm sản phẩm
           </Button>
@@ -461,14 +456,13 @@ function ProfessionalProfileForm({
               <Button
                 kind="ghost"
                 size="sm"
-                onClick={() =>
-                  setPortfolio((items) =>
-                    items.filter((value) => value.key !== item.key),
-                  )
-                }
-                aria-label={'Xóa sản phẩm ' + (index + 1)}
+                onClick={() => {
+                  setPortfolio(items => items.filter(value => value.key !== item.key));
+                  if (item.key === newProductKey) setNewProductKey(undefined);
+                }}
+                aria-label={(item.key === newProductKey ? 'Hủy thêm sản phẩm ' : 'Xóa sản phẩm ') + (index + 1)}
               >
-                Xóa
+                {item.key === newProductKey ? 'Hủy' : 'Xóa'}
               </Button>
             </div>
             <TextField
@@ -511,6 +505,12 @@ function ProfessionalProfileForm({
                 updatePortfolio(item.key, 'url', event.target.value)
               }
             />
+            {item.key === newProductKey && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                <p className="text-xs text-muted">Lưu sản phẩm cùng các thay đổi trên hồ sơ trước khi thêm sản phẩm tiếp theo.</p>
+                <Button type="submit" size="sm" loading={saving}>Lưu sản phẩm</Button>
+              </div>
+            )}
           </div>
         ))}
       </fieldset>

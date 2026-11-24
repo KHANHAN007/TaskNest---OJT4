@@ -17,6 +17,13 @@ type Candidate = {
   fullName: string;
   status: 'AVAILABLE' | 'MEMBER' | 'INVITED' | 'CUSTOMER';
 };
+type Recommendation = Pick<Candidate, 'userId' | 'fullName'> & {
+  headline: string;
+  openingTitle: string | null;
+  matchedSkills: string;
+  matchedCount: number;
+  requiredCount: number;
+};
 type Invitation = { user_id: string; display_name: string; expires_at: string };
 type TeamProject = { id: number; name: string; memberIds: string[] };
 const labels = {
@@ -47,6 +54,7 @@ export function TeamMembersPanel({
   const [notice, setNotice] = useState('');
   const base = `community/teams/${team.id}`;
   const pending = useCommunityResource<Invitation[]>(base + '/invitations');
+  const recommendations = useCommunityResource<Recommendation[]>(base + '/recommendations');
   const projects = useCommunityResource<TeamProject[]>(base + '/projects');
   const candidates = useCommunityResource<Candidate[]>(
     inviting && query.length >= 2
@@ -54,6 +62,13 @@ export function TeamMembersPanel({
       : null,
   );
   const project = projects.data?.find((item) => String(item.id) === projectId);
+  function openInvite(candidate: Candidate | null = null) {
+    setInviting(true);
+    setError('');
+    setSearch('');
+    setQuery('');
+    setSelected(candidate);
+  }
   async function cancelInvitation(userId: string) {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -61,7 +76,7 @@ export function TeamMembersPanel({
     setNotice('');
     try {
       await communityRequest(base + '/invitations/' + userId, user, undefined, 'DELETE');
-      await pending.reload();
+      await Promise.all([pending.reload(), recommendations.reload()]);
       setNotice('Đã hủy lời mời.');
     } catch (cause) {
       setNotice(errorMessage(cause));
@@ -107,7 +122,7 @@ export function TeamMembersPanel({
           ? 'Đã gửi lời mời. Người nhận cần chấp nhận trong Đội của tôi trước khi được bố trí vào dự án.'
           : 'Đã thêm thành viên vào dự án trong Làm việc. Bạn có thể phân công nhiệm vụ cho họ.',
       );
-      await Promise.all([pending.reload(), projects.reload(), onChanged()]);
+      await Promise.all([pending.reload(), projects.reload(), recommendations.reload(), onChanged()]);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -128,13 +143,7 @@ export function TeamMembersPanel({
         <div className="flex flex-wrap gap-2">
           <Button
             aria-haspopup="dialog"
-            onClick={() => {
-              setInviting(true);
-              setError('');
-              setSearch('');
-              setQuery('');
-              setSelected(null);
-            }}
+            onClick={() => openInvite()}
           >
             Mời thành viên
           </Button>
@@ -158,6 +167,40 @@ export function TeamMembersPanel({
           {notice}
         </p>
       )}
+      <div className="space-y-3 border-t border-line pt-4">
+        <div>
+          <h3 className="font-semibold">Thành viên phù hợp</h3>
+          <p className="mt-1 text-sm text-muted">Hồ sơ công khai đang tìm đội, so khớp theo vị trí đang tuyển hoặc kỹ năng của đội.</p>
+        </div>
+        {recommendations.error ? (
+          <p role="alert" className="text-sm text-muted">{recommendations.error}{' '}
+            <button type="button" className="font-semibold text-accent" onClick={() => void recommendations.reload()}>Thử lại</button>
+          </p>
+        ) : recommendations.data ? (
+          recommendations.data.length ? (
+            <ul className="grid gap-3 xl:grid-cols-2">
+              {recommendations.data.map(person => (
+                <li key={person.userId} className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-panel p-4">
+                  <a href={'/members/' + person.userId} className="flex min-w-0 items-center gap-3 hover:text-accent">
+                    <UserAvatar userId={person.userId} name={person.fullName} publicProfile />
+                    <span className="min-w-0 break-words">
+                      <strong className="block text-sm">{person.fullName}</strong>
+                      {person.headline && <span className="text-xs text-muted">{person.headline}</span>}
+                    </span>
+                  </a>
+                  <p className="break-words text-xs text-muted">
+                    <strong className="text-ink">Khớp {person.matchedCount}/{person.requiredCount} kỹ năng</strong>
+                    {person.openingTitle && ' · ' + person.openingTitle}
+                    <span className="mt-1 block">{person.matchedSkills}</span>
+                  </p>
+                  <Button kind="secondary" size="sm" className="self-start" disabled={busy} aria-haspopup="dialog"
+                    onClick={() => openInvite({ userId: person.userId, fullName: person.fullName, status: 'AVAILABLE' })}>Mời tham gia</Button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">Chưa có hồ sơ đang tìm đội khớp với kỹ năng tuyển dụng.</p>
+        ) : <p role="status" className="text-sm text-muted">Đang tìm thành viên phù hợp…</p>}
+      </div>
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Lời mời đang chờ</h3>
         {pending.error ? (
@@ -282,6 +325,7 @@ export function TeamMembersPanel({
                 Không tìm thấy tài khoản đã xác minh phù hợp.
               </p>
             ))}
+          {selected && !query && <p className="text-sm">Người nhận · <strong>{selected.fullName}</strong></p>}
           <p className="text-xs text-muted">
             Lời mời có hiệu lực 7 ngày. Người nhận được thông báo và chọn chấp
             nhận hoặc từ chối; gửi lời mời chưa cấp quyền vào đội hay dự án.

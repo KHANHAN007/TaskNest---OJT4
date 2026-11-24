@@ -32,6 +32,63 @@ public class TeamWorkspaceService {
             return Map.<String,Object>of("userId",user.id(),"fullName",user.fullName(),"status",status);
         }).toList();
     }
+    public record Recommendation(String userId, String fullName, String headline, String openingTitle,
+                                 String matchedSkills, int matchedCount, int requiredCount) {}
+
+    public List<Recommendation> recommendations(WorkActor actor, long team) {
+        owner(actor, team, false);
+        String required = RecruitmentService.canonicalSkill("required.skill");
+        String offered = RecruitmentService.canonicalSkill("offered.skill");
+        var matches = db.query("""
+            WITH open_positions AS (
+                SELECT o.id,o.title,o.skills FROM team_openings o
+                WHERE o.team_id=? AND o.status='OPEN' AND o.closes_on>=UTC_DATE()
+                  AND (SELECT COUNT(*) FROM team_applications a WHERE a.opening_id=o.id AND a.status='ACCEPTED')<o.slots
+            ), criteria AS (
+                SELECT id,title,skills FROM open_positions
+                UNION ALL SELECT 0,NULL,skills FROM dev_teams WHERE id=? AND NOT EXISTS (SELECT 1 FROM open_positions)
+            ), skill_tokens AS (
+                SELECT c.id,c.title,%s skill FROM criteria c
+                JOIN JSON_TABLE(CAST(CONCAT('[',REPLACE(JSON_QUOTE(REGEXP_REPLACE(c.skills,'[,，;/|]+',',')),',','","'),']') AS JSON),
+                  '$[*]' COLUMNS(skill VARCHAR(300) PATH '$')) required
+            ), requirements AS (
+                SELECT DISTINCT id,title,skill FROM skill_tokens WHERE skill<>''
+            ), totals AS (
+                SELECT id,COUNT(*) required_count FROM requirements GROUP BY id
+            ), eligible AS (
+                SELECT p.user_id,p.headline,p.skills FROM professional_member_profiles p
+                WHERE p.is_public=TRUE AND p.availability='LOOKING_FOR_TEAM' AND p.user_id<>?
+                  AND NOT EXISTS (SELECT 1 FROM dev_team_members m WHERE m.team_id=? AND m.user_id=p.user_id)
+                  AND NOT EXISTS (SELECT 1 FROM dev_team_invitations i WHERE i.team_id=? AND i.user_id=p.user_id
+                                  AND i.status='PENDING' AND i.created_at>?)
+                  AND NOT EXISTS (SELECT 1 FROM team_engagements e WHERE e.team_id=? AND e.customer_user_id=p.user_id
+                                  AND e.status IN ('PROPOSED','ACTIVE'))
+            ), matched AS (
+                SELECT p.user_id,p.headline,r.id,r.title,
+                       GROUP_CONCAT(DISTINCT r.skill ORDER BY r.skill SEPARATOR ', ') matched_skills,
+                       COUNT(DISTINCT r.skill) matched_count,t.required_count
+                FROM eligible p JOIN JSON_TABLE(CAST(p.skills AS JSON), '$[*]' COLUMNS(skill VARCHAR(40) PATH '$')) offered
+                JOIN requirements r ON r.skill=%s JOIN totals t ON t.id=r.id
+                GROUP BY p.user_id,p.headline,r.id,r.title,t.required_count
+            ), ranked AS (
+                SELECT *,ROW_NUMBER() OVER (PARTITION BY user_id
+                    ORDER BY matched_count/required_count DESC,matched_count DESC,id DESC) best
+                FROM matched
+            )
+            SELECT * FROM ranked WHERE best=1
+            ORDER BY matched_count/required_count DESC,matched_count DESC,user_id LIMIT 24
+            """.formatted(required, offered),
+            (row, index) -> new Recommendation(row.getString("user_id"), "", row.getString("headline"),
+                row.getString("title"), row.getString("matched_skills"), row.getInt("matched_count"), row.getInt("required_count")),
+            team, team, actor.userId(), team, team, expiryCutoff(), team);
+        var ids = new HashSet<String>();
+        matches.forEach(match -> ids.add(match.userId()));
+        var names = directory.names(ids);
+        return matches.stream().filter(match -> names.containsKey(match.userId())).limit(6)
+            .map(match -> new Recommendation(match.userId(), names.get(match.userId()), match.headline(),
+                match.openingTitle(), match.matchedSkills(), match.matchedCount(), match.requiredCount())).toList();
+    }
+
     public List<Map<String,Object>> invitations(WorkActor actor,long team) {
         owner(actor,team,false);
         var rows=ApiValues.utc(db.queryForList("SELECT user_id,created_at,DATE_ADD(created_at,INTERVAL 7 DAY) AS expires_at FROM dev_team_invitations WHERE team_id=? AND status='PENDING' AND created_at>? ORDER BY created_at DESC LIMIT 100",team,expiryCutoff()));

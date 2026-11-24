@@ -806,6 +806,12 @@ def main():
             # Recruitment is private, capacity-limited and joins the team without project access.
             hiring_team = request(public + "/teams", body={"name": "Đội sản phẩm tuyển dụng", "description": "Xây dựng sản phẩm web và tuyển thành viên hợp tác dài hạn.", "skills": "React, Java", "acceptingWork": True}, expected=201)
             openings = public + "/teams/" + str(hiring_team) + "/openings"
+            recommendations = public + f"/teams/{hiring_team}/recommendations"
+            request(recommendations, token=None, expected=401)
+            request(recommendations, token="valid-outsider", expected=403)
+            fallback = request(recommendations)
+            assert [(item["userId"], item["matchedCount"], item["requiredCount"], item["openingTitle"]) for item in fallback] == [(base.OUTSIDER, 2, 2, None)]
+
             opening_body = {"title": "Lập trình viên React", "description": "Phát triển giao diện sản phẩm và phối hợp kiểm thử cùng đội.", "skills": "React, TypeScript", "workMode": "REMOTE", "weeklyHours": 20, "slots": 1,
                             "closesOn": str(today + timedelta(days=30)), "requestId": str(uuid.uuid4())}
             opening_body["referenceUrl"] = "https://example.test/requirements"
@@ -815,6 +821,11 @@ def main():
             request(openings, body={**opening_body, "slots": 0}, expected=400)
             request(openings, body={**opening_body, "closesOn": "2020-01-01"}, expected=400)
             opening = request(openings, body=opening_body, expected=201)
+            matching = request(recommendations)
+            assert [(item["userId"], item["matchedSkills"], item["matchedCount"], item["requiredCount"], item["openingTitle"]) for item in matching] == [
+                (base.OUTSIDER, "react", 1, 2, opening_body["title"])
+            ]
+
             assert request(openings, body=opening_body, expected=201) == opening
             assert request(public + f"/post-images/OPENING/{opening}/2", token=None, raw=True)[1] == second_png
             feed = public + "/feed"
@@ -865,6 +876,8 @@ def main():
             request(candidate_path + "/review", body={"accepted": True, "version": 0}, method="PUT", expected=409)
             request(opening_path + "/status", body={"status": "OPEN", "version": 1}, method="PUT")
             sql(f"INSERT INTO dev_team_invitations(team_id,user_id) VALUES({hiring_team},'{base.MEMBER}'),({hiring_team},'{base.OUTSIDER}');")
+            assert not request(recommendations)
+            print("PASS recommendations: owner-only, public matching, open position precedence, and pending invite exclusion.")
             memberships_before = sql("SELECT COUNT(*) FROM project_memberships;")
             # Both candidates compete for one seat; exactly one transaction may add a member.
             def hire(application):
