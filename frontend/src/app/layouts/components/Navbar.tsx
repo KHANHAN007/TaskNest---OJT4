@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { LogoutButton } from '../../../features/auth';
 import { areaHref } from '../../router/location';
 import { usePathname } from '../../router/usePathname';
 import { ThemeSwitcher } from '../../../shared/theme/ThemeSwitcher';
@@ -135,6 +136,7 @@ export function Navbar({
                 <Icon name="chevron" size={14} />
               </span>
             </a>
+            <LogoutButton />
           </>
         )}
         {guest && (
