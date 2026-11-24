@@ -37,7 +37,7 @@ public class ProjectReportService {
 
     @Transactional(readOnly = true)
     public Export export(WorkActor actor, long projectId, ReportType type, LocalDate from, LocalDate to) {
-        var access = permissions.requireMember(projectId, actor);
+        var access = permissions.requireInternalMember(projectId, actor);
         if (type == null || from == null || to == null || from.isAfter(to)
                 || from.getYear() < 1000 || to.getYear() > 9999
                 || ChronoUnit.DAYS.between(from, to) >= 366) {

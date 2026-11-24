@@ -30,6 +30,22 @@ public class ProjectPermissionService {
         return membership(projects.findById(projectId).orElseThrow(this::notFound), actor);
     }
 
+    public ProjectAccess requireInternalMember(Long projectId, WorkActor actor) {
+        var access = requireMember(projectId, actor);
+        requireInternalRole(access);
+        return access;
+    }
+
+    public void requireInternalRole(ProjectAccess access) {
+        if (access.role() == ProjectRole.CUSTOMER) throw forbidden();
+    }
+
+    public void requireUncompleted(Long projectId) {
+        if (memberships.completedEngagement(projectId))
+            throw new WorkException(HttpStatus.CONFLICT, "COOPERATION_COMPLETED",
+                "Dự án đã hoàn thành. Khách hàng và chủ đội cần đồng ý để mở lại.");
+    }
+
     /**
      * Call inside the caller's write transaction; all role/member changes must lock
      * this project first.
@@ -40,9 +56,7 @@ public class ProjectPermissionService {
         ProjectAccess access = membership(projects.findForUpdate(projectId).orElseThrow(this::notFound), actor);
         if (access.project().getStatus() != ProjectStatus.ACTIVE)
             throw new WorkException(HttpStatus.CONFLICT, "PROJECT_ARCHIVED", "Dự án đã lưu trữ chỉ được xem lại.");
-        if (memberships.completedEngagement(projectId))
-            throw new WorkException(HttpStatus.CONFLICT, "COOPERATION_COMPLETED",
-                "Dự án đã hoàn thành. Khách hàng và chủ đội cần đồng ý để mở lại.");
+        requireUncompleted(projectId);
         return access;
     }
 

@@ -28,9 +28,9 @@ public class ProjectFileService {
     private WorkException conflict(String message){return new WorkException(HttpStatus.CONFLICT,"FILE_CONFLICT",message);}
     private WorkException missing(){return new WorkException(HttpStatus.NOT_FOUND,"FILE_NOT_FOUND","Không tìm thấy tệp hoặc không còn quyền truy cập.");}
     public static byte[] hash(byte[] input){try{return MessageDigest.getInstance("SHA-256").digest(input);}catch(Exception ex){throw new IllegalStateException(ex);}}
-    public Map<String,Object> usage(WorkActor actor,long project){permissions.requireMember(project,actor);var rows=db.queryForList("SELECT used_bytes,limit_bytes FROM project_storage_usage WHERE project_id=?",project);return rows.isEmpty()?Map.of("used_bytes",0,"limit_bytes",524288000):rows.getFirst();}
+    public Map<String,Object> usage(WorkActor actor,long project){permissions.requireInternalMember(project,actor);var rows=db.queryForList("SELECT used_bytes,limit_bytes FROM project_storage_usage WHERE project_id=?",project);return rows.isEmpty()?Map.of("used_bytes",0,"limit_bytes",524288000):rows.getFirst();}
     @Transactional public StoredFile upload(WorkActor actor,long project,String kind,String requestId,String name,byte[] bytes){
-        permissions.requireWritable(project,actor);
+        permissions.requireInternalRole(permissions.requireWritable(project,actor));
         if(!Set.of("COMMENT_IMAGE","PROJECT_DOCUMENT").contains(kind))throw conflict("Loại tệp không hợp lệ.");
         UUID.fromString(requestId);
         String mime=FileValidation.validate(name,bytes,kind.equals("COMMENT_IMAGE"));byte[] contentHash=hash(bytes);
@@ -61,9 +61,9 @@ public class ProjectFileService {
         db.update("UPDATE stored_files SET status='DELETE_PENDING',deleted_at=?,deleted_by=?,purge_after=DATE_ADD(?,INTERVAL 24 HOUR),version=version+1 WHERE id=?",now,actor,now,file);
         db.update("UPDATE project_storage_usage SET used_bytes=used_bytes-?,version=version+1 WHERE project_id=?",rows.getFirst().get("size_bytes"),project);
     }
-    @Transactional public void discard(WorkActor actor,long project,long file){permissions.requireWritable(project,actor);var row=db.queryForList("SELECT uploaded_by,attached_at FROM stored_files WHERE id=? AND project_id=?",file,project);if(row.isEmpty()||!actor.userId().equals(row.getFirst().get("uploaded_by"))||row.getFirst().get("attached_at")!=null)throw missing();remove(project,file,actor.userId());}
+    @Transactional public void discard(WorkActor actor,long project,long file){permissions.requireInternalRole(permissions.requireWritable(project,actor));var row=db.queryForList("SELECT uploaded_by,attached_at FROM stored_files WHERE id=? AND project_id=?",file,project);if(row.isEmpty()||!actor.userId().equals(row.getFirst().get("uploaded_by"))||row.getFirst().get("attached_at")!=null)throw missing();remove(project,file,actor.userId());}
     public Download download(WorkActor actor,long project,long file){
-        permissions.requireMember(project,actor);var rows=db.queryForList("SELECT * FROM stored_files WHERE project_id=? AND id=? AND status='READY'",project,file);if(rows.isEmpty())throw missing();var row=rows.getFirst();
+        permissions.requireInternalMember(project,actor);var rows=db.queryForList("SELECT * FROM stored_files WHERE project_id=? AND id=? AND status='READY'",project,file);if(rows.isEmpty())throw missing();var row=rows.getFirst();
         if(row.get("attached_at")==null&&!actor.userId().equals(row.get("uploaded_by")))throw missing();
         try{return new Download((String)row.get("original_name"),(String)row.get("mime_type"),Files.readAllBytes(root.resolve((String)row.get("storage_key"))),"COMMENT_IMAGE".equals(row.get("file_kind")));}catch(IOException ex){throw missing();}
     }

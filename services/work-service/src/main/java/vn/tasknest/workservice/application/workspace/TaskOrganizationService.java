@@ -18,7 +18,7 @@ public class TaskOrganizationService {
     public record Item(String id,String title,boolean completed,String createdAt) {}
     public record Snapshot(long version,List<Item> checklist,List<String> tags,boolean canEdit) {}
     @Transactional(readOnly=true)
-    public Snapshot read(WorkActor actor,long project,long task){var access=permissions.requireMember(project,actor);var row=task(project,task,false);boolean edit=access.project().getStatus()==vn.tasknest.workservice.domain.project.ProjectStatus.ACTIVE && access.role()!=vn.tasknest.workservice.domain.project.ProjectRole.CUSTOMER && permissions.developmentState(project).equals("ACTIVE") && (access.role().canManage()||actor.userId().equals(row.get("assignee_user_id")));return snapshot(task,edit);}
+    public Snapshot read(WorkActor actor,long project,long task){var access=permissions.requireInternalMember(project,actor);var row=task(project,task,false);boolean edit=access.project().getStatus()==vn.tasknest.workservice.domain.project.ProjectStatus.ACTIVE && access.role()!=vn.tasknest.workservice.domain.project.ProjectRole.CUSTOMER && permissions.developmentState(project).equals("ACTIVE") && (access.role().canManage()||actor.userId().equals(row.get("assignee_user_id")));return snapshot(task,edit);}
     @Transactional
     public Snapshot save(WorkActor actor,long project,long task,long version,List<Item> checklist,List<String> tags){
         var access=permissions.requireDeveloper(project,actor);var taskRow=task(project,task,true);

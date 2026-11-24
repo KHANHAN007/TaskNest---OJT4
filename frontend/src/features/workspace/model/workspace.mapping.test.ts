@@ -63,6 +63,7 @@ describe('workspace server mapping', () => {
         'user',
       ),
     ).toEqual({
+      customerProgress: [],
       tasks: [],
       members: [],
       timeEntries: [],

@@ -63,7 +63,7 @@ public class TaskSubmissionHistoryService {
     @Transactional(readOnly = true)
     public PageResponse<TaskSubmissionResponse> list(WorkActor actor, long projectId, long taskId,
             SubmissionHistoryQuery query) {
-        permissions.requireMember(projectId, actor);
+        permissions.requireInternalMember(projectId, actor);
         requireTask(projectId, taskId);
         if (query.page() < 0 || !query.isSizeValid() || !query.isOffsetValid()) {
             throw new WorkException(HttpStatus.BAD_REQUEST, "INVALID_PAGE", "Kiểm tra chỉ số trang và kích thước trang.");
@@ -89,7 +89,7 @@ public class TaskSubmissionHistoryService {
 
     @Transactional(readOnly = true)
     public ProjectFileService.Download download(WorkActor actor, long projectId, long taskId, long submissionId) {
-        permissions.requireMember(projectId, actor);
+        permissions.requireInternalMember(projectId, actor);
         requireTask(projectId, taskId);
         var ids = db.query("""
             SELECT s.result_file_id FROM task_submissions s

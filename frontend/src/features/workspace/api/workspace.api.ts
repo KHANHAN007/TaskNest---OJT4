@@ -63,7 +63,9 @@ type RawRequest = {
   createdAt: string;
   projectArchived?: boolean;
 };
+export type CustomerProgress = { projectId: number; total: number; done: number };
 export type RawWorkspace = {
+  customerProgress?: CustomerProgress[];
   tasks: RawTask[];
   members: RawMember[];
   timeEntries: TimeEntry[];
@@ -71,6 +73,7 @@ export type RawWorkspace = {
   joinRequests: RawRequest[];
 };
 export type WorkspaceData = {
+  customerProgress?: CustomerProgress[];
   tasks: Task[];
   members: Member[];
   timeEntries: TimeEntry[];
@@ -95,6 +98,7 @@ export function mapWorkspace(raw: RawWorkspace, userId: string): WorkspaceData {
   }));
   return {
     members,
+    customerProgress: raw.customerProgress ?? [],
     timeEntries: raw.timeEntries,
     tasks: raw.tasks.map((task) => ({
       id: String(task.id),

@@ -11,7 +11,6 @@ import {
   errorMessage,
   inputClass,
   panelClass,
-  strengths,
   useCommunityResource,
   type Engagement,
   type MyTeams,
@@ -108,7 +107,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
             {message.failed && message.completion && (
               <div className="flex flex-wrap gap-3 font-semibold text-accent">
                 <a href={`/projects/${project.id}?tab=milestones`}>Kiểm tra mốc bàn giao →</a>
-                <a href={`/projects/${project.id}?tab=tasks`}>Kiểm tra nhiệm vụ →</a>
+                {!data.isCustomer && <a href={`/projects/${project.id}?tab=tasks`}>Kiểm tra nhiệm vụ →</a>}
               </div>
             )}
           </div>
@@ -265,7 +264,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                   <h4 className="font-bold">Điều kiện nghiệm thu</h4>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
                     <li><a className="font-semibold text-accent" href={`/projects/${project.id}?tab=milestones`}>Mốc bàn giao</a> đã được chấp nhận hoặc thống nhất hủy.</li>
-                    <li><a className="font-semibold text-accent" href={`/projects/${project.id}?tab=tasks`}>Nhiệm vụ</a> đã hoàn thành hoặc hủy, với ít nhất một nhiệm vụ hoàn thành.</li>
+                    <li>Nhiệm vụ đã hoàn thành hoặc hủy, với ít nhất một nhiệm vụ hoàn thành.</li>
                   </ul>
                 </div>
                 <label className="flex items-start gap-2 text-sm">
@@ -330,24 +329,16 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
               )}
             </section>
           )}
-          {data.status === 'COMPLETED' && (
+          {(data.status === 'COMPLETED' || data.review) && (
             <>
-              {data.isCustomer && (
+              {data.isCustomer && (data.review ? data.status === 'ACTIVE' && project.status === 'ACTIVE' : data.status === 'COMPLETED') && (
                 <ComposerEntry
                   user={resource.user!}
                   scope={`project:${project.id}:review:${data.review?.version ?? 'new'}`}
-                  title={
-                    data.review
-                      ? 'Cập nhật đánh giá của bạn'
-                      : 'Đánh giá đội thực hiện'
-                  }
-                  submitLabel={
-                    data.review ? 'Cập nhật đánh giá' : 'Đăng đánh giá'
-                  }
+                  title={data.review ? 'Cập nhật đánh giá của bạn' : 'Đánh giá đội thực hiện'}
+                  submitLabel={data.review ? 'Cập nhật đánh giá' : 'Đăng đánh giá'}
                 >
-                  <ReviewForm
-                    key={data.review?.version ?? 'new'}
-                    review={data.review}
+                  <ReviewForm review={data.review}
                     busy={busy}
                     onSave={(body) =>
                       action(
@@ -380,7 +371,7 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                       </p>
                     </div>
                   )}
-                  {data.isTeamOwner && (
+                  {data.isTeamOwner && data.status === 'ACTIVE' && project.status === 'ACTIVE' && (
                     <ComposerEntry
                       user={resource.user!}
                       scope={`project:${project.id}:reply:${data.review.version}`}
@@ -401,50 +392,6 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
                         }
                       />
                     </ComposerEntry>
-                  )}
-                </section>
-              )}
-              {data.isCustomer && (
-                <section className="space-y-3">
-                  <h3 className="text-lg font-semibold">Ghi nhận thành viên</h3>
-                  <p className="text-sm text-muted">
-                    Danh sách được chốt từ nhiệm vụ hoàn thành, các lần nộp đã
-                    được duyệt và giờ làm trên những nhiệm vụ đó, kể cả người đã
-                    rời đội. Lời ghi nhận sẽ xuất hiện trên hồ sơ thành viên.
-                  </p>
-                  {data.contributors?.length ? (
-                    data.contributors.map((member) => (
-                      <ComposerEntry
-                        key={member.user_id}
-                        user={resource.user!}
-                        scope={`project:${project.id}:recognition:${member.user_id}`}
-                        title={`Ghi nhận ${member.display_name}`}
-                        submitLabel={
-                          member.comment
-                            ? 'Cập nhật ghi nhận'
-                            : 'Ghi nhận đóng góp'
-                        }
-                      >
-                        <RecognitionForm
-                          key={member.user_id + (member.comment ?? '')}
-                          member={member}
-                          busy={busy}
-                          onSave={(body) =>
-                            action(
-                              '/recognitions',
-                              body,
-                              'Đã ghi nhận đóng góp của thành viên.',
-                              true,
-                            )
-                          }
-                        />
-                      </ComposerEntry>
-                    ))
-                  ) : (
-                    <p className={panelClass + ' text-sm text-muted'}>
-                      Chưa có thành viên của đội được phân công nhiệm vụ đã hoàn
-                      thành trong dự án.
-                    </p>
                   )}
                 </section>
               )}
@@ -627,100 +574,6 @@ function ReplyForm({
       {!composer && (
         <Button type="submit" loading={busy}>
           Lưu phản hồi
-        </Button>
-      )}
-    </form>
-  );
-}
-function RecognitionForm({
-  member,
-  busy,
-  onSave,
-}: {
-  member: NonNullable<Engagement['contributors']>[number];
-  busy: boolean;
-  onSave: (body: unknown) => Promise<void>;
-}) {
-  const [comment, setComment] = useComposerField(
-    'comment',
-    member.comment ?? '',
-  );
-  const [selected, setSelected] = useComposerField<string[]>(
-    'selected',
-    member.strengths?.split(',').filter(Boolean) ?? [],
-  );
-  const [error, setError] = useState('');
-  const composer = useComposerStatus(busy, error);
-  async function save(body: unknown) {
-    if (busy) return;
-    setError('');
-    if (!selected.length) {
-      setError('Chọn ít nhất một điểm mạnh để ghi nhận.');
-      return;
-    }
-    try {
-      await onSave(body);
-      composer?.complete();
-    } catch (error) {
-      setError(errorMessage(error));
-    }
-  }
-  return (
-    <form
-      id={composer?.formId}
-      className={(composer ? '' : panelClass) + ' space-y-3'}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save({ userId: member.user_id, comment, strengths: selected });
-      }}
-    >
-      <a
-        href={'/members/' + member.user_id}
-        className="font-semibold text-accent"
-      >
-        {member.display_name}
-      </a>
-      {(member.completed_tasks != null || member.tracked_seconds != null) && <p className="text-xs text-muted">Dấu vết khi nghiệm thu: {member.completed_tasks ?? 0} nhiệm vụ hoàn thành · {((member.tracked_seconds ?? 0) / 3600).toLocaleString('vi-VN', {maximumFractionDigits: 1})} giờ đã ghi nhận trên nhiệm vụ hoàn thành.</p>}
-      <fieldset>
-        <legend className="mb-2 text-sm">Điểm mạnh bạn ghi nhận</legend>
-        <div className="flex flex-wrap gap-3">
-          {Object.entries(strengths).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={selected.includes(key)}
-                onChange={(event) =>
-                  setSelected((current) =>
-                    event.target.checked
-                      ? [...current, key]
-                      : current.filter((value) => value !== key),
-                  )
-                }
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <label className="block text-sm">
-        Lời ghi nhận
-        <textarea
-          required
-          maxLength={1000}
-          rows={3}
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          className={inputClass}
-        />
-      </label>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {!composer && (
-        <Button type="submit" disabled={!selected.length} loading={busy}>
-          {member.comment ? 'Cập nhật ghi nhận' : 'Ghi nhận đóng góp'}
         </Button>
       )}
     </form>

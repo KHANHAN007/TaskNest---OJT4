@@ -64,10 +64,10 @@ public class MilestoneService {
         return result;
     }
     public Map<String,Object> detail(WorkActor actor,long project,long milestone,int page) {
-        permissions.requireMember(project,actor);page(page);
+        var access = permissions.requireMember(project,actor);page(page);
         var result=one("SELECT * FROM project_milestones WHERE project_id=? AND id=?",project,milestone);
         decodeMilestone(result);
-        result.put("tasks",rows("SELECT t.id,t.name,t.status FROM milestone_tasks l JOIN tasks t ON t.project_id=l.project_id AND t.id=l.task_id WHERE l.project_id=? AND l.milestone_id=? ORDER BY t.id",project,milestone));
+        result.put("tasks",access.role()==vn.tasknest.workservice.domain.project.ProjectRole.CUSTOMER ? List.of() : rows("SELECT t.id,t.name,t.status FROM milestone_tasks l JOIN tasks t ON t.project_id=l.project_id AND t.id=l.task_id WHERE l.project_id=? AND l.milestone_id=? ORDER BY t.id",project,milestone));
         var submissions=rows("SELECT * FROM milestone_submissions WHERE milestone_id=? ORDER BY submission_no DESC LIMIT 10 OFFSET ?",milestone,page*10);
         for(var submission:submissions) {
             submission.remove("request_hash");submission.remove("request_id");

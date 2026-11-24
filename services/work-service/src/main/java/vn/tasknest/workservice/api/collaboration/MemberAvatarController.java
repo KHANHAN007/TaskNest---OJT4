@@ -21,7 +21,7 @@ public class MemberAvatarController {
     }
     @GetMapping("/api/work/projects/{projectId}/members/{userId}/avatar")
     public ResponseEntity<byte[]> get(@AuthenticationPrincipal WorkActor actor,@PathVariable long projectId,@PathVariable UUID userId) {
-        permissions.requireMember(projectId,actor);
+        permissions.requireInternalMember(projectId,actor);
         if(db.queryForObject("SELECT COUNT(*) FROM project_memberships WHERE project_id=? AND user_id=? AND status='ACTIVE'",Long.class,projectId,userId.toString())!=1)
             throw new WorkException(HttpStatus.NOT_FOUND,"MEMBER_NOT_FOUND","Không tìm thấy thành viên.");
         return avatarResponse(directory.avatar(userId.toString()));

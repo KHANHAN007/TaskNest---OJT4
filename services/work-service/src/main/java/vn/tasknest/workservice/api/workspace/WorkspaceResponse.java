@@ -2,7 +2,8 @@ package vn.tasknest.workservice.api.workspace;
 import java.time.*;
 import java.util.List;
 public record WorkspaceResponse(List<Member> members, List<Task> tasks, List<TimeEntry> timeEntries,
-        List<Invitation> invitations, List<JoinRequest> joinRequests) {
+        List<Invitation> invitations, List<JoinRequest> joinRequests, List<Progress> customerProgress) {
+    public record Progress(Long projectId, long total, long done) {}
     public record Member(Long projectId, String id, String name, String role, String projectName) {}
     public record Task(Long id, Long projectId, String title, String description, String assigneeId,
         String priority, String status, LocalDate startsOn, LocalDate deadlineOn, long estimatedSeconds,

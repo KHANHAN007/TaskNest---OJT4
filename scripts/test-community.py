@@ -556,6 +556,8 @@ def main():
             request(revised_review, token="valid-other", body={**accept_milestone,"version":4,"checkedCriteria":[]},method="PUT",expected=400)
             accepted = request(milestone_path, token="valid-other")
             assert accepted["status"] == "ACCEPTED" and accepted["submissionCount"] == 2
+            assert accepted["tasks"] == []
+            assert request(milestone_path)["tasks"][0]["id"] == task
             assert accepted["submissions"][1]["decision"] == "CHANGES_REQUESTED"
             assert accepted["submissions"][0]["decision"] == "ACCEPTED"
             request(milestone_path + "/cancel", token="valid-other", body={"version": 5, "reason": "Không được thay đổi mốc đã chấp nhận."}, method="PUT", expected=409)
@@ -565,8 +567,25 @@ def main():
             # Reassign a completed task and remove the original worker from today's roster.
             # Their accepted submission still proves their contribution at acceptance.
             sql(f"UPDATE tasks SET assignee_user_id='{base.OWNER}' WHERE id={task}; DELETE FROM dev_team_members WHERE team_id={team} AND user_id='{base.MEMBER}'; UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.MEMBER}';")
+            project_path = f"/api/work/projects/{project}"
+            resource_id = request(project_path + "/resources", body={
+                "requestId": str(uuid.uuid4()), "title": "Tài liệu dự án", "url": "https://example.test/resource"
+            }, expected=201)
+            chat = public + "/chat"
+            closed_chat = request(chat, body={"kind": "PROJECT", "target": str(project)}, expected=201)
             request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT")
-            contributors = request(reputation, token="valid-other")["contributors"]
+            request(project_path + "/resources", token="valid-other", expected=403)
+            request(project_path + "/members", token="valid-other", expected=403)
+            request(project_path + "/analytics", token="valid-other", expected=403)
+            request(f"{tasks}/{task}/submissions", token="valid-other", expected=403)
+            request(f"{tasks}/{task}/history", token="valid-other", expected=403)
+            assert request(project_path + "/resources")["readOnly"] is True
+            request(f"{project_path}/resources/{resource_id}/delete", body={"version": 0}, method="PUT", expected=409)
+            request(f"{project_path}/members/{base.MEMBER}/remove", method="PUT", expected=409)
+            assert request(f"{chat}/{closed_chat}")["readOnly"] is True
+            request(f"{chat}/{closed_chat}/messages", body={"body": "Dự án đã khóa", "clientId": str(uuid.uuid4())}, expected=409)
+            assert request(reputation, token="valid-other")["contributors"] == []
+            contributors = request(reputation)["contributors"]
             assert any(row["user_id"] == base.MEMBER and row["completed_tasks"] >= 1 for row in contributors)
             former = request(public + "/members/" + base.MEMBER, token=None)
             assert former["completedProjects"] == 1
@@ -575,20 +594,30 @@ def main():
             request(reputation + "/review", body=review, method="PUT", expected=403)
             request(reputation + "/review", token="valid-other", body=review, method="PUT")
             request(reputation + "/review", token="valid-other", body=review, method="PUT", expected=409)
-            request(reputation + "/reply", body={"comment": "Cảm ơn khách hàng đã tin tưởng.", "version": 0}, method="PUT")
-            request(reputation + "/reply", body={"comment": "Phiên bản cũ", "version": 0}, method="PUT", expected=409)
-            request(reputation + "/review", token="valid-other", body={**review, "comment": "Đã nhận đủ tài liệu và sản phẩm.", "version": 1}, method="PUT")
-            request(reputation + "/recognitions", token="valid-other", body={"userId": base.OUTSIDER, "comment": "Không có đóng góp được ghi nhận", "strengths": ["SUPPORT"]}, method="PUT", expected=404)
+            request(reputation + "/reply", body={"comment": "Cảm ơn khách hàng đã tin tưởng.", "version": 0}, method="PUT", expected=409)
+            request(reputation + "/review", token="valid-other", body={**review, "version": 0}, method="PUT", expected=409)
             recognition = {"userId": base.MEMBER, "comment": "Chủ động xử lý vấn đề và hỗ trợ tận tình.", "strengths": ["PROBLEM_SOLVING", "SUPPORT"]}
+            request(reputation + "/recognitions", token="valid-other", body=recognition, method="PUT", expected=409)
+
+            reopen_path = reputation + "/reopen"
+            request(reopen_path, token="valid-other", body={"action": "REQUEST"}, method="PUT")
+            pending = request(reputation, token="valid-other")["reopenRequest"]
+            approve = {"action": "APPROVE", "requestId": pending["id"]}
+            request(reopen_path, token="valid-other", body=approve, method="PUT", expected=403)
+            request(f"{project_path}/resources/{resource_id}/delete", body={"version": 0}, method="PUT", expected=409)
+            request(reopen_path, body=approve, method="PUT")
+            assert request(project_path + "/resources")["readOnly"] is False
+            request(f"{project_path}/resources/{resource_id}/delete", body={"version": 0}, method="PUT")
+            request(reputation + "/reply", body={"comment": "Cảm ơn khách hàng đã tin tưởng.", "version": 0}, method="PUT")
             request(reputation + "/recognitions", token="valid-other", body=recognition, method="PUT")
-            request(reputation + "/recognitions", token="valid-other", body=recognition, method="PUT")
+            request(reputation + "/complete", token="valid-other", body={"publishProject": False}, method="PUT")
             final = request(profile, token=None)
             assert float(final["rating"]) == 4.5 and final["review_count"] == 1 and final["completed_projects"] == 1, final
             assert final["reviews"][0]["project_public_name"] is None
             assert "Dự án khách hàng riêng tư" not in json.dumps(final, ensure_ascii=False)
             member = request(public + "/members/" + base.MEMBER, token=None)
             assert member["recognitionCount"] == 1 and member["recognitions"][0]["project_public_name"] is None
-            assert len(request(reputation + "/history")) == 3
+            assert len(request(reputation + "/history")) == 2
             request(reputation + "/history", token="valid-outsider", expected=404)
             # Customer requests and team proposals become a real project atomically.
             market = public + "/requests"
@@ -923,7 +952,7 @@ def main():
             saved_org = request(organization, body={"version": 0, "checklist": [step], "tags": ["BACKEND"]}, method="PUT")
             assert saved_org["version"] == 1 and saved_org["checklist"][0]["createdAt"] != "fake-client-time"
             assert request(organization, token="valid-member")["tags"] == ["BACKEND"]
-            assert request(organization, token="valid-other")["canEdit"] is False
+            request(organization, token="valid-other", expected=403)
             request(organization, token="valid-outsider", expected=404)
             request(organization, token="valid-other", body={"version":1,"checklist":[step],"tags":[]},method="PUT",expected=403)
             request(organization, body={"version":0,"checklist":[step],"tags":[]},method="PUT",expected=409)
@@ -932,13 +961,17 @@ def main():
             # The commercial relationship retains customer review access independently of roster changes.
             sql(f"UPDATE project_memberships SET status='REMOVED',removed_at=UTC_TIMESTAMP(6),removed_by='{base.OWNER}' WHERE project_id={project} AND user_id='{base.OTHER}';")
             current_review = request(reputation, token="valid-other")["review"]
-            request(reputation + "/review", token="valid-other", body={**review,"version":current_review["version"]},method="PUT")
+            request(reputation + "/review", token="valid-other", body={**review,"version":current_review["version"]},method="PUT",expected=409)
             assert request(f"/api/work/projects/{project}",token="valid-other")["role"] == "CUSTOMER"
             assert any(p["id"]==project for p in request("/api/work/projects/index",token="valid-other"))
             workspace_customer=request("/api/work/projects/workspace",token="valid-other")
-            assert any(t["projectId"]==project for t in workspace_customer["tasks"])
+            assert not any(t["projectId"]==project for t in workspace_customer["tasks"])
+            assert not any(m["projectId"]==project for m in workspace_customer["members"])
+            assert next(p for p in workspace_customer["customerProgress"] if p["projectId"] == project) == {
+                "projectId": project, "total": 1, "done": 1
+            }
             print("PASS customer project role: developer writes denied, roster removal/promotion denied, historical cooperation and reviews retained.")
-            check_messaging(request, sql, project, team)
+            check_messaging(request, sql, awarded_project, team)
             discovery_events = json.loads(bytes.fromhex(sql("SELECT HEX(COALESCE(JSON_ARRAYAGG(payload),JSON_ARRAY())) FROM outbox_events WHERE payload->>'$.type' LIKE 'discovery.%';")).decode("utf-8"))
             event_types = {event["type"] for event in discovery_events}
             assert {"discovery.application.created", "discovery.application.accepted", "discovery.application.rejected", "discovery.application.withdrawn", "discovery.opening.status", "discovery.proposal.created", "discovery.proposal.updated", "discovery.discussion.message", "discovery.review.created", "discovery.review.replied", "discovery.member.recognized", "discovery.profile.liked"}.issubset(event_types), event_types
@@ -974,7 +1007,7 @@ def main():
             request(profile + "/invitation",token="valid-other",body={"value":True},method="PUT")
             assert request(f"/api/work/projects/{project}",token="valid-other")["role"]=="CUSTOMER"
             current_review=request(reputation,token="valid-other")["review"]
-            request(reputation + "/review",token="valid-other",body={**review,"version":current_review["version"],"comment":"Sau khi hợp tác kết thúc, đánh giá lịch sử vẫn thuộc về khách hàng."},method="PUT")
+            request(reputation + "/review",token="valid-other",body={**review,"version":current_review["version"],"comment":"Sau khi hợp tác kết thúc, đánh giá lịch sử vẫn thuộc về khách hàng."},method="PUT",expected=409)
             print("PASS global matching: best result across 15 posts, stable pages, score/filter totals, unknown criteria; historical contribution and completed-customer role transitions.")
             print("PASS real MySQL migrations, profiles, marketplace awards, milestone permissions, task linkage, immutable plans, delivery retries, customer rework, acceptance history, final-project acceptance guards, private recruitment, concurrent hiring capacity application withdrawal, private discussions, read receipts and cursor pagination.")
         except Exception:
