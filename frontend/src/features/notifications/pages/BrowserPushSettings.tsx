@@ -45,6 +45,7 @@ export function BrowserPushSettings({ userId }: { userId: string }) {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState('');
   const available = supported();
+  const permissionDenied = available && Notification.permission === 'denied';
 
   useEffect(() => {
     if (!available) return;
@@ -86,6 +87,26 @@ export function BrowserPushSettings({ userId }: { userId: string }) {
     }
   }
 
+  async function testNotification() {
+    setFeedback('');
+    try {
+      if (Notification.permission !== 'granted') {
+        setFeedback('Hãy cấp quyền thông báo cho TaskNest trong trình duyệt trước.');
+        return;
+      }
+      const registration = await activeWorker();
+      await registration.showNotification('TaskNest · Thông báo thử', {
+        body: 'Thiết bị này có thể hiển thị thông báo TaskNest.',
+        icon: '/brand/mark.png',
+        tag: 'tasknest-device-test',
+        data: { path: '/notifications' },
+      });
+      setFeedback('Đã yêu cầu hiển thị thông báo thử. Nếu chưa thấy, hãy kiểm tra quyền thông báo của trình duyệt trong cài đặt hệ điều hành và chế độ Tập trung.');
+    } catch {
+      setFeedback('Không thể hiển thị thông báo thử trên thiết bị này.');
+    }
+  }
+
   async function unsubscribe() {
     setPending(true);
     setFeedback('');
@@ -108,17 +129,18 @@ export function BrowserPushSettings({ userId }: { userId: string }) {
   return (
     <details className="rounded-xl border border-line bg-surface p-4">
       <summary className="cursor-pointer text-sm font-semibold">
-        Thông báo trên thiết bị{settings?.preferences ? ' · Đang bật' : ''}
+        Thông báo trên thiết bị{permissionDenied ? ' · Bị chặn' : settings?.preferences ? ' · Đang bật' : ''}
       </summary>
       {!available ? <p className="mt-3 text-sm text-muted">Trình duyệt này chưa hỗ trợ thông báo đẩy.</p> :
         settings?.publicKey ? (
           <div className="mt-3 space-y-3">
-            <p className="text-sm text-muted">Nhận thông báo kể cả khi đã đóng tab TaskNest.</p>
+            <p className="text-sm text-muted">Nhận thông báo của TaskNest trên thiết bị, kể cả khi đã đóng tab.</p>
+            {permissionDenied && <p role="status" className="text-sm text-danger">Trình duyệt đang chặn thông báo. Hãy cho phép thông báo cho trang TaskNest rồi tải lại trang.</p>}
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               {(Object.entries({
                 work: 'Giao việc, nhắc tên và phản hồi',
                 collaboration: 'Lời mời, đề xuất và bàn giao',
-                messages: 'Tin nhắn trực tiếp',
+                messages: 'Tin nhắn riêng, đội và dự án',
                 details: 'Hiển thị nội dung trên thiết bị',
               }) as [keyof Preferences, string][]).map(([key, label]) => (
                 <label key={key} className="flex items-center gap-2">
@@ -129,9 +151,10 @@ export function BrowserPushSettings({ userId }: { userId: string }) {
               ))}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button loading={pending} onClick={() => void save()}>
+              <Button loading={pending} disabled={permissionDenied} onClick={() => void save()}>
                 {settings.preferences ? 'Lưu tùy chọn' : 'Bật thông báo'}
               </Button>
+              {settings.preferences && !permissionDenied && <Button kind="secondary" disabled={pending} onClick={() => void testNotification()}>Thử thông báo thiết bị</Button>}
               {settings.preferences && <Button kind="secondary" disabled={pending} onClick={() => void unsubscribe()}>
                 Tắt trên thiết bị này
               </Button>}

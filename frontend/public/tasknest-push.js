@@ -5,6 +5,7 @@ self.addEventListener('push', event => {
   if (!data?.tag) return;
   event.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
+    icon: '/brand/mark.png',
     tag: data.tag,
     data: { path: data.path },
   }));
