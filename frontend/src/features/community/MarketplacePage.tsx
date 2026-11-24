@@ -1,5 +1,5 @@
 import { Icon, type IconName } from '../../shared/ui/Icon';
-import { PostImagePicker, PostMedia } from './PostMedia';
+import { PostImagePicker, PostMedia, RequestImageSlideshow } from './PostMedia';
 import type { ProfessionalProfile } from '../profile/model/professional-profile';
 import { DraftButton } from './DraftButton';
 import { requestDraftStorageKey } from './draftStorage';
@@ -774,18 +774,24 @@ function RequestDetails({ id }: { id: string }) {
       <a href={request.isOwner ? '/requests?view=mine' : '/requests'} className="inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">
         {request.isOwner ? '← Yêu cầu đã đăng' : '← Tìm dự án'}
       </a>
-      <header className="rounded-3xl border border-line bg-gradient-to-br from-tint via-surface to-surface p-5 shadow-panel sm:p-8">
-        <span className="inline-flex rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent">
-          {requestStatuses[request.status]}
-        </span>
-        <h1 className="mt-3 max-w-4xl break-words text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
-          {request.title}
-        </h1>
-        <div className="mt-4 flex min-w-0 items-center gap-2.5">
-          <UserAvatar name={request.customer_name} userId={request.customer_user_id} publicProfile className="size-8" />
-          <p className="min-w-0 break-words text-sm text-muted">
-            Khách hàng · <span className="font-semibold text-ink">{request.customer_name}</span>
-          </p>
+      <header className="overflow-hidden rounded-3xl border border-line bg-surface shadow-panel">
+        {Boolean(request.image_count) && (
+          <RequestImageSlideshow key={`${request.id}/${request.version}`} id={request.id} imageCount={request.image_count ?? 0}
+            privateUser={request.status === 'DRAFT' ? resource.user : undefined} />
+        )}
+        <div className="relative bg-gradient-to-br from-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-7">
+          <span className="inline-flex rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent">
+            {requestStatuses[request.status]}
+          </span>
+          <h1 className="mt-3 max-w-4xl break-words text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
+            {request.title}
+          </h1>
+          <div className="mt-4 flex min-w-0 items-center gap-2.5">
+            <UserAvatar name={request.customer_name} userId={request.customer_user_id} publicProfile className="size-10 border-2 border-surface shadow-sm" />
+            <p className="min-w-0 break-words text-sm text-muted">
+              Khách hàng · <span className="font-semibold text-ink">{request.customer_name}</span>
+            </p>
+          </div>
         </div>
       </header>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:items-start">
@@ -862,11 +868,10 @@ function RequestDetails({ id }: { id: string }) {
               {request.description}
             </p>
           </section>
-          {(Boolean(request.image_count) || request.reference_url) && (
+          {request.reference_url && (
             <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-panel sm:p-7">
-              <h2 className="text-lg font-semibold">Ảnh và liên kết tham khảo</h2>
-              <PostMedia kind="REQUEST" id={request.id} imageCount={request.image_count} reference={request.reference_url}
-                privateUser={request.status === 'DRAFT' ? resource.user : undefined} />
+              <h2 className="text-lg font-semibold">Liên kết tham khảo</h2>
+              <PostMedia kind="REQUEST" id={request.id} reference={request.reference_url} />
             </section>
           )}
         </div>

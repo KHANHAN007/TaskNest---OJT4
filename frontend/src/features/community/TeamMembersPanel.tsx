@@ -179,24 +179,43 @@ export function TeamMembersPanel({
         ) : recommendations.data ? (
           recommendations.data.length ? (
             <ul className="grid gap-3 xl:grid-cols-2">
-              {recommendations.data.map(person => (
-                <li key={person.userId} className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-panel p-4">
-                  <a href={'/members/' + person.userId} className="flex min-w-0 items-center gap-3 hover:text-accent">
-                    <UserAvatar userId={person.userId} name={person.fullName} publicProfile />
-                    <span className="min-w-0 break-words">
-                      <strong className="block text-sm">{person.fullName}</strong>
-                      {person.headline && <span className="text-xs text-muted">{person.headline}</span>}
-                    </span>
-                  </a>
-                  <p className="break-words text-xs text-muted">
-                    <strong className="text-ink">Khớp {person.matchedCount}/{person.requiredCount} kỹ năng</strong>
-                    {person.openingTitle && ' · ' + person.openingTitle}
-                    <span className="mt-1 block">{person.matchedSkills}</span>
-                  </p>
-                  <Button kind="secondary" size="sm" className="self-start" disabled={busy} aria-haspopup="dialog"
-                    onClick={() => openInvite({ userId: person.userId, fullName: person.fullName, status: 'AVAILABLE' })}>Mời tham gia</Button>
-                </li>
-              ))}
+              {recommendations.data.map(person => {
+                const fit = Math.round(person.matchedCount / Math.max(1, person.requiredCount) * 100);
+                return (
+                  <li key={person.userId}
+                    className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-panel motion-safe:transition-[translate,box-shadow,border-color] motion-safe:duration-200 hover:border-accent/35 motion-safe:hover:-translate-y-0.5">
+                    <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 bg-gradient-to-br from-tint via-surface to-surface" />
+                    <div className="relative flex flex-1 flex-col gap-4 p-4 sm:p-5">
+                      <a href={'/members/' + person.userId} className="flex min-w-0 items-center gap-3 rounded-lg hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
+                        <UserAvatar userId={person.userId} name={person.fullName} publicProfile className="size-11 border-2 border-surface shadow-sm" />
+                        <span className="min-w-0 break-words">
+                          <strong className="block text-base">{person.fullName}</strong>
+                          {person.headline && <span className="mt-0.5 block text-xs leading-5 text-muted">{person.headline}</span>}
+                        </span>
+                      </a>
+                      <div className="space-y-2 rounded-xl bg-panel/70 p-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-1.5">
+                          <strong className="text-xs text-ink">Khớp {person.matchedCount}/{person.requiredCount} kỹ năng</strong>
+                          <span className="text-sm font-bold tabular-nums text-accent">{fit}%</span>
+                        </div>
+                        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-tint">
+                          <div className="h-full rounded-full bg-accent" style={{ width: fit + '%' }} />
+                        </div>
+                        {person.openingTitle && <p className="break-words text-xs text-muted">{person.openingTitle}</p>}
+                      </div>
+                      <ul aria-label="Kỹ năng phù hợp" className="flex flex-wrap gap-1.5">
+                        {person.matchedSkills.split(', ').map(skill => (
+                          <li key={skill} className="max-w-full break-words rounded-md bg-tint px-2 py-1 text-xs font-medium text-accent">{skill}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="flex justify-end border-t border-line px-4 py-3 sm:px-5">
+                      <Button size="sm" icon="plus" disabled={busy} aria-haspopup="dialog"
+                        onClick={() => openInvite({ userId: person.userId, fullName: person.fullName, status: 'AVAILABLE' })}>Mời tham gia</Button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : <p className="text-sm text-muted">Chưa có hồ sơ đang tìm đội khớp với kỹ năng tuyển dụng.</p>
         ) : <p role="status" className="text-sm text-muted">Đang tìm thành viên phù hợp…</p>}

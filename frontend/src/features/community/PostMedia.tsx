@@ -1,3 +1,4 @@
+import { Icon } from '../../shared/ui/Icon';
 import { useEffect, useState } from 'react';
 import { authenticatedAccessToken } from '../auth';
 import { requestBlob } from '../../shared/api/client';
@@ -79,7 +80,7 @@ export function PostImagePicker({ value, onChange, existing }: {
   );
 }
 
-function PostImage({ path, position, privateUser }: { path: string; position: number; privateUser?: string }) {
+function PostImage({ path, position, privateUser, cover = false }: { path: string; position: number; privateUser?: string; cover?: boolean }) {
   const [privateImage, setPrivateImage] = useState<{ path: string; url: string }>();
   useEffect(() => {
     if (!privateUser) return;
@@ -96,9 +97,54 @@ function PostImage({ path, position, privateUser }: { path: string; position: nu
   const image = privateUser ? (privateImage?.path === path ? privateImage.url : undefined) : path;
   if (!image) return null;
   return (
-    <a href={image} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl bg-panel">
-      <img src={image} loading="lazy" alt={'Ảnh đính kèm bài đăng ' + position} className="mx-auto max-h-96 w-full object-contain" />
+    <a href={image} target="_blank" rel="noopener noreferrer" className={cover ? "block size-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent" : "block overflow-hidden rounded-xl bg-panel"}>
+      <img src={image} loading={cover ? "eager" : "lazy"} alt={'Ảnh đính kèm bài đăng ' + position} className={cover ? "size-full object-contain" : "mx-auto max-h-96 w-full object-contain"} />
     </a>
+  );
+}
+
+export function RequestImageSlideshow({ id, imageCount, privateUser }: {
+  id: number;
+  imageCount: number;
+  privateUser?: string;
+}) {
+  const [selected, setSelected] = useState(0);
+  const count = Math.min(maxImages, Math.max(0, imageCount));
+  if (!count) return null;
+  const slide = Math.min(selected, count - 1);
+  const move = (offset: number) => setSelected((slide + offset + count) % count);
+  return (
+    <section aria-label="Ảnh tham khảo" aria-roledescription="trình chiếu"
+      className="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800"
+      onKeyDown={event => {
+        if (count < 2 || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+      }}>
+      <div className="flex h-[clamp(12rem,34vw,27rem)] motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+        style={{ transform: `translateX(-${slide * 100}%)` }}>
+        {Array.from({ length: count }, (_, index) => (
+          <div key={index} inert={index !== slide} aria-hidden={index !== slide} className="min-w-full shrink-0">
+            <PostImage cover path={imagePath('REQUEST', id, index + 1)} position={index + 1} privateUser={privateUser} />
+          </div>
+        ))}
+      </div>
+      {count > 1 && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-8">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/20 bg-slate-950/85 px-2 py-1 text-white">
+            <button type="button" aria-label="Ảnh trước" onClick={() => move(-1)}
+              className="grid size-9 place-items-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white">
+              <Icon name="chevron" size={16} className="rotate-180" />
+            </button>
+            <span aria-live="polite" className="min-w-10 text-center text-xs font-semibold tabular-nums">{slide + 1} / {count}</span>
+            <button type="button" aria-label="Ảnh tiếp theo" onClick={() => move(1)}
+              className="grid size-9 place-items-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white">
+              <Icon name="chevron" size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
