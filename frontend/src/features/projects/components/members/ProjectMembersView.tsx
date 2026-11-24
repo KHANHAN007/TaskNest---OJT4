@@ -76,7 +76,7 @@ function Members({
     refresh,
   } = useProjectMembers(userId, project.id, tab, page, size);
   const manager = !!data && ['OWNER', 'MANAGER'].includes(data.role);
-  const editable = manager && !data?.archived && project.status !== 'ARCHIVED';
+  const editable = manager && !data?.archived && project.status !== 'ARCHIVED' && project.developmentState !== 'COMPLETED';
   const owner = data?.role === 'OWNER' && editable;
   const reload = async () => {
     await Promise.all([refresh(), workspace.refresh()]);

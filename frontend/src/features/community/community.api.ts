@@ -82,6 +82,7 @@ export type Engagement = {
   isCustomer?: boolean;
   isTeamOwner?: boolean;
   review?: Review | null;
+  reopenRequest?: { id: string; requestedByMe: boolean; fromCustomer: boolean };
   project_public_name?: string | null;
   contributors?: {
     user_id: string;

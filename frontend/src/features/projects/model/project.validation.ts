@@ -46,17 +46,18 @@ export function developmentReadOnlyReason(
 }
 
 export function canEditProject(
-  project: Pick<MyProjectItem, 'role' | 'status'> | null | undefined,
+  project: Pick<MyProjectItem, 'role' | 'status' | 'developmentState'> | null | undefined,
 ): boolean {
-  if (!project || isProjectReadOnly(project)) return false;
+  if (!project || isProjectReadOnly(project) || project.developmentState === 'COMPLETED') return false;
   return project.role === 'Owner' || project.role === 'Manager';
 }
 
 export function canArchiveOrReopenProject(
-  project: Pick<MyProjectItem, 'role'> | null | undefined,
+  project: Pick<MyProjectItem, 'role' | 'status' | 'developmentState'> | Pick<MyProjectItem, 'role'> | null | undefined,
 ): boolean {
   if (!project) return false;
-  return project.role === 'Owner';
+  return project.role === 'Owner' &&
+    (!('developmentState' in project) || project.developmentState !== 'COMPLETED' || project.status === 'ARCHIVED');
 }
 
 export function hasRunningTimerInProject(

@@ -162,8 +162,8 @@ describe('project development lifecycle', () => {
       const project = {status: 'ACTIVE' as const, role: 'Owner' as const, developmentState};
       expect(canDevelopProject(project)).toBe(false);
       expect(developmentReadOnlyReason(project)).toBeTruthy();
-      expect(canEditProject(project)).toBe(true);
-      expect(canArchiveOrReopenProject(project)).toBe(true);
+      expect(canEditProject(project)).toBe(developmentState === 'PENDING_KICKOFF');
+      expect(canArchiveOrReopenProject(project)).toBe(developmentState === 'PENDING_KICKOFF');
     }
   });
 });

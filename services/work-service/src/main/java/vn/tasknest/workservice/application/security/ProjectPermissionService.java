@@ -40,6 +40,9 @@ public class ProjectPermissionService {
         ProjectAccess access = membership(projects.findForUpdate(projectId).orElseThrow(this::notFound), actor);
         if (access.project().getStatus() != ProjectStatus.ACTIVE)
             throw new WorkException(HttpStatus.CONFLICT, "PROJECT_ARCHIVED", "Dự án đã lưu trữ chỉ được xem lại.");
+        if (memberships.completedEngagement(projectId))
+            throw new WorkException(HttpStatus.CONFLICT, "COOPERATION_COMPLETED",
+                "Dự án đã hoàn thành. Khách hàng và chủ đội cần đồng ý để mở lại.");
         return access;
     }
 
@@ -65,7 +68,6 @@ public class ProjectPermissionService {
     public ProjectAccess requireDeveloper(Long projectId, WorkActor actor) {
         var access=requireWritable(projectId,actor);
         if(access.role()==ProjectRole.CUSTOMER) throw forbidden();
-        if(memberships.completedEngagement(projectId)) throw new WorkException(HttpStatus.CONFLICT,"COOPERATION_COMPLETED","Dự án đã được khách hàng nghiệm thu. Công việc và giờ làm được giữ nguyên để bảo toàn kết quả bàn giao.");
         if(memberships.pendingKickoff(projectId)>0) throw new WorkException(HttpStatus.CONFLICT,"KICKOFF_REQUIRED","Chủ đội cần xác nhận nhân sự và khởi động dự án trước khi giao việc.");
         return access;
     }

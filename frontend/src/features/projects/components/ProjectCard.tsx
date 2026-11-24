@@ -22,9 +22,10 @@ export function ProjectCard({
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isActive = project.status === 'ACTIVE';
-  const isOwner = project.role === 'Owner';
+  const completed = isActive && project.developmentState === 'COMPLETED';
+  const isOwner = project.role === 'Owner' && !completed;
   const isManagerOrOwner =
-    project.role === 'Owner' || project.role === 'Manager';
+    !completed && (project.role === 'Owner' || project.role === 'Manager');
 
   const projectHref = `/projects/${encodeURIComponent(project.id)}`;
   // Close menu on click outside or Escape key
@@ -78,7 +79,7 @@ export function ProjectCard({
 
           {/* Right Status Badge & Menu */}
           <div className="flex items-center gap-2">
-            <Badge tone={isActive ? 'green' : 'neutral'}>{isActive ? 'Đang hoạt động' : 'Đã lưu trữ'}</Badge>
+            <Badge tone={isActive && !completed ? 'green' : 'neutral'}>{completed ? 'Đã hoàn thành' : isActive ? 'Đang hoạt động' : 'Đã lưu trữ'}</Badge>
 
             {/* Three-dots menu */}
             <div className="relative">

@@ -68,7 +68,7 @@ class ProjectPermissionServiceTest {
         assertNotNull(permissions.requireMember(1L,new WorkActor(MEMBER,true)));
     }
 
-    @Test void developmentLifecycleDoesNotRemoveReadOrSupportAccess() {
+    @Test void completedLifecycleLocksWritesAndRetainsReadAccess() {
         var actor=new WorkActor(OWNER,true);
         when(members.pendingKickoff(1L)).thenReturn(1L);
         assertEquals("PENDING_KICKOFF",permissions.developmentState(1L));
@@ -77,6 +77,6 @@ class ProjectPermissionServiceTest {
         assertEquals("COMPLETED",permissions.developmentState(1L));
         assertEquals("COOPERATION_COMPLETED",assertThrows(WorkException.class,()->permissions.requireDeveloper(1L,actor)).code());
         assertNotNull(permissions.requireMember(1L,actor));
-        assertNotNull(permissions.requireWritable(1L,actor));
+        assertEquals("COOPERATION_COMPLETED",assertThrows(WorkException.class,()->permissions.requireWritable(1L,actor)).code());
     }
 }
