@@ -145,6 +145,7 @@ export function RecruitmentBoard({
   if (resource.error)
     return <ResourceError message={resource.error} reload={resource.reload} />;
   const opportunityCount = resource.data?.total ?? 0;
+  const Heading = team ? 'h2' : 'h1';
   return (
     <section className="space-y-5">
       {team && communityQueryId('opening') && (
@@ -183,7 +184,7 @@ export function RecruitmentBoard({
               CƠ HỘI THAM GIA ĐỘI
             </span>
           )}
-          <h1
+          <Heading
             className={
               team
                 ? 'text-2xl font-bold'
@@ -191,9 +192,11 @@ export function RecruitmentBoard({
             }
           >
             {team ? 'Vị trí đang tuyển' : 'Tìm đội phù hợp với bạn'}
-          </h1>
+          </Heading>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            {team
+            {owner
+              ? 'Đăng và quản lý các vị trí tuyển dụng của đội.'
+              : team
               ? 'Khám phá các vị trí đội đang tuyển và gửi hồ sơ phù hợp.'
               : 'Khám phá vị trí đang mở, kết nối với đội phát triển và tìm nơi bạn có thể tạo ra giá trị.'}
           </p>
@@ -352,7 +355,7 @@ export function RecruitmentBoard({
       ) : (
         <>
           {!resource.data.items.length && (
-            <div className="rounded-3xl border border-dashed border-line bg-surface px-6 py-12 text-center">
+            <div className={`rounded-2xl border border-dashed border-line bg-surface px-6 text-center ${team ? "py-6" : "py-12"}`}>
               <span
                 aria-hidden="true"
                 className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-accent/10 text-xl text-accent"
@@ -360,10 +363,14 @@ export function RecruitmentBoard({
                 ⌕
               </span>
               <h2 className="text-lg font-semibold">
-                Chưa tìm thấy cơ hội phù hợp
+                {team ? 'Đội chưa có vị trí đang tuyển' : 'Chưa tìm thấy cơ hội phù hợp'}
               </h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-                {query
+                {owner
+                  ? 'Đăng tin tuyển thành viên để nhận hồ sơ và tìm ứng viên phù hợp với vị trí.'
+                  : team
+                  ? 'Các vị trí sẽ xuất hiện tại đây khi đội mở tuyển.'
+                  : query
                   ? 'Thử một từ khóa khác hoặc xóa nội dung tìm kiếm để xem thêm vị trí đang tuyển.'
                   : 'Các đội sẽ đăng vị trí mới tại đây. Hãy quay lại sau để khám phá cơ hội phù hợp.'}
               </p>

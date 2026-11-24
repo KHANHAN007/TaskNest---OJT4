@@ -671,6 +671,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
             <nav aria-label="Các phần quản lý đội" className="flex flex-wrap gap-2 rounded-2xl border border-line bg-surface p-2">
               {([
                 ['#team-members', 'Thành viên', 'users'],
+                ...(team.isOwner ? [['#team-roster', 'Mời và bố trí', 'person']] as const : []),
                 ['#team-recruitment', 'Tuyển dụng', 'plus'],
                 ['#team-reviews', 'Đánh giá', 'message'],
               ] as const).map(([href, label, icon]) => (
@@ -685,7 +686,7 @@ function TeamDetails({ id, manage = false }: { id: string; manage?: boolean }) {
               <h2 id="team-members-heading" className="text-xl font-semibold">Thành viên <span className="ml-1 text-sm text-muted">{team.member_count}</span></h2>
               {manage && team.isOwner && <a href="#team-roster" className="text-sm font-semibold text-accent">Quản lý nhân sự →</a>}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={manage ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-4" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
               {team.members.map(member => {
                 const owner = member.user_id === team.owner_user_id;
                 const profile = '/members/' + member.user_id + (manage ? '?fromTeam=management' : '?fromTeam=public');
