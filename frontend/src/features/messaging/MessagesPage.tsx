@@ -884,9 +884,11 @@ function Thread({
         </Modal>
       )}
       {!atBottom && !before && !around && (
-        <Button kind="ghost" size="sm" onClick={() => setAtBottom(true)}>
-          Về tin nhắn mới nhất ↓
-        </Button>
+        <div className="flex justify-center pb-2">
+          <Button kind="ghost" size="sm" onClick={() => setAtBottom(true)}>
+            Về tin nhắn mới nhất ↓
+          </Button>
+        </div>
       )}
       {readError && (
         <p role="status" className="px-4 text-xs text-warning">
@@ -902,7 +904,9 @@ function Thread({
         <ConnectionActions key={data.peerId} userId={data.peerId} inChat chatState={data.connectionState} onChanged={resource.reload} />
       )}
       {typeof data?.remainingBeforeFriendship === 'number' && data.canSend && !resource.error && (
-        <p className="px-4 pt-2 text-xs text-muted">Còn {data.remainingBeforeFriendship}/3 tin nhắn trước khi kết bạn.</p>
+        <div className="px-4 pt-2 text-xs text-muted">
+          <p className="mx-auto max-w-3xl">Còn {data.remainingBeforeFriendship}/3 tin nhắn trước khi kết bạn.</p>
+        </div>
       )}
       {data?.canSend && !resource.error ? (
         <ChatComposer
@@ -917,15 +921,17 @@ function Thread({
         />
       ) : (
         data && (
-          <p className="shrink-0 border-t border-line p-4 text-sm text-muted">
-            {data.myBlocked
-              ? 'Bạn đã chặn tin nhắn riêng từ tài khoản này.'
-              : resource.error
-                ? 'Tạm dừng gửi tin cho đến khi xác nhận lại quyền truy cập.'
-                : data.remainingBeforeFriendship === 0 ? (
-                  <>Đã gửi đủ 3 tin nhắn. <a href={'/members/' + data.peerId} className="font-semibold text-accent underline">Mở hồ sơ để kết bạn</a>.</>
-                ) : 'Cuộc trò chuyện đang chỉ đọc hoặc không thể nhận tin nhắn mới.'}
-          </p>
+          <div className="shrink-0 border-t border-line p-4 text-sm text-muted">
+            <p className="mx-auto max-w-3xl">
+              {data.myBlocked
+                ? 'Bạn đã chặn tin nhắn riêng từ tài khoản này.'
+                : resource.error
+                  ? 'Tạm dừng gửi tin cho đến khi xác nhận lại quyền truy cập.'
+                  : data.remainingBeforeFriendship === 0 ? (
+                    <>Đã gửi đủ 3 tin nhắn. <a href={'/members/' + data.peerId} className="font-semibold text-accent underline">Mở hồ sơ để kết bạn</a>.</>
+                  ) : 'Cuộc trò chuyện đang chỉ đọc hoặc không thể nhận tin nhắn mới.'}
+            </p>
+          </div>
         )
       )}
     </section>
