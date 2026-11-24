@@ -115,8 +115,9 @@ export function RecruitmentBoard({
   const [sortByMatch, setSortByMatch] = useState(true);
   const session = useSession();
   const user = session.status === 'authenticated' ? session.user.id : undefined;
+  const showSkillPrompt = session.status === 'authenticated' && session.user.accountPurpose !== 'CLIENT' && !owner;
   const profile = useCommunityResource<ProfessionalProfile>(
-    user ? 'community/profile' : null,
+    showSkillPrompt ? 'community/profile' : null,
   );
   const matching =
     criteria && criteria.user === user
@@ -154,13 +155,13 @@ export function RecruitmentBoard({
           Xem tất cả vị trí của đội →
         </a>
       )}
-      {!mySkills.trim() && (
+      {showSkillPrompt && !mySkills.trim() && (
         <p className="rounded-xl border border-line bg-panel p-3 text-sm text-muted">
           Chưa có kỹ năng để đánh giá độ phù hợp.{' '}
           <a href="/profile" className="font-semibold text-accent">
             Hoàn thiện hồ sơ nghề nghiệp
           </a>{' '}
-          hoặc nhập tiêu chí tìm kiếm của bạn.
+          {team ? 'để bổ sung kỹ năng của bạn.' : 'hoặc nhập tiêu chí tìm kiếm của bạn.'}
         </p>
       )}
       <header
