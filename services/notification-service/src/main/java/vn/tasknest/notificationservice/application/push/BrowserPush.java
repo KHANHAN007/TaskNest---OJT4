@@ -167,8 +167,9 @@ public class BrowserPush {
         String user = (String) device.get("user_id");
         long cursor = ((Number) device.get("last_notification_id")).longValue();
         var events = db.queryForList("""
-            SELECT id,event_type,recipient_reasons,push_direct,project_id,task_id,access_scope,title,body,destination_path,
-                   (read_at IS NULL AND created_at >= UTC_TIMESTAMP(6) - INTERVAL 15 MINUTE) AS deliverable
+            SELECT id,event_type,recipient_reasons,project_id,task_id,access_scope,title,body,destination_path,
+                   (created_at >= UTC_TIMESTAMP(6) - INTERVAL 15 MINUTE
+                    AND (read_at IS NULL OR event_type='discovery.chat.message')) AS deliverable
               FROM notifications
              WHERE recipient_user_id=? AND id>?
              ORDER BY id LIMIT 10
@@ -221,7 +222,7 @@ public class BrowserPush {
     private boolean selected(Map<String, Object> device, Map<String, Object> event) {
         String type = (String) event.get("event_type");
         String reasons = String.valueOf(event.get("recipient_reasons"));
-        if (type.equals("discovery.chat.message")) return flag(device, "message_alerts") && flag(event, "push_direct");
+        if (type.equals("discovery.chat.message")) return flag(device, "message_alerts");
         if (type.startsWith("discovery.") || type.startsWith("work.milestone-") || type.equals("work.project-awarded") || type.contains("invitation")) {
             return flag(device, "collaboration_alerts") && !type.equals("discovery.profile.liked");
         }
