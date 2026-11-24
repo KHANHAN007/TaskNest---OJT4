@@ -1,3 +1,4 @@
+import { ProposalPlan } from './ProposalPlan';
 import { useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import {
@@ -122,16 +123,14 @@ export function ProjectAgreement({
       </div>
       <details>
         <summary className="cursor-pointer text-sm font-semibold text-accent">
-          Phạm vi, kế hoạch và nguồn yêu cầu
+          Xem phạm vi, cách thực hiện và mốc bàn giao
         </summary>
         <div className="mt-3 space-y-3 text-sm">
           <h3 className="font-semibold">{data.snapshot.title}</h3>
           <p className="whitespace-pre-wrap break-words">
             {data.snapshot.description}
           </p>
-          <p className="whitespace-pre-wrap break-words">
-            {data.snapshot.plan}
-          </p>
+          <ProposalPlan plan={data.snapshot.plan ?? ''} />
           <p>
             {data.snapshot.startsOn} → {data.snapshot.endsOn}
             {data.snapshot.amount !== undefined
