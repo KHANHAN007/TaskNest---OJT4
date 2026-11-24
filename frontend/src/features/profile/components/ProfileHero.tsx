@@ -85,9 +85,12 @@ export function ProfileHero({ userId, name, headline, bio, subtitle, own = false
   }
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-panel">
-      <div className="relative h-40 bg-gradient-to-br from-tint via-panel to-accent/30 sm:h-60">
-        {coverUrl && <img src={coverUrl} alt="" className="size-full object-cover" />}
+    <section className="cover-hero-card relative isolate overflow-hidden rounded-3xl border border-line bg-surface shadow-panel">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-tint via-panel to-accent/30">
+        {coverUrl && <img src={coverUrl} alt="" className="size-full object-cover object-top" />}
+      </div>
+      <div aria-hidden="true" className="cover-hero-fade pointer-events-none absolute inset-0" />
+      <div className="cover-hero-spacer relative">
         {own && (
           <Button kind="secondary" size="sm" className="absolute bottom-3 right-3 z-10 !bg-surface shadow-sm"
             onClick={() => { setPhoto(undefined); setMessage(''); setEditingCover(true); }}>
