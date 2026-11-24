@@ -217,6 +217,13 @@ public class CommunityService {
         result.put("configured", true);
         result.put("isCustomer", actor.userId().equals(result.get("customer_user_id")));
         result.put("isTeamOwner", actor.userId().equals(result.get("team_owner")));
+        Object reopenId = result.remove("reopen_request_id");
+        Object requester = result.remove("reopen_requested_by");
+        if (reopenId != null && requester != null &&
+                (requester.equals(result.get("customer_user_id")) || requester.equals(result.get("team_owner")))) {
+            result.put("reopenRequest", Map.of("id", reopenId, "requestedByMe", actor.userId().equals(requester),
+                "fromCustomer", requester.equals(result.get("customer_user_id"))));
+        }
         result.put("contributors", rows("SELECT c.user_id,c.display_name,c.completed_tasks,c.tracked_seconds,r.strengths,r.comment FROM team_engagement_contributors c LEFT JOIN member_recognitions r ON r.project_id=c.project_id AND r.user_id=c.user_id WHERE c.project_id=? ORDER BY c.display_name", project));
         var reviews = rows("SELECT * FROM team_reviews WHERE project_id=?", project);
         result.put("review", reviews.isEmpty() ? null : reviews.getFirst());
@@ -265,10 +272,17 @@ public class CommunityService {
 
     @Transactional
     public void complete(WorkActor actor, long project, boolean publishProject) {
-        var access = permissions.requireWritable(project, actor);
+        permissions.requireVerified(actor);
+        one("SELECT id FROM projects WHERE id=? FOR UPDATE", project);
         var engagement = customer(project, actor);
-        if ("COMPLETED".equals(engagement.get("status"))) return;
+        if ("COMPLETED".equals(engagement.get("status"))) {
+            permissions.requireMember(project, actor);
+            return;
+        }
+        var access = permissions.requireWritable(project, actor);
         if (!"ACTIVE".equals(engagement.get("status"))) throw conflict("Khách hàng cần xác nhận hợp tác trước.");
+        if (count("SELECT COUNT(*) FROM time_entries WHERE project_id=? AND ended_at IS NULL", project) > 0)
+            throw conflict("Đội cần kết thúc các phiên ghi giờ đang chạy trước khi nghiệm thu.");
         if (count("SELECT COUNT(*) FROM project_milestones WHERE project_id=? AND status NOT IN ('ACCEPTED','CANCELLED')", project) > 0) {
             throw conflict("Các mốc bàn giao cần được khách hàng chấp nhận hoặc thống nhất hủy trước khi nghiệm thu toàn dự án.");
         }
@@ -297,12 +311,64 @@ public class CommunityService {
             """,project,project,project,actor.userId());
         var contributorIds=new HashSet<String>();contributors.forEach(row->contributorIds.add(row.get("user_id").toString()));
         var contributorNames=directory.names(contributorIds);
-        for(var contributor:contributors){String user=contributor.get("user_id").toString();db.update("INSERT INTO team_engagement_contributors(project_id,user_id,display_name,completed_tasks,tracked_seconds) VALUES(?,?,?,?,?)",project,user,contributorNames.getOrDefault(user,"Thành viên TaskNest"),contributor.get("completed_tasks"),contributor.get("tracked_seconds"));}
+        for(var contributor:contributors){String user=contributor.get("user_id").toString();db.update("INSERT INTO team_engagement_contributors(project_id,user_id,display_name,completed_tasks,tracked_seconds) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),completed_tasks=VALUES(completed_tasks),tracked_seconds=VALUES(tracked_seconds)",project,user,contributorNames.getOrDefault(user,"Thành viên TaskNest"),contributor.get("completed_tasks"),contributor.get("tracked_seconds"));}
         db.update("UPDATE team_engagements SET status='COMPLETED',completed_at=UTC_TIMESTAMP(6),project_public_name=? WHERE project_id=?",
             publishProject ? access.project().getName() : null, project);
         audit(project, actor, "CUSTOMER_PROJECT_ACCEPTED");
+        String completion = project + ":completed:" + UUID.randomUUID();
         for(String recipient:db.queryForList("SELECT user_id FROM project_memberships WHERE project_id=? AND status='ACTIVE'",String.class,project))
-            discovery.team(actor.userId(),team,recipient,"discovery.engagement.completed",project+":completed","Dự án đã được khách hàng nghiệm thu","Khách hàng đã xác nhận nghiệm thu toàn dự án. Mở dự án để xem kết quả hợp tác.","/projects/"+project+"?tab=reputation");
+            discovery.team(actor.userId(),team,recipient,"discovery.engagement.completed",completion,"Dự án đã được khách hàng nghiệm thu","Khách hàng đã xác nhận nghiệm thu toàn dự án. Mở dự án để xem kết quả hợp tác.","/projects/"+project+"?tab=reputation");
+    }
+
+    @Transactional
+    public void reopen(WorkActor actor, long project, String action, String requestId) {
+        permissions.requireVerified(actor);
+        var projectRow = one("SELECT status FROM projects WHERE id=? FOR UPDATE", project);
+        permissions.requireMember(project, actor);
+        var engagement = one("SELECT * FROM team_engagements WHERE project_id=? FOR UPDATE", project);
+        long team = ((Number) engagement.get("team_id")).longValue();
+        String customer = engagement.get("customer_user_id").toString();
+        String teamOwner = lockTeam(team).get("owner_user_id").toString();
+        String user = actor.userId();
+        if (!user.equals(customer) && !user.equals(teamOwner)) throw forbidden();
+        if (customer.equals(teamOwner)) throw conflict("Cần hai tài khoản đại diện khác nhau để đồng ý mở lại.");
+        if (!"ACTIVE".equals(projectRow.get("status")) || !"COMPLETED".equals(engagement.get("status")))
+            throw conflict("Chỉ có thể yêu cầu mở lại dự án đã hoàn thành đang ở ngoài kho lưu trữ.");
+
+        String other = user.equals(customer) ? teamOwner : customer;
+        String pending = (String) engagement.get("reopen_request_id");
+        String requestedBy = (String) engagement.get("reopen_requested_by");
+        String transition;
+        String title;
+        String message;
+        if ("REQUEST".equals(action)) {
+            if (pending != null && (customer.equals(requestedBy) || teamOwner.equals(requestedBy)))
+                throw conflict("Dự án đang có yêu cầu mở lại chờ phản hồi.");
+            transition = UUID.randomUUID().toString();
+            db.update("UPDATE team_engagements SET reopen_request_id=?,reopen_requested_by=? WHERE project_id=?",
+                transition, user, project);
+            title = "Yêu cầu mở lại dự án";
+            message = "Bên còn lại đã đề nghị tiếp tục dự án. Mở Nghiệm thu & đánh giá để phản hồi.";
+        } else {
+            if (pending == null || !pending.equals(requestId))
+                throw conflict("Yêu cầu đã thay đổi. Vui lòng tải lại dự án.");
+            boolean ownRequest = user.equals(requestedBy);
+            if ("CANCEL".equals(action) ? !ownRequest : !other.equals(requestedBy)) throw forbidden();
+
+            transition = pending + ":" + action;
+            if ("APPROVE".equals(action)) {
+                db.update("UPDATE team_engagements SET status='ACTIVE',reopen_request_id=NULL,reopen_requested_by=NULL WHERE project_id=?", project);
+                title = "Dự án đã mở lại";
+                message = "Hai bên đã đồng ý. Đội có thể tiếp tục triển khai dự án.";
+            } else {
+                db.update("UPDATE team_engagements SET reopen_request_id=NULL,reopen_requested_by=NULL WHERE project_id=?", project);
+                title = "DECLINE".equals(action) ? "Yêu cầu mở lại bị từ chối" : "Yêu cầu mở lại đã được rút";
+                message = "Dự án vẫn ở trạng thái đã hoàn thành.";
+            }
+        }
+        audit(project, actor, "PROJECT_REOPEN_" + action);
+        discovery.team(user, team, other, "discovery.engagement.reopen", project + ":" + transition,
+            title, message, "/projects/" + project + "?tab=reputation");
     }
 
     @Transactional

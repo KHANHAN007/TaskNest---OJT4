@@ -178,10 +178,17 @@ export function ProjectDetailPage({ project, tasks }: Props) {
           </div>
           {members.length > 3 && <span>+{members.length - 3}</span>}
           {archived && <Badge>Đã lưu trữ</Badge>}
+          {project.developmentState === 'COMPLETED' && <Badge>Đã hoàn thành</Badge>}
           <ChatLink destination={{ kind: 'project', id: project.id }} className="!min-h-9 !px-3 !py-1.5">Trao đổi dự án</ChatLink>
           <Button kind="secondary" icon="users" onClick={() => setTab('members')}>Thành viên</Button>
         </div>
       </header>
+      {!archived && project.developmentState === 'COMPLETED' && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel p-4 text-sm">
+          <p>{developmentReason}</p>
+          <Button kind="secondary" size="sm" onClick={() => setTab('reputation')}>Xem nghiệm thu và yêu cầu mở lại</Button>
+        </div>
+      )}
       {archived && (
         <div
           role="status"
@@ -210,7 +217,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         { value: 'activities', label: 'Hoạt động' },
         { value: 'settings', label: 'Cài đặt' },
       ]} />
-      {!archived && developmentReason && <p role="status" className="rounded-xl border border-line bg-panel p-4 text-sm text-muted">{developmentReason}</p>}
+      {!archived && project.developmentState !== 'COMPLETED' && developmentReason && <p role="status" className="rounded-xl border border-line bg-panel p-4 text-sm text-muted">{developmentReason}</p>}
       <div key={tab} className="tab-page-enter">
         {tab === 'overview' && <ProjectAgreement project={project.id} onChanged={()=>void workspace.refresh()}/>}
         {tab === 'overview' ? (
@@ -234,7 +241,7 @@ export function ProjectDetailPage({ project, tasks }: Props) {
         ) : tab === 'activities' ? (
           <ProjectActivityFeed projectId={project.id} tasks={tasks} />
         ) : tab === 'resources' ? (
-          <ProjectResources project={project.id} role={project.role} archived={archived} />
+          <ProjectResources project={project.id} role={project.role} archived={archived || project.developmentState === 'COMPLETED'} />
         ) : tab === 'members' ? (
           <ProjectMembersView project={project} />
         ) : (

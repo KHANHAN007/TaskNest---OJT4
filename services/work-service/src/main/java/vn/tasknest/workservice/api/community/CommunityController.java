@@ -30,6 +30,8 @@ public class CommunityController {
     public record Choice(@NotNull Boolean value) {}
     public record Engagement(@Positive long teamId, @NotBlank @Pattern(regexp="[0-9a-f-]{36}") String customerId) {}
     public record Completion(boolean publishProject) {}
+    public record Reopen(@NotBlank @Pattern(regexp="REQUEST|APPROVE|DECLINE|CANCEL") String action,
+        @Pattern(regexp="[0-9a-f-]{36}") String requestId) {}
     public record Review(@Min(1) @Max(5) int quality, @Min(1) @Max(5) int schedule,
             @Min(1) @Max(5) int communication, @Min(1) @Max(5) int support,
             @NotBlank @Size(max=2000) String comment, boolean wouldRehire, @PositiveOrZero Long version) {
@@ -103,6 +105,13 @@ public class CommunityController {
     public WorkResponse<Void> complete(@PathVariable long project,@AuthenticationPrincipal WorkActor actor,@Valid @RequestBody Completion input) {
         write(actor); community.complete(actor,project,input.publishProject());
         return WorkResponse.ok("Đã xác nhận nghiệm thu dự án.",null);
+    }
+    @PutMapping("/projects/{project}/reputation/reopen")
+    public WorkResponse<Void> reopen(@PathVariable long project, @AuthenticationPrincipal WorkActor actor,
+        @Valid @RequestBody Reopen input) {
+        write(actor);
+        community.reopen(actor, project, input.action(), input.requestId());
+        return WorkResponse.ok("Đã xử lý yêu cầu mở lại dự án.", null);
     }
     @PutMapping("/projects/{project}/reputation/decline")
     public WorkResponse<Void> decline(@PathVariable long project,@AuthenticationPrincipal WorkActor actor) {

@@ -49,6 +49,11 @@ public class ArchiveProjectService {
                 "Dự án đã ở trạng thái lưu trữ.");
         }
 
+        if ("COMPLETED".equals(permissions.developmentState(projectId))) {
+            throw new WorkException(HttpStatus.CONFLICT, "COOPERATION_COMPLETED",
+                "Dự án đã hoàn thành. Hãy yêu cầu bên còn lại đồng ý nếu cần tiếp tục dự án.");
+        }
+
         long runningTimers = projects.countRunningTimersByProjectId(projectId);
         if (runningTimers > 0) {
             throw new WorkException(HttpStatus.CONFLICT, "PROJECT_HAS_RUNNING_TIMER",

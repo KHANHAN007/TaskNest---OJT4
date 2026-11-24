@@ -50,7 +50,7 @@ export function MyProjectsView({
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>(
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus | 'COMPLETED'>(
     'ALL',
   );
   const [roleFilter, setRoleFilter] = useState<'ALL' | ProjectRole>('ALL');
@@ -74,13 +74,15 @@ export function MyProjectsView({
   };
 
   const activeCount = useMemo(
-    () => projects.filter((p) => p.status === 'ACTIVE').length,
+    () => projects.filter(p => p.status === 'ACTIVE' && p.developmentState !== 'COMPLETED').length,
     [projects],
   );
   const archivedCount = useMemo(
     () => projects.filter((p) => p.status === 'ARCHIVED').length,
     [projects],
   );
+
+  const completedCount = projects.filter(p => p.status === 'ACTIVE' && p.developmentState === 'COMPLETED').length;
 
   const existingActiveNames = useMemo(
     () =>
@@ -100,7 +102,7 @@ export function MyProjectsView({
           p.description.toLowerCase().includes(query) ||
           p.code.toLowerCase().includes(query);
         const matchesStatus =
-          statusFilter === 'ALL' || p.status === statusFilter;
+          statusFilter === 'ALL' || (p.status === 'ACTIVE' && p.developmentState === 'COMPLETED' ? 'COMPLETED' : p.status) === statusFilter;
         const matchesRole = roleFilter === 'ALL' || p.role === roleFilter;
         return matchesSearch && matchesStatus && matchesRole;
       })
@@ -277,13 +279,14 @@ export function MyProjectsView({
                 id="project-status-filter"
                 value={statusFilter}
                 onChange={(e) => {
-                  setStatusFilter(e.target.value as 'ALL' | ProjectStatus);
+                  setStatusFilter(e.target.value as 'ALL' | ProjectStatus | 'COMPLETED');
                   setPage(0);
                 }}
                 className="bg-transparent font-medium text-ink cursor-pointer focus:outline-hidden"
               >
                 <option value="ALL">Tất cả</option>
                 <option value="ACTIVE">Đang hoạt động</option>
+                <option value="COMPLETED">Đã hoàn thành</option>
                 <option value="ARCHIVED">Đã lưu trữ</option>
               </select>
             </div>
@@ -344,7 +347,7 @@ export function MyProjectsView({
       <div className="flex items-center justify-between text-xs text-muted px-1">
         <span>{filteredProjects.length} dự án</span>
         <span>
-          {activeCount} đang hoạt động · {archivedCount} đã lưu trữ
+          {activeCount} đang hoạt động · {completedCount} đã hoàn thành · {archivedCount} đã lưu trữ
         </span>
       </div>
 

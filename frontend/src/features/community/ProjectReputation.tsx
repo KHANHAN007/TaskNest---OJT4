@@ -1,7 +1,7 @@
 import { Icon } from '../../shared/ui/Icon';
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { useWorkspace } from '../workspace';
 import type { MyProjectItem } from '../projects/model/project.types';
@@ -41,6 +41,21 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
         member.projectId === project.id && member.id !== resource.user,
     ) ?? [];
   const data = resource.data;
+  const reloadEngagement = resource.reload;
+  useEffect(() => {
+    if (data?.status !== 'COMPLETED' || (!data.isCustomer && !data.isTeamOwner)) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void reloadEngagement();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [data?.status, data?.isCustomer, data?.isTeamOwner, reloadEngagement]);
+
+  useEffect(() => {
+    if (project.developmentState === 'COMPLETED' && data?.status === 'ACTIVE') {
+      window.dispatchEvent(new Event('tasknest:sync'));
+    }
+  }, [project.developmentState, data?.status]);
+
   async function action(
     path: string,
     body: unknown,
@@ -273,6 +288,48 @@ export function ProjectReputation({ project }: { project: MyProjectItem }) {
               </form>
             )}
           </section>
+          {data.status === 'COMPLETED' && (
+            <section aria-label="Mở lại dự án" className={panelClass + ' space-y-3'}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold">Tiếp tục dự án</h3>
+                <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent">Đã hoàn thành</span>
+              </div>
+              <p className="text-sm text-muted">Dự án đang ở chế độ chỉ xem. Khách hàng và chủ đội cần đồng ý để tiếp tục giao việc và cập nhật bàn giao.</p>
+              {data.reopenRequest && (
+                <p className="rounded-xl bg-panel p-3 text-sm">
+                  {data.reopenRequest.requestedByMe
+                    ? 'Đã gửi yêu cầu. Đang chờ bên còn lại phản hồi.'
+                    : (data.reopenRequest.fromCustomer ? 'Khách hàng' : 'Chủ đội') + ' đã yêu cầu mở lại dự án.'}
+                </p>
+              )}
+              {project.status === 'ACTIVE' && (data.isCustomer || data.isTeamOwner) && (
+                <div className="flex flex-wrap gap-2">
+                  {!data.reopenRequest ? (
+                    <Button kind="secondary" loading={busy}
+                      onClick={() => void action('/reopen', { action: 'REQUEST' }, 'Đã gửi yêu cầu mở lại. Dự án sẽ mở khi bên còn lại đồng ý.')}>
+                      Yêu cầu mở lại
+                    </Button>
+                  ) : data.reopenRequest.requestedByMe ? (
+                    <Button kind="secondary" loading={busy}
+                      onClick={() => void action('/reopen', { action: 'CANCEL', requestId: data.reopenRequest?.id }, 'Đã rút yêu cầu mở lại dự án.')}>
+                      Rút yêu cầu
+                    </Button>
+                  ) : (
+                    <>
+                      <Button loading={busy}
+                        onClick={() => void action('/reopen', { action: 'APPROVE', requestId: data.reopenRequest?.id }, 'Hai bên đã đồng ý. Dự án đã mở lại.')}>
+                        Đồng ý mở lại
+                      </Button>
+                      <Button kind="secondary" disabled={busy}
+                        onClick={() => void action('/reopen', { action: 'DECLINE', requestId: data.reopenRequest?.id }, 'Đã từ chối. Dự án vẫn ở trạng thái đã hoàn thành.')}>
+                        Từ chối
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
           {data.status === 'COMPLETED' && (
             <>
               {data.isCustomer && (
