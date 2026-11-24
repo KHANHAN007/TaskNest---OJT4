@@ -35,8 +35,9 @@ public class OnboardingService {
     public State save(String id,Input input) {
         var user=users.findByIdForUpdate(id).filter(User::isEmailVerified).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if(!input.version().equals(user.getVersion()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Thiết lập đã thay đổi. Tải lại dữ liệu trước khi lưu.");
+        if(input.purpose().equals("UNDECIDED"))throw new ValidationException("Chọn nhu cầu sử dụng trước khi tiếp tục.");
         if(input.status().equals("COMPLETED")) {
-            if(input.step()!=3||input.purpose().equals("UNDECIDED"))throw new ValidationException("Chọn mục đích sử dụng trước khi hoàn tất.");
+            if(input.step()!=3)throw new ValidationException("Chọn mục đích sử dụng trước khi hoàn tất.");
             if(Set.of("CLIENT","BOTH").contains(input.purpose())&&!input.draft().goals().isBlank()&&input.draft().goals().strip().length()<20)
                 throw new ValidationException("Mô tả nhu cầu hợp tác ít nhất 20 ký tự.");
             if(Set.of("DEVELOPER","BOTH").contains(input.purpose())&&(input.draft().headline().isBlank()||input.draft().about().strip().length()<20||input.draft().skills().isEmpty()))

@@ -30,6 +30,7 @@ class OnboardingServiceTest {
         var users=mock(UserRepository.class);var user=account();when(users.findByIdForUpdate("current")).thenReturn(Optional.of(user));when(users.saveAndFlush(user)).thenReturn(user);
         var service=new OnboardingService(users);
         assertThrows(ValidationException.class,()->service.save("current",new OnboardingService.Input("UNDECIDED","COMPLETED",3,2L,draft())));
+        assertThrows(ValidationException.class,()->service.save("current",new OnboardingService.Input("UNDECIDED","DEFERRED",0,2L,draft())));
         var incomplete=new OnboardingService.Draft("","","","Developer","",List.of(),false,false);
         assertThrows(ValidationException.class,()->service.save("current",new OnboardingService.Input("BOTH","COMPLETED",3,2L,incomplete)));
         service.save("current",new OnboardingService.Input("BOTH","COMPLETED",3,2L,draft()));

@@ -17,7 +17,8 @@ export type OnboardingState = {
 };
 export const needsOnboarding = (user?: SessionUser) =>
   !!user &&
-  ['NOT_STARTED', 'IN_PROGRESS'].includes(user.onboardingStatus ?? '');
+  (['NOT_STARTED', 'IN_PROGRESS'].includes(user.onboardingStatus ?? '') ||
+    (user.onboardingStatus === 'DEFERRED' && user.accountPurpose === 'UNDECIDED'));
 export const isDeveloper = (purpose: string) =>
   purpose === 'DEVELOPER' || purpose === 'BOTH';
 export const isClient = (purpose: string) =>
