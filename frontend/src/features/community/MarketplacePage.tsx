@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '../../shared/ui/Icon';
 import { PostImagePicker, PostMedia } from './PostMedia';
 import type { ProfessionalProfile } from '../profile/model/professional-profile';
 import { DraftButton } from './DraftButton';
@@ -577,16 +578,11 @@ function RequestForm({
     <form
       id={formId}
       noValidate
-      className={(composer ? '' : panelClass) + ' space-y-4'}
+      className="space-y-4"
       onSubmit={(event) => void submit(event)}
     >
       <fieldset disabled={busy} className="space-y-4">
         <legend className="sr-only">Thông tin yêu cầu dự án</legend>
-        {!composer && (
-          <h2 className="text-lg font-semibold">
-            {request ? 'Chỉnh sửa yêu cầu' : 'Mô tả sản phẩm bạn muốn xây dựng'}
-          </h2>
-        )}
         <TextField
           label="Tên yêu cầu"
           required
@@ -732,11 +728,14 @@ function LoadError({
   );
 }
 
-function RequestFact({ label, value }: { label: string; value: string }) {
+function RequestFact({ label, value, icon }: { label: string; value: string; icon: IconName }) {
   return (
-    <div className="rounded-xl bg-panel px-3 py-2.5">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 break-words text-sm font-semibold">{value}</p>
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint text-accent"><Icon name={icon} size={17} /></span>
+      <div className="min-w-0">
+        <dt className="text-xs text-muted">{label}</dt>
+        <dd className="mt-0.5 break-words text-sm font-semibold">{value}</dd>
+      </div>
     </div>
   );
 }
@@ -771,107 +770,122 @@ function RequestDetails({ id }: { id: string }) {
   const request = resource.data;
   if (!request) return <p role="status">Đang tải chi tiết yêu cầu…</p>;
   return (
-    <div className="space-y-6">
-      <a href="/requests" className="inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">
-        ← Tìm dự án
+    <div className="mx-auto max-w-6xl space-y-5">
+      <a href={request.isOwner ? '/requests?view=mine' : '/requests'} className="inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">
+        {request.isOwner ? '← Yêu cầu đã đăng' : '← Tìm dự án'}
       </a>
-      <section className={panelClass + ' relative overflow-hidden !p-0'}>
-        <div className="h-2 bg-gradient-to-r from-accent via-accent/45 to-transparent" />
-        <div className="space-y-5 p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-3xl">
-            <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent">
-            {requestStatuses[request.status]}
-            </span>
-            <h1 className="mt-3 min-w-0 break-words text-3xl font-bold tracking-tight sm:text-4xl">
-              {request.title}
-            </h1>
-          </div>
-          <p className="rounded-xl bg-panel px-3 py-2 text-xs text-muted">
+      <header className="rounded-3xl border border-line bg-gradient-to-br from-tint via-surface to-surface p-5 shadow-panel sm:p-8">
+        <span className="inline-flex rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent">
+          {requestStatuses[request.status]}
+        </span>
+        <h1 className="mt-3 max-w-4xl break-words text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
+          {request.title}
+        </h1>
+        <div className="mt-4 flex min-w-0 items-center gap-2.5">
+          <UserAvatar name={request.customer_name} userId={request.customer_user_id} publicProfile className="size-8" />
+          <p className="min-w-0 break-words text-sm text-muted">
             Khách hàng · <span className="font-semibold text-ink">{request.customer_name}</span>
           </p>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <RequestFact label="Ngân sách dự kiến" value={budgetLabel(request)} />
-          <RequestFact label="Thời hạn mong muốn" value={dateLabel(request.desired_delivery)} />
-        </div>
-        <p className="max-w-4xl whitespace-pre-wrap break-words text-sm leading-7 text-muted">
-          {request.description}
-        </p>
-        {request.skills && (
-          <div className="flex flex-wrap gap-2">
-            {request.skills.split(',').map((skill) => (
-              <span key={skill.trim()} className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted">{skill.trim()}</span>
-            ))}
-          </div>
-        )}
-        <PostMedia kind="REQUEST" id={request.id} imageCount={request.image_count} reference={request.reference_url}
-          privateUser={request.status === 'DRAFT' ? resource.user : undefined} />
-        {request.status === 'AWARDED' && (
-          <div className="rounded-xl bg-success-soft p-4 text-sm">
-            <p>Đã chọn {request.selected_team_name} thực hiện dự án.</p>
-            {request.canAccessProject && request.project_id && (
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 font-semibold text-accent">
-                <a href={'/projects/' + request.project_id}>Mở dự án làm việc →</a>
-                <ChatLink destination={{ kind: 'project', id: request.project_id }} className="!min-h-9 !border-0 !bg-transparent !p-0 !shadow-none">Trao đổi dự án</ChatLink>
-              </div>
-            )}
-          </div>
-        )}
-        {request.isOwner && request.status !== 'AWARDED' && (
-          <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-            <Button
-              kind="secondary"
-              onClick={() => setEditing((value) => !value)}
-            >
-              {editing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa yêu cầu'}
-            </Button>
-            {request.status !== 'OPEN' && (
-              <Button loading={busy} onClick={() => void status('OPEN')}>
-                Mở nhận đề xuất
-              </Button>
-            )}
-            {request.status === 'OPEN' && (
+      </header>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:items-start">
+        <aside className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-panel lg:col-start-2 lg:row-start-1">
+          <h2 className="text-base font-semibold">Thông tin dự án</h2>
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+            <RequestFact label="Ngân sách dự kiến" value={budgetLabel(request)} icon="briefcase" />
+            <RequestFact label="Thời hạn mong muốn" value={dateLabel(request.desired_delivery)} icon="calendar" />
+          </dl>
+          {request.skills && (
+            <div className="border-t border-line pt-4">
+              <h3 className="mb-2 text-xs font-semibold text-muted">Kỹ năng và công nghệ</h3>
+              <ul className="flex flex-wrap gap-2">
+                {[...new Set(request.skills.split(',').map(skill => skill.trim()).filter(Boolean))].map(skill => (
+                  <li key={skill} className="max-w-full break-words rounded-lg bg-tint px-2.5 py-1 text-xs font-medium text-accent">{skill}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {request.status === 'AWARDED' && (
+            <div className="rounded-xl bg-success-soft p-4 text-sm">
+              <p>Đã chọn {request.selected_team_name} thực hiện dự án.</p>
+              {request.canAccessProject && request.project_id && (
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 font-semibold text-accent">
+                  <a href={'/projects/' + request.project_id}>Mở dự án làm việc →</a>
+                  <ChatLink destination={{ kind: 'project', id: request.project_id }} className="!min-h-9 !border-0 !bg-transparent !p-0 !shadow-none">Trao đổi dự án</ChatLink>
+                </div>
+              )}
+            </div>
+          )}
+          {request.isOwner && request.status !== 'AWARDED' && (
+            <div className="flex flex-wrap gap-2 border-t border-line pt-4">
               <Button
                 kind="secondary"
-                disabled={busy}
-                onClick={() => void status('PAUSED')}
+                onClick={() => setEditing(true)}
               >
-                Tạm dừng
+                Chỉnh sửa yêu cầu
               </Button>
-            )}
-            {request.status !== 'CLOSED' && request.status !== 'DRAFT' && (
-              <Button
-                kind="ghost"
-                disabled={busy}
-                onClick={() => void status('CLOSED')}
-              >
-                Đóng yêu cầu
-              </Button>
-            )}
-          </div>
-        )}
-        {message && (
-          <p role="alert" className="text-sm text-danger">
-            {message}
-          </p>
-        )}
+              {request.status !== 'OPEN' && (
+                <Button loading={busy} onClick={() => void status('OPEN')}>
+                  Mở nhận đề xuất
+                </Button>
+              )}
+              {request.status === 'OPEN' && (
+                <Button
+                  kind="secondary"
+                  disabled={busy}
+                  onClick={() => void status('PAUSED')}
+                >
+                  Tạm dừng
+                </Button>
+              )}
+              {request.status !== 'CLOSED' && request.status !== 'DRAFT' && (
+                <Button
+                  kind="ghost"
+                  disabled={busy}
+                  onClick={() => void status('CLOSED')}
+                >
+                  Đóng yêu cầu
+                </Button>
+              )}
+            </div>
+          )}
+          {message && (
+            <p role="alert" className="text-sm text-danger">
+              {message}
+            </p>
+          )}
+        </aside>
+        <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
+          <section className="rounded-2xl border border-line bg-surface p-5 shadow-panel sm:p-7">
+            <h2 className="mb-4 text-lg font-semibold">Mô tả yêu cầu</h2>
+            <p className="max-w-[76ch] whitespace-pre-wrap break-words text-sm leading-7 text-ink">
+              {request.description}
+            </p>
+          </section>
+          {(Boolean(request.image_count) || request.reference_url) && (
+            <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-panel sm:p-7">
+              <h2 className="text-lg font-semibold">Ảnh và liên kết tham khảo</h2>
+              <PostMedia kind="REQUEST" id={request.id} imageCount={request.image_count} reference={request.reference_url}
+                privateUser={request.status === 'DRAFT' ? resource.user : undefined} />
+            </section>
+          )}
         </div>
-      </section>
-      {editing &&
-        request.isOwner &&
-        resource.user &&
-        request.status !== 'AWARDED' && (
-          <RequestForm
-            key={request.version}
-            user={resource.user}
-            request={request}
-            onSaved={() => {
-              setEditing(false);
-              void resource.reload();
-            }}
-          />
-        )}
+      </div>
+      {request.isOwner && resource.user && request.status !== 'AWARDED' && (
+        <Modal open={editing} onClose={() => setEditing(false)} title="Chỉnh sửa yêu cầu" maxWidth="xl" scrollBody>
+          {editing && (
+            <RequestForm
+              key={request.version}
+              user={resource.user}
+              request={request}
+              onSaved={() => {
+                setEditing(false);
+                void resource.reload();
+              }}
+            />
+          )}
+        </Modal>
+      )}
       {resource.user ? (
         <RequestProposals
           request={request}

@@ -20,6 +20,16 @@ export function ProfilePage() {
   const professional = useCommunityResource<ProfessionalProfile>(session.status === 'authenticated' && !client ? 'community/profile' : null);
   if (session.status !== 'authenticated') return null;
   const headline = client ? undefined : professional.data?.headline || session.user.jobTitle;
+  const accountPanel = (
+    <div className="profile-layout">
+      <div className="min-w-0">
+        <LogoutButton />
+        <AccountSecurityPanel />
+        <BrowserPushSettings key={session.user.id} userId={session.user.id} />
+      </div>
+      <AppearanceCard />
+    </div>
+  );
   return (
     <div className="profile-page mx-auto w-full" aria-label="Trang cá nhân">
       <ProfileHero key={session.user.id} own userId={session.user.id} name={session.user.fullName}
@@ -51,33 +61,29 @@ export function ProfilePage() {
             : 'Tiếp tục thiết lập'}
         </a>
       </section>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: 'professional', label: 'Giới thiệu' },
-          { value: 'account', label: 'Tài khoản & bảo mật' },
-        ]}
-      />
-      {tab === 'professional' ? (
-        <div className="mt-5 min-w-0 w-full">
-          {client ? <section className="rounded-2xl border border-line bg-surface p-5">
-            <h2 className="text-lg font-semibold">Thông tin thuê đội</h2>
-            <a href="/setup?returnTo=%2Fprofile" className="mt-2 inline-block text-sm font-semibold text-accent">Cập nhật thông tin cá nhân hoặc doanh nghiệp →</a>
-          </section> : <ProfessionalProfileSection
-            user={session.user}
-            resource={professional}
-          />}
-        </div>
+      {client ? (
+        <details className="rounded-2xl border border-line bg-surface">
+          <summary className="cursor-pointer rounded-2xl px-5 py-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent">
+            Tài khoản & bảo mật
+          </summary>
+          <div className="border-t border-line p-4">{accountPanel}</div>
+        </details>
       ) : (
-        <div className="profile-layout">
-          <div className="min-w-0">
-            <LogoutButton />
-            <AccountSecurityPanel />
-            <BrowserPushSettings key={session.user.id} userId={session.user.id} />
-          </div>
-          <AppearanceCard />
-        </div>
+        <>
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'professional', label: 'Giới thiệu' },
+              { value: 'account', label: 'Tài khoản & bảo mật' },
+            ]}
+          />
+          {tab === 'professional' ? (
+            <div className="mt-5 min-w-0 w-full">
+              <ProfessionalProfileSection user={session.user} resource={professional} />
+            </div>
+          ) : accountPanel}
+        </>
       )}
     </div>
   );

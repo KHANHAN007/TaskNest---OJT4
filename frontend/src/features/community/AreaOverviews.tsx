@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Icon } from '../../shared/ui/Icon';
 import { Button } from '../../shared/ui/Button';
 import { getCompletionPercentage } from '../dashboard/model/progress';
 import { PageHeader } from '../../shared/ui/PageHeader';
@@ -115,6 +115,45 @@ type CustomerOverviewData = {
   discussions: {request_id:number; title:string; proposal_id:number; team_name:string; unread:number}[];
 };
 
+const customerSteps = [
+  { title: 'Đăng yêu cầu', description: 'Mô tả sản phẩm, thời gian và ngân sách dự kiến để các đội hiểu bạn cần gì.', icon: 'list' },
+  { id: 'customer-proposals', title: 'Chọn đội phù hợp', description: 'Xem hồ sơ đội, trao đổi và so sánh đề xuất trước khi chọn.', icon: 'users' },
+  { id: 'customer-projects', title: 'Theo dõi và nghiệm thu', description: 'Xem tiến độ, phản hồi và xác nhận từng mốc bàn giao ngay trên TaskNest.', icon: 'check' },
+] as const;
+
+function CustomerWelcome() {
+  return (
+    <section className="mx-auto max-w-5xl space-y-5">
+      <div className="rounded-3xl border border-line bg-gradient-to-br from-tint via-surface to-surface p-6 shadow-panel sm:p-10">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Chào mừng bạn đến với TaskNest</h1>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-muted sm:text-base">
+          Tìm đội phát triển cho dự án đầu tiên và theo dõi tiến độ từ lúc nhận đề xuất đến khi nghiệm thu.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a href="/requests?view=mine&compose=1" className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent">
+            <Icon name="plus" size={17} /> Đăng yêu cầu đầu tiên
+          </a>
+          <a href="/teams" className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
+            <Icon name="users" size={17} /> Tìm đội phát triển
+          </a>
+        </div>
+      </div>
+      <section aria-labelledby="customer-start-heading">
+        <h2 id="customer-start-heading" className="mb-3 text-lg font-semibold">Bắt đầu dự án của bạn</h2>
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {customerSteps.map(step => (
+            <li key={step.title} id={'id' in step ? step.id : undefined} className="scroll-mt-24 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+              <span className="mb-3 grid size-9 place-items-center rounded-xl bg-tint text-accent"><Icon name={step.icon} size={18} /></span>
+              <h3 className="text-sm font-semibold">{step.title}</h3>
+              <p className="mt-1 text-sm leading-6 text-muted">{step.description}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </section>
+  );
+}
+
 export function CustomerOverview() {
   const resource = useCommunityResource<CustomerOverviewData>('community/overview/customer');
   const requests = resource.data?.requests ?? [];
@@ -126,6 +165,8 @@ export function CustomerOverview() {
     if (resource.data && (section === 'customer-proposals' || section === 'customer-projects'))
       document.getElementById(section)?.scrollIntoView();
   }, [resource.data]);
+  if (resource.data && !resource.error && !requests.length && !milestones.length && !projects.length && !discussions.length)
+    return <CustomerWelcome />;
   return (
     <section className="mx-auto max-w-5xl space-y-5">
       <PageHeader title="Tổng quan khách hàng" description="Theo dõi đề xuất, các mốc cần xác nhận và dự án bạn đang thuê đội thực hiện." />
