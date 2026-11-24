@@ -6,6 +6,7 @@ import type { ProfessionalProfile } from '../profile/model/professional-profile'
 import { useComposerField, useComposerStatus } from './composer.state';
 import { ComposerEntry } from './ComposerDialog';
 import { useState, type FormEvent } from 'react';
+import { Modal } from '../../shared/ui/Modal';
 import { Button } from '../../shared/ui/Button';
 import { TextField } from '../../shared/ui/TextField';
 import { TextAreaField } from '../../shared/ui/TextAreaField';
@@ -42,6 +43,7 @@ type Opening = {
   status: string;
   version: number;
   isMember: boolean;
+  canEdit?: boolean;
   role_match?: boolean | number;
   reference_url?: string | null;
   image_count?: number;
@@ -421,20 +423,23 @@ function OpeningForm({
   team,
   user,
   onSaved,
+  opening,
 }: {
   team: string;
+  opening?: Opening;
   user: string;
   onSaved: () => Promise<void>;
 }) {
-  const [title, setTitle] = useComposerField('title', '');
-  const [description, setDescription] = useComposerField('description', '');
-  const [skills, setSkills] = useComposerField('skills', '');
-  const [mode, setMode] = useComposerField('mode', 'REMOTE');
-  const [hours, setHours] = useComposerField('hours', '20');
-  const [slots, setSlots] = useComposerField('slots', '1');
-  const [closesOn, setClosesOn] = useComposerField('closesOn', '');
-  const [reference, setReference] = useComposerField('reference', '');
+  const [title, setTitle] = useComposerField('title', opening?.title ?? '');
+  const [description, setDescription] = useComposerField('description', opening?.description ?? '');
+  const [skills, setSkills] = useComposerField('skills', opening?.skills ?? '');
+  const [mode, setMode] = useComposerField('mode', opening?.work_mode ?? 'REMOTE');
+  const [hours, setHours] = useComposerField('hours', String(opening?.weekly_hours ?? 20));
+  const [slots, setSlots] = useComposerField('slots', String(opening?.slots ?? 1));
+  const [closesOn, setClosesOn] = useComposerField('closesOn', opening?.closes_on ?? '');
+  const [reference, setReference] = useComposerField('reference', opening?.reference_url ?? '');
   const [images, setImages] = useComposerField('images', [] as string[]);
+  const [replaceImages, setReplaceImages] = useComposerField('replaceImages', false);
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -473,22 +478,17 @@ function OpeningForm({
     setBusy(true);
     setError('');
     try {
+      const payload = {
+        title, description, skills, workMode: mode, weeklyHours: Number(hours),
+        slots: Number(slots), closesOn, referenceUrl: reference.trim() || undefined,
+        images: opening ? (replaceImages ? images : undefined) : (images.length ? images : undefined),
+        requestId,
+      };
       await communityRequest(
-        `community/teams/${team}/openings`,
+        opening ? basePath(opening) : `community/teams/${team}/openings`,
         user,
-        {
-          title,
-          description,
-          skills,
-          workMode: mode,
-          weeklyHours: Number(hours),
-          slots: Number(slots),
-          closesOn,
-          referenceUrl: reference.trim() || undefined,
-          images: images.length ? images : undefined,
-          requestId,
-        },
-        'POST',
+        opening ? { opening: payload, version: opening.version } : payload,
+        opening ? 'PUT' : 'POST',
       );
       composer?.complete();
       await onSaved();
@@ -593,12 +593,13 @@ function OpeningForm({
             setReference(event.target.value);
             setFieldErrors(previous => ({ ...previous, reference: undefined }));
           }} placeholder="https://…" />
-        <PostImagePicker value={images} onChange={setImages} />
-        <p className="text-sm text-muted">
-          Kiểm tra kỹ nội dung trước khi đăng. Nội dung được giữ nguyên để ứng
-          viên và đội có cùng thông tin; nếu yêu cầu thay đổi, đóng tin này và
-          đăng vị trí mới.
-        </p>
+        {opening && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={replaceImages} onChange={event => setReplaceImages(event.target.checked)} />
+            Thay ảnh đính kèm (để trống để xóa ảnh hiện tại)
+          </label>
+        )}
+        {(!opening || replaceImages) && <PostImagePicker value={images} onChange={setImages} />}
         {error && (
           <p role="alert" className="text-danger">
             {error}
@@ -606,7 +607,7 @@ function OpeningForm({
         )}
         {!composer && (
           <Button type="submit" loading={busy}>
-            Đăng vị trí tuyển dụng
+            {opening ? 'Lưu thay đổi' : 'Đăng vị trí tuyển dụng'}
           </Button>
         )}
       </fieldset>
@@ -637,11 +638,9 @@ function OpeningCard({
     opening.weekly_hours,
     userHours,
   );
-  const [viewing, setViewing] = useState(
-    () =>
-      communityQueryId('opening') === String(opening.id) &&
-      communityQueryId('application') !== null,
-  );
+  const linkedOpening = communityQueryId('opening') === String(opening.id);
+  const [detailsOpen, setDetailsOpen] = useState(linkedOpening);
+  const [viewing, setViewing] = useState(linkedOpening && communityQueryId('application') !== null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const full = opening.filled_slots >= opening.slots;
@@ -687,19 +686,21 @@ function OpeningCard({
           </a>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {Boolean(opening.role_match) && <span className="rounded-full border border-accent/30 bg-tint px-2.5 py-1 text-xs font-semibold text-accent">Khớp vai trò</span>}
-          <span
-            aria-label={match.summaryLabel}
-            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
-              match.score >= 70
-                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                : match.score >= 40
-                  ? 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                  : 'border-line bg-panel text-muted'
-            }`}
-          >
-            ✦ {match.summaryLabel}
-          </span>
+          {!owner && Boolean(opening.role_match) && <span className="rounded-full border border-accent/30 bg-tint px-2.5 py-1 text-xs font-semibold text-accent">Khớp vai trò</span>}
+          {!owner && (
+            <span
+              aria-label={match.summaryLabel}
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
+                match.score >= 70
+                  ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : match.score >= 40
+                    ? 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : 'border-line bg-panel text-muted'
+              }`}
+            >
+              ✦ {match.summaryLabel}
+            </span>
+          )}
           <span
             className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${available ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-line bg-panel text-muted'}`}
           >
@@ -711,27 +712,9 @@ function OpeningCard({
           </span>
         </div>
       </div>
-      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted">
+      <p className="line-clamp-2 break-words text-sm leading-6 text-muted">
         {opening.description}
       </p>
-      <PostMedia kind="OPENING" id={opening.id} reference={opening.reference_url}
-        imageCount={opening.image_count} privateUser={!available && owner ? user : undefined} />
-      {opening.skills && (
-        <div className="flex flex-wrap gap-2" aria-label="Kỹ năng cần có">
-          {opening.skills
-            .split(/[,，]/)
-            .map((skill) => skill.trim())
-            .filter(Boolean)
-            .map((skill) => (
-              <span
-                key={skill}
-                className="rounded-lg bg-accent/8 px-2.5 py-1 text-xs font-medium text-accent"
-              >
-                {skill}
-              </span>
-            ))}
-        </div>
-      )}
       <div className="grid gap-2 border-y border-line py-3 text-xs text-muted sm:grid-cols-3">
         <span className="rounded-lg bg-panel/70 px-3 py-2">
           {modes[opening.work_mode]} · {opening.weekly_hours} giờ/tuần
@@ -743,89 +726,129 @@ function OpeningCard({
           Hạn: {dateLabel(opening.closes_on)}
         </span>
       </div>
-      {message && (
-        <p role="status" className="text-sm">
-          {message}
-        </p>
-      )}
-      {owner ? (
-        <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          <Button
-            kind="secondary"
-            onClick={() => setViewing((value) => !value)}
-          >
-            {viewing ? 'Ẩn đơn ứng tuyển' : 'Xem đơn ứng tuyển'}
-          </Button>
-          {opening.status !== 'CLOSED' && (
-            <>
-              <Button
-                kind="ghost"
-                disabled={busy || expired}
-                onClick={() =>
-                  void status(opening.status === 'OPEN' ? 'PAUSED' : 'OPEN')
-                }
-              >
-                {opening.status === 'OPEN'
-                  ? 'Tạm dừng nhận hồ sơ'
-                  : 'Mở lại nhận hồ sơ'}
-              </Button>
-              <Button
-                kind="ghost"
-                disabled={busy}
-                onClick={() => void status('CLOSED')}
-              >
-                Đóng tin tuyển dụng
-              </Button>
-            </>
-          )}
-        </div>
-      ) : opening.myApplication ? (
-        <p className="mt-auto rounded-xl bg-panel p-3 text-sm font-semibold">
-          Đơn của bạn · {statuses[opening.myApplication.status]} ·{' '}
-          <a className="text-accent" href="/teams?view=applications">
-            Xem đơn và phản hồi
-          </a>
-        </p>
-      ) : opening.isMember ? (
-        <p className="mt-auto rounded-xl bg-panel p-3 text-sm text-muted">
-          Bạn đang là thành viên đội này.
-        </p>
-      ) : (
-        available &&
-        (user ? (
-          <ComposerEntry
-            user={user}
-            scope={`opening:${opening.id}:application`}
-            title="Ứng tuyển vị trí này"
-            submitLabel="Gửi đơn ứng tuyển"
-          >
-            <ApplicationForm
-              opening={opening}
-              user={user}
-              onSaved={onChanged}
-            />
-          </ComposerEntry>
-        ) : (
-          <a
-            className="text-sm font-semibold text-accent"
-            href={
-              '/login?returnTo=' +
-              encodeURIComponent('/teams/' + opening.team_id)
-            }
-          >
-            Đăng nhập để ứng tuyển
-          </a>
-        ))
-      )}
-      {viewing && owner && user && (
-        <Applications
-          opening={opening}
-          user={user}
-          onChanged={async () => {
-            await onChanged();
-            await onJoined?.();
-          }}
-        />
+      <Button className="mt-auto self-start" kind="secondary" icon="arrow" aria-haspopup="dialog"
+        onClick={() => setDetailsOpen(true)}>Xem chi tiết</Button>
+      {detailsOpen && (
+        <Modal open onClose={() => setDetailsOpen(false)} title={opening.title} maxWidth="xl" scrollBody>
+          <div className="space-y-4">
+            <p className="rounded-xl bg-panel px-3 py-2 text-xs font-medium text-muted">
+              {modes[opening.work_mode]} · {opening.weekly_hours} giờ/tuần · Đã tuyển {opening.filled_slots}/{opening.slots} · Hạn {dateLabel(opening.closes_on)}
+            </p>
+            {owner && user && (opening.canEdit ? (
+              <ComposerEntry user={user} scope={`opening:${opening.id}:edit:${opening.version}`}
+                title="Chỉnh sửa tin tuyển dụng" submitLabel="Lưu thay đổi">
+                <OpeningForm team={String(opening.team_id)} user={user} opening={opening} onSaved={onChanged} />
+              </ComposerEntry>
+            ) : opening.canEdit === false && opening.status !== 'CLOSED' && (
+              <p className="text-sm text-muted">Tin đã nhận hồ sơ. Bạn có thể đăng tin mới nếu điều kiện tuyển dụng thay đổi.</p>
+            ))}
+            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted">
+              {opening.description}
+            </p>
+            <PostMedia kind="OPENING" id={opening.id} reference={opening.reference_url}
+              imageCount={opening.image_count} privateUser={!available && owner ? user : undefined} />
+            {opening.skills && (
+              <div className="flex flex-wrap gap-2" aria-label="Kỹ năng cần có">
+                {opening.skills
+                  .split(/[,，]/)
+                  .map((skill) => skill.trim())
+                  .filter(Boolean)
+                  .map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-lg bg-accent/8 px-2.5 py-1 text-xs font-medium text-accent"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+              </div>
+            )}
+            {message && (
+              <p role="status" className="text-sm">
+                {message}
+              </p>
+            )}
+            {owner ? (
+              <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                <Button
+                  kind="secondary"
+                  onClick={() => setViewing((value) => !value)}
+                >
+                  {viewing ? 'Ẩn đơn ứng tuyển' : 'Xem đơn ứng tuyển'}
+                </Button>
+                {opening.status !== 'CLOSED' && (
+                  <>
+                    <Button
+                      kind="ghost"
+                      disabled={busy || expired}
+                      onClick={() =>
+                        void status(opening.status === 'OPEN' ? 'PAUSED' : 'OPEN')
+                      }
+                    >
+                      {opening.status === 'OPEN'
+                        ? 'Tạm dừng nhận hồ sơ'
+                        : 'Mở lại nhận hồ sơ'}
+                    </Button>
+                    <Button
+                      kind="ghost"
+                      disabled={busy}
+                      onClick={() => void status('CLOSED')}
+                    >
+                      Đóng tin tuyển dụng
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : opening.myApplication ? (
+              <p className="mt-auto rounded-xl bg-panel p-3 text-sm font-semibold">
+                Đơn của bạn · {statuses[opening.myApplication.status]} ·{' '}
+                <a className="text-accent" href="/teams?view=applications">
+                  Xem đơn và phản hồi
+                </a>
+              </p>
+            ) : opening.isMember ? (
+              <p className="mt-auto rounded-xl bg-panel p-3 text-sm text-muted">
+                Bạn đang là thành viên đội này.
+              </p>
+            ) : (
+              available &&
+              (user ? (
+                <ComposerEntry
+                  user={user}
+                  scope={`opening:${opening.id}:application`}
+                  title="Ứng tuyển vị trí này"
+                  submitLabel="Gửi đơn ứng tuyển"
+                >
+                  <ApplicationForm
+                    opening={opening}
+                    user={user}
+                    onSaved={onChanged}
+                  />
+                </ComposerEntry>
+              ) : (
+                <a
+                  className="text-sm font-semibold text-accent"
+                  href={
+                    '/login?returnTo=' +
+                    encodeURIComponent('/teams/' + opening.team_id)
+                  }
+                >
+                  Đăng nhập để ứng tuyển
+                </a>
+              ))
+            )}
+            {viewing && owner && user && (
+              <Applications
+                opening={opening}
+                user={user}
+                onChanged={async () => {
+                  await onChanged();
+                  await onJoined?.();
+                }}
+              />
+            )}
+          </div>
+        </Modal>
       )}
     </article>
   );

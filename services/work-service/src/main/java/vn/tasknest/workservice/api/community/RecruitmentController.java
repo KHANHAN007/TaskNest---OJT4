@@ -28,6 +28,7 @@ public class RecruitmentController {
         @Min(1) @Max(80) int weeklyHours,@AssertTrue boolean consent) {
         RecruitmentService.Application value(){return new RecruitmentService.Application(introduction,skills,weeklyHours);}
     }
+    public record EditOpening(@NotNull @Valid Opening opening, @NotNull @PositiveOrZero Long version) {}
     public record Status(@NotBlank String status,@NotNull @PositiveOrZero Long version) {}
     public record Version(@NotNull @PositiveOrZero Long version) {}
     public record Review(@NotNull Boolean accepted,@Size(max=1000) String feedback,@NotNull @PositiveOrZero Long version) {}
@@ -43,6 +44,13 @@ public class RecruitmentController {
     }
     @PostMapping("/teams/{team}/openings") @ResponseStatus(HttpStatus.CREATED) public WorkResponse<Long> create(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@Valid @RequestBody Opening input){
         write(actor);return WorkResponse.created("Đã đăng tin tuyển thành viên.",recruitment.create(actor,team,input.value()));
+    }
+    @PutMapping("/teams/{team}/openings/{opening}")
+    public WorkResponse<Void> update(@AuthenticationPrincipal WorkActor actor, @PathVariable long team,
+        @PathVariable long opening, @Valid @RequestBody EditOpening input) {
+        write(actor);
+        recruitment.update(actor, team, opening, input.opening().value(), input.version());
+        return WorkResponse.ok("Đã lưu thay đổi tin tuyển dụng.", null);
     }
     @PutMapping("/teams/{team}/openings/{opening}/status") public WorkResponse<Void> status(@AuthenticationPrincipal WorkActor actor,@PathVariable long team,@PathVariable long opening,@Valid @RequestBody Status input){
         write(actor);recruitment.status(actor,team,opening,input.status(),input.version());return WorkResponse.ok("Đã cập nhật trạng thái tin tuyển dụng.",null);
